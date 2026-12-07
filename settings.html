@@ -1,0 +1,489 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=1440"><title>設定 · PINWAVE</title>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+*{box-sizing:border-box}body{margin:0}
+.app{position:relative;width:1440px;height:900px;background:#FCF5ED;font-family:'Nunito',system-ui,sans-serif;color:#2E2113;overflow:hidden}
+.top{position:absolute;left:0;top:0;width:1440px;height:56px;background:#fff;border-bottom:1px solid #F2E0CB;display:flex;align-items:center;padding:0 18px;gap:10px;z-index:5}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px}
+.logo i{width:30px;height:30px;border-radius:10px;background:#F2B134;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:13px;box-shadow:0 3px 0 #975D1A}
+.rolechip{font-weight:800;font-size:12px;border-radius:99px;padding:4px 11px;background:#FFF2E3;color:#BB7422}
+.rolechip.own{background:#FDEBD0;color:#9A5B00}.rolechip.stu{background:#E3F6EC;color:#16784F}
+.sp{flex:1}
+.nl{font-weight:800;font-size:13.5px;color:#6B5D4C;text-decoration:none;padding:6px 12px;border-radius:99px;cursor:pointer}.nl:hover{background:#FCF5ED}
+.bt{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:10px;padding:8px 14px;font:800 13px 'Nunito',sans-serif;background:#FAF3EA;color:#2E2113;cursor:pointer;text-decoration:none;user-select:none}
+.bt:hover{background:#F6EADD}
+.bt.pri{background:#D18023;color:#fff;box-shadow:0 3px 0 #975D1A}.bt.pri:hover{background:#DD8928}
+.bt.grn{background:#22A06B;color:#fff;box-shadow:0 3px 0 #17784F}
+.bt.red{background:#FDECEC;color:#B3262B}.bt.sm{padding:5px 10px;font-size:12px;border-radius:8px}
+.bt.big{padding:11px 18px;font-size:14px}
+.me{display:flex;align-items:center;gap:8px;border:1.5px solid #F2E0CB;border-radius:99px;padding:3px 12px 3px 4px;font-weight:700;font-size:13px;background:#fff}
+.me b{width:26px;height:26px;border-radius:50%;background:#F59E0B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px}
+.side{position:absolute;left:0;top:56px;width:236px;height:844px;background:#fff;border-right:1px solid #F2E0CB;padding:14px 12px;display:flex;flex-direction:column;gap:4px}
+.nav{display:flex;align-items:center;gap:10px;border-radius:12px;padding:11px 14px;font-weight:800;font-size:14px;color:#564735;cursor:pointer;user-select:none}
+.nav:hover{background:#FCF5ED}.nav.on{background:#FFF2E3;color:#BB7422}
+.nav em{margin-left:auto;font-style:normal;font-size:11px;font-weight:800;background:#FAF3EA;color:#6B5D4C;border-radius:99px;padding:2px 8px}
+.nav.on em{background:#FFE5C8;color:#BB7422}.nav em.alert{background:#FDECEC;color:#B3262B}
+.sec{font-size:11px;font-weight:800;letter-spacing:.08em;color:#A69785;padding:14px 14px 4px}
+.main{position:absolute;left:236px;top:56px;width:1204px;height:844px;overflow:auto;padding:26px 34px 60px}
+.main.full{left:0;width:1440px}
+h1{font-size:26px;margin:0 0 4px;font-weight:800}h2{font-size:18px;margin:0 0 10px;font-weight:800}
+.sub{color:#8E7F6D;font-weight:700;font-size:13.5px}
+.card{background:#fff;border-radius:16px;padding:18px 20px;box-shadow:0 1px 0 #F2E0CB}
+.row{display:flex;align-items:center;gap:10px}.col{display:flex;flex-direction:column;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin:18px 0}
+.stat{background:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 1px 0 #F2E0CB}
+.stat b{display:block;font-size:30px;font-weight:800;line-height:1.1}.stat small{color:#8E7F6D;font-weight:700}
+.tbl{background:#fff;border-radius:16px;box-shadow:0 1px 0 #F2E0CB;overflow:hidden}
+.tr{display:grid;gap:12px;align-items:center;padding:12px 18px;border-top:1px solid #F9F2E9;font-weight:700;font-size:13.5px}
+.tr.hd{background:#FDF9F5;border-top:0;font-size:12px;color:#8E7F6D;font-weight:800}
+.tr .bt{white-space:nowrap}.tr small{color:#8E7F6D;font-weight:600}
+.chip{display:inline-block;font-size:12px;font-weight:800;border-radius:99px;padding:3px 10px;background:#FAF3EA;color:#6B5D4C;white-space:nowrap}
+.chip.ok{background:#E3F6EC;color:#16784F}.chip.warn{background:#FFF1CC;color:#8A5A00}.chip.bad{background:#FDECEC;color:#B3262B}.chip.blue{background:#FFF2E3;color:#BB7422}.chip.own{background:#FDEBD0;color:#9A5B00}
+.inp{width:100%;border:1.5px solid #F2E0CB;border-radius:10px;padding:10px 12px;font:700 14px 'Nunito',sans-serif;color:#2E2113;background:#fff;outline:0}
+.inp:focus{border-color:#D18023}textarea.inp{resize:none;line-height:1.6}
+.lbl{font-size:12px;font-weight:800;color:#8E7F6D;margin:0 0 5px}
+.scrim{position:absolute;inset:0;background:rgba(46,33,19,.45);z-index:20}
+.dlg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:620px;max-height:800px;overflow:auto;background:#fff;border-radius:20px;padding:24px 26px;z-index:21;display:flex;flex-direction:column;gap:14px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
+.toast{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:#2E2113;color:#fff;font-weight:800;font-size:13px;padding:10px 18px;border-radius:12px;z-index:50}
+.hint{font-size:12.5px;font-weight:700;color:#6B5D4C;background:#FEF7F0;border-radius:10px;padding:9px 12px;line-height:1.6}
+.hint.warn{background:#FFF6DB;color:#7A5200}
+.empty{padding:40px;text-align:center;color:#8E7F6D;font-weight:700;background:#fff;border-radius:16px}
+.tog{width:44px;height:26px;border-radius:99px;background:#EBD7C0;position:relative;cursor:pointer;flex:none;transition:background .15s}
+.tog i{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.tog.on{background:#22A06B}.tog.on i{left:21px}
+.mono{font-family:'JetBrains Mono',monospace}
+.code{font:800 30px 'JetBrains Mono',monospace;letter-spacing:.14em;color:#BB7422}
+.opt{cursor:pointer;user-select:none;border:1.5px solid #F2E0CB;border-radius:12px;padding:10px 12px;font-weight:800;font-size:13px;background:#fff}
+.opt.on{border-color:#D18023;background:#FFF2E3;color:#BB7422}
+.opt small{display:block;font-weight:600;color:#8E7F6D;font-size:11.5px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.demo{position:absolute;right:16px;bottom:12px;z-index:8;font-size:11.5px;font-weight:800;color:#8A5A00;background:#FFF1CC;border-radius:99px;padding:5px 12px}
+.tr.sel{background:#FFF9F3}.tr.dim{opacity:.55}
+.seat{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px;border-radius:8px;background:#FAF3EA;font:800 13px 'JetBrains Mono',monospace;color:#564735}
+.pwb{font:800 15px 'JetBrains Mono',monospace;letter-spacing:.06em;background:#FFF6DB;color:#7A5200;border-radius:8px;padding:3px 9px}
+.sel2{width:100%;border:1.5px solid #F2E0CB;border-radius:10px;padding:10px 12px;font:700 14px 'Nunito',sans-serif;background:#fff;color:#2E2113}
+.av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px;flex:none}
+
+:root{--ink:#2D2215;--ink2:#6E5F4D;--mute:#A49583;--line:#F9EBDC;--v:#E8833A;--v2:#F09F42;--pk:#E0654A;--am:#FFB020;--tl:#13C2A8;--sk:#F2B134}
+body{background:#231A0F}
+.app{background:radial-gradient(760px 420px at 0% 0%,#FDEBD0 0%,transparent 62%),radial-gradient(700px 420px at 100% 0%,#FFE9D6 0%,transparent 60%),radial-gradient(800px 500px at 100% 100%,#F6EBC8 0%,transparent 62%),#FFFAF1;color:var(--ink)}
+.top{background:#4A3321;border-bottom:0;color:#fff;height:56px;box-shadow:0 8px 24px -10px rgba(237,177,108,.55)}
+.logo{color:#fff;text-decoration:none;font-weight:800;font-size:18px;letter-spacing:.14em;gap:10px}
+.logo i{background:#E0654A;box-shadow:0 0 0 2px rgba(255,255,255,.14),0 6px 16px -4px rgba(237,178,110,.8);width:32px;height:32px;border-radius:10px;font-size:0;display:flex;align-items:center;justify-content:center}
+.nl{color:#fff}.nl:hover{background:rgba(255,255,255,.2);color:#fff}.nl.on{background:rgba(255,255,255,.28);color:#fff}
+.rolechip{background:rgba(255,255,255,.16);color:#fff}.rolechip.own{background:#FFB020;color:#3A2600}.rolechip.stu{background:#13C2A8;color:#032B25}
+.me{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4);color:#fff;cursor:pointer;position:relative}.me b{background:#FFB020}
+.top .bt{background:rgba(255,255,255,.14);color:#fff}.top .bt:hover{background:rgba(255,255,255,.24)}
+.lang{font-weight:800;font-size:12px;color:#fff;border:1.5px solid rgba(255,255,255,.35);border-radius:99px;padding:4px 11px;cursor:pointer;user-select:none}.lang:hover{background:rgba(255,255,255,.18)}
+.menu{position:absolute;right:16px;top:52px;z-index:40;background:#fff;border-radius:14px;padding:6px;min-width:200px;box-shadow:0 24px 50px -16px rgba(45,34,21,.55);display:flex;flex-direction:column}
+.menu div{padding:10px 14px;border-radius:9px;font-weight:800;font-size:13.5px;color:#2D2215;cursor:pointer}.menu div:hover{background:#FFF8F0}.menu div.dg{color:#C0243B}.menu div.dg:hover{background:#FFEDF0}
+.menu{min-width:270px}.menu .mhd{display:flex;align-items:center;gap:10px;cursor:default;padding:10px 14px 12px;border-bottom:1px solid var(--line);border-radius:9px 9px 0 0;margin-bottom:4px}.menu .mhd:hover{background:none}
+.menu .macc{display:flex;align-items:center;gap:10px}.menu .msec{font-size:11px;letter-spacing:.08em;color:var(--mute);cursor:default;padding:8px 14px 2px}.menu .msec:hover{background:none}.menu .msep{height:1px;padding:0;margin:4px 8px;background:var(--line);cursor:default}.menu .msep:hover{background:var(--line)}
+.av2{width:32px;height:32px;border-radius:50%;background:#FFB020;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}.av2.b2{background:#13C2A8}
+.mtx{display:flex;flex-direction:column;line-height:1.25;min-width:0}.mtx small{font-size:11.5px;color:var(--mute);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
+.bt{white-space:nowrap;background:#FFF3E6;color:#2D2215}.bt:hover{background:#FFECD7}
+.bt.pri{background:#E8833A;box-shadow:0 4px 0 #B85A16;color:#fff}.bt.pri:hover{filter:brightness(1.08)}
+.bt.grn{background:#13C2A8;box-shadow:0 4px 0 #0B8F85;color:#fff}
+.bt.amb{background:#FFB020;box-shadow:0 4px 0 #C25A12;color:#fff}
+.bt.red{background:#FFE9EE;color:#C0243B}
+.side{background:rgba(255,255,255,.72);backdrop-filter:blur(8px);border-right:1px solid var(--line)}
+.nav{color:var(--ink2)}.nav:hover{background:#FFF8F0}.nav.on{background:#FFF5EA;color:#B85A16}.nav.on em{background:#FFE9D0;color:#B85A16}
+.card,.stat,.tbl,.empty{background:rgba(255,255,255,.9);box-shadow:0 1px 0 var(--line),0 16px 34px -22px rgba(138,93,43,.35)}
+.stat{position:relative;overflow:hidden}.stat:before{content:'';position:absolute;right:-18px;top:-18px;width:80px;height:80px;border-radius:50%;background:var(--c,#E8833A);opacity:.18}
+.stats .stat:nth-child(1){--c:#E8833A}.stats .stat:nth-child(2){--c:#E0654A}.stats .stat:nth-child(3){--c:#FFB020}.stats .stat:nth-child(4){--c:#13C2A8}.stats .stat:nth-child(5){--c:#F2B134}
+.chip.blue{background:#FFF4E8;color:#D7903F}.chip.ok{background:#DDF8F1;color:#0B7A68}.chip.warn{background:#FFF0CC;color:#8A5A00}.chip.bad{background:#FFE3E8;color:#B3162E}.chip.own{background:#FFE9C7;color:#8A4B00}
+.inp{border-color:var(--line);border-radius:12px}.inp:focus{border-color:#E8833A;box-shadow:0 0 0 4px rgba(237,178,110,.14)}
+.tab{font-weight:800;font-size:14px;color:#6B5D4C;padding:15px 16px 13px;cursor:pointer;border-bottom:3px solid transparent;user-select:none;white-space:nowrap}.tab.on{color:#B85A16;border-bottom-color:#E8833A}.tab:hover{color:#B85A16}
+.opt.on{border-color:#E8833A;background:#FFF7EE;color:#B85A16}
+.hint{background:#FFF8F0;color:#64513C}
+.demo{display:none}
+.sec{color:var(--mute)}
+.dlg{border-radius:22px}.scrim{background:rgba(45,34,21,.55);backdrop-filter:blur(3px)}
+.toast{background:#2D2215}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:11px 14px;font:800 14px 'Nunito',sans-serif;color:#2D2215;cursor:pointer;user-select:none}.gbtn:hover{background:#FFFBF7;border-color:#FFDEB9}
+.divl{display:flex;align-items:center;gap:12px;color:var(--mute);font-weight:800;font-size:12px}.divl:before,.divl:after{content:'';flex:1;height:1px;background:var(--line)}
+.pv{font-size:11px;font-weight:800;color:#8A5A00;background:#FFF0CC;border-radius:99px;padding:3px 9px}
+
+.shd{font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--mute);padding:16px 0 4px;border-top:1px solid var(--line)}.shd:first-child{border-top:0;padding-top:12px}
+.srow{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid #FCF4EA}.srow .slab{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.srow .slab b{font-size:14px}.srow .slab small{color:var(--mute);font-weight:700;font-size:12.5px;line-height:1.5}
+.stag{font-size:10.5px;font-weight:800;color:#8A5A00;background:#FFF0CC;border-radius:99px;padding:2px 8px;white-space:nowrap}
+.sinfo{font-weight:800;font-size:13.5px;color:var(--ink2);text-align:right;max-width:420px}
+.tg{width:46px;height:26px;border-radius:99px;background:#F4E0CA;position:relative;cursor:pointer;flex:none;transition:background .15s}.tg i{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}.tg.on{background:#22A06B}.tg.on i{left:23px}
+.sw{width:30px;height:30px;border-radius:50%;cursor:pointer;flex:none}
+.srow .opt{padding:7px 12px;border-radius:10px}
+</style>
+<style>html,body{margin:0;background:#FCF5ED}#root{width:1440px;margin:0 auto}</style></head><body><div id="root"></div>
+<script src="/prefs.js"></script><script src="/i18n.js"></script><script src="/runtime.js"></script>
+<script>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sec: 'profile', toast: '', tick: 0, menu: false, dereg: 0, deregTxt: '', nm: null, sch: null, bio: null, pwOld: '', pwNew: '', pwNew2: '', pwErr: '', pwOk: '', arm: '' }; }
+
+  ld(k, d) { try { const v = JSON.parse(localStorage.getItem('esp32lab.' + k)); return v == null ? d : v; } catch (e) { return d; } }
+  sv(k, v) { try { localStorage.setItem('esp32lab.' + k, JSON.stringify(v)); } catch (e) {} }
+  me() { const m = this.ld('session', null); if (m && m.role === 'student' && !m.u) return null; return m; }
+  stamp() { const d = new Date(); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  audit(m) { const a = this.ld('audit', []); const me = this.me(); a.push({ t: this.stamp(), who: me ? (me.name || me.u || me.nick) : '訪客', m }); this.sv('audit', a.slice(-120)); }
+  genCode() { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 6; i++) s += c[Math.floor(Math.random() * c.length)]; return s; }
+  randPw() { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 6; i++) s += c[Math.floor(Math.random() * c.length)]; return s; }
+  cfg() { return Object.assign({ school: '示範國中', pwMode: 'rand', fixedPw: 'changeme', guest: true, minPw: 6, lockN: 5, lockMin: 5, stuJoin: true, warnUnv: true, wish: true, safe: false, maxStu: 40, preview: true }, this.ld('cfg', {})); }
+  initPw(u) { const c = this.cfg(); return c.pwMode === 'sid' ? String(u) : c.pwMode === 'fixed' ? (c.fixedPw || 'changeme') : this.randPw(); }
+  accOf(u) { return this.ld('accounts', []).find(a => a.u === u); }
+  roleName(r) { return r === 'admin' ? this.T('管理員', 'Admin') : r === 'teacher' ? this.T('老師', 'Teacher') : this.T('學生', 'Student'); }
+  logLogin(u, name, role, ok, why) { const l = this.ld('logins', []); l.push({ t: this.stamp(), tt: Date.now(), u, name: name || '', role: role || '', ok, why: why || '' }); this.sv('logins', l.slice(-200)); }
+  tryLogin(u, pw, roles) {
+    const cfg = this.cfg(); u = (u || '').trim(); const fails = this.ld('fails', {}), f = fails[u] || { n: 0, until: 0 }, now = Date.now();
+    const a = this.accOf(u);
+    if (!u || !pw) return { err: this.T('帳號和密碼都要填', 'Enter both ID and password') };
+    if (!a) { this.logLogin(u, '', '', false, '查無帳號'); return { err: this.T('帳號或密碼不對', 'Wrong ID or password') }; }
+    if (f.until && f.until > now) { this.logLogin(u, a.name, a.role, false, '已鎖定'); const mm = Math.ceil((f.until - now) / 60000); return { err: this.T('失敗次數太多，已暫時鎖定。請約 ' + mm + ' 分鐘後再試，或請老師幫你解鎖', 'Too many failed attempts — locked for now. Try again in about ' + mm + ' min, or ask your teacher to unlock it.') }; }
+    if (roles && roles.indexOf(a.role) < 0) { return { err: a.role === 'student' ? this.T('這是學生帳號，請切換到「學生」', 'This is a student account — switch to Student') : this.T('這是老師帳號，請切換到「老師」', 'This is a teacher account — switch to Teacher') }; }
+    if (a.pw !== pw) { f.n = (f.n || 0) + 1; let msg = this.T('帳號或密碼不對', 'Wrong ID or password'); if (f.n >= cfg.lockN) { f.until = now + cfg.lockMin * 60000; f.n = 0; msg = this.T('失敗次數太多，已鎖定 ' + cfg.lockMin + ' 分鐘', 'Too many failed attempts — locked for ' + cfg.lockMin + ' min'); } else { const left = cfg.lockN - f.n; msg += this.T('（再錯 ' + left + ' 次會鎖定）', ' (' + left + ' more ' + (left === 1 ? 'try' : 'tries') + ' before lockout)'); } fails[u] = f; this.sv('fails', fails); this.logLogin(u, a.name, a.role, false, '密碼錯誤'); return { err: msg }; }
+    if (a.pending) { this.logLogin(u, a.name, a.role, false, '待核准'); return { err: this.T('帳號正在等管理員核准，核准後就能登入', 'Your account is waiting for admin approval') }; }
+    if (!a.on) { this.logLogin(u, a.name, a.role, false, '已停用'); return { err: this.T('這個帳號已停用' + (a.role === 'student' ? '（' + (a.status && a.status !== '在學' ? a.status : '請洽老師') + '）' : '，請聯絡管理員'), 'This account is disabled' + (a.role === 'student' ? ' — ask your teacher.' : ' — contact an admin.')) }; }
+    delete fails[u]; this.sv('fails', fails);
+    const list = this.ld('accounts', []).map(x => x.u === u ? Object.assign({}, x, { last: this.stamp(), lastT: Date.now() }) : x); this.sv('accounts', list);
+    this.logLogin(u, a.name, a.role, true, ''); return { ok: true, acc: a };
+  }
+  taskVis(t, uid) { if (t.draft) return false; if (t.sched) { const d = new Date(t.sched); if (!isNaN(d) && d.getTime() > Date.now()) return false; } if (t.to && t.to.length && uid && t.to.indexOf(uid) < 0) return false; return true; }
+  ago(t) {
+    const m = Math.floor((Date.now() - t) / 60000);
+    if (m < 1) return this.T('剛剛', 'just now'); if (m < 60) return this.T(m + ' 分鐘前', m + ' min ago');
+    const h = Math.floor(m / 60); if (h < 24) return this.T(h + ' 小時前', h + ' h ago'); const d = Math.floor(h / 24); return this.T(d + ' 天前', d + ' d ago');
+  }
+  devList() { return this.ld('devAccts', []).filter(x => { const a = this.accOf(x.u); return a && a.on && !a.pending; }); }
+  startSession(a) {
+    this.sv('out', 0); this.sv('adding', 0); this.sv('session', { u: a.u, name: a.name, role: a.role });
+    const l = this.ld('devAccts', []).filter(x => x.u !== a.u); l.unshift({ u: a.u, name: a.name, role: a.role }); this.sv('devAccts', l.slice(0, 6));
+    this.audit('已登入');
+  }
+  homeOf(a) { return a && a.role === 'student' ? '/student' : '/teacher'; }
+  goTo(h) { try { location.href = h; } catch (e) {} }
+  switchTo(u) {
+    const a = this.accOf(u);
+    if (!a || !a.on || a.pending) { this.sv('devAccts', this.ld('devAccts', []).filter(x => x.u !== u)); this.toast(this.T('這個帳號已不能使用，已從清單移除', 'That account is no longer available and was removed')); this.setState({ menu: false }); return; }
+    this.sv('out', 0); this.sv('session', { u: a.u, name: a.name, role: a.role }); this.audit('切換帳號 → ' + a.u);
+    const l = this.ld('devAccts', []).filter(x => x.u !== a.u); l.unshift({ u: a.u, name: a.name, role: a.role }); this.sv('devAccts', l);
+    this.goTo(this.homeOf(a));
+  }
+  addAcct() { this.sv('adding', 1); this.goTo('/login'); }
+  lockedOf(u) { const f = this.ld('fails', {})[u]; return !!(f && f.until && f.until > Date.now()); }
+  unlock(u) { const fl = this.ld('fails', {}); delete fl[u]; this.sv('fails', fl); }
+  setPw(u, pw, must) { this.sv('accounts', this.ld('accounts', []).map(x => x.u === u ? Object.assign({}, x, { pw, mustChange: !!must }) : x)); this.unlock(u); }
+  pwErr(pw, u) { const c = this.cfg(); if ((pw || '').length < c.minPw) return this.T('新密碼至少 ' + c.minPw + ' 個字', 'New password must be at least ' + c.minPw + ' characters'); if (pw === u) return this.T('新密碼不能和學號（帳號）一樣', 'New password can’t be the same as the ID'); if (pw === 'changeme' || pw === '123456') return this.T('這個密碼太好猜，換一個', 'That password is too easy to guess — pick another'); return ''; }
+  rosterOf(c) { const acc = this.ld('accounts', []); return (c ? c.students : []).map(e => { const a = acc.find(x => x.u === e.id) || { u: e.id, name: e.id + this.T('（帳號已刪除）', ' (account deleted)'), on: false }; return { id: e.id, seat: e.seat || a.seat || 0, name: a.name, a, joined: e.joined, e }; }).sort((x, y) => (x.seat || 999) - (y.seat || 999) || String(x.id).localeCompare(String(y.id))); }
+  parseRoster(text) {
+    const lines = (text || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean), rows = [];
+    lines.forEach((l, i) => { if (i === 0 && /學號|姓名|座號|student|name/i.test(l)) return; let p = (/[\t,，、]/.test(l) ? l.split(/\t|,|，|、/) : l.split(/\s+/)).map(x => x.trim()).filter((x, k, arr) => x !== '' || k === 2); if (p.length >= 2 && /[一-鿿]/.test(p[0]) && /^[A-Za-z0-9_.-]{3,20}$/.test(p[1])) p = [p[1], p[0]].concat(p.slice(2)); rows.push({ ln: i + 1, id: p[0] || '', name: p[1] || '', seat: p[2] || '' }); });
+    return rows;
+  }
+  planRoster(rows, c) {
+    const acc = this.ld('accounts', []), inC = new Set((c ? c.students : []).map(e => e.id)), usedSeat = new Set((c ? c.students : []).map(e => e.seat)), seen = new Set(), out = []; let nextSeat = 1;
+    const takeSeat = () => { while (usedSeat.has(nextSeat)) nextSeat++; usedSeat.add(nextSeat); return nextSeat; };
+    rows.forEach(r => {
+      const o = { ln: r.ln, id: r.id, name: r.name, seat: 0, kind: 'new', msg: '' };
+      if (!/^[A-Za-z0-9_.-]{3,20}$/.test(r.id)) { o.kind = 'err'; o.msg = this.T('學號格式不對（3～20 個英數字）', 'Invalid ID (3–20 letters or digits)'); }
+      else if (seen.has(r.id)) { o.kind = 'err'; o.msg = this.T('貼上的資料裡學號重複', 'Duplicate ID in the pasted data'); }
+      else if (!r.name || r.name.length > 20) { o.kind = 'err'; o.msg = this.T('姓名要填（20 字內）', 'Name is required (up to 20 characters)'); }
+      else if (r.seat !== '' && !(/^\d{1,2}$/.test(r.seat) && +r.seat >= 1)) { o.kind = 'err'; o.msg = this.T('座號要是 1～99 的數字', 'Seat must be a number from 1 to 99'); }
+      else {
+        seen.add(r.id); const ex = acc.find(a => a.u === r.id);
+        if (ex && ex.role !== 'student') { o.kind = 'err'; o.msg = this.T('這個學號和教職員帳號衝突', 'This ID conflicts with a staff account'); }
+        else if (ex && inC.has(r.id)) { o.kind = 'skip'; o.msg = this.T('已經在這個班級', 'Already in this class'); }
+        else if (ex) { o.kind = 'enroll'; o.msg = ex.name !== r.name ? this.T('帳號已存在（姓名「' + ex.name + '」），只加入班級、不改姓名', 'Account exists (name “' + ex.name + '”) — only added to the class, name unchanged') : this.T('帳號已存在，只加入班級', 'Account exists — only added to the class'); }
+        if (o.kind !== 'err' && o.kind !== 'skip') { if (r.seat !== '') { const sn = +r.seat; if (usedSeat.has(sn)) { o.kind = 'err'; o.msg = this.T('座號 ' + sn + ' 已有人', 'Seat ' + sn + ' is taken'); } else { usedSeat.add(sn); o.seat = sn; } } else o.seat = takeSeat(); }
+      }
+      out.push(o);
+    });
+    return out;
+  }
+  applyRoster(plan, c) {
+    const accounts = this.ld('accounts', []).slice(), cls = this.ld('classes', []), sheet = [], tasks = this.ld('tasks', []).filter(t => t.cls === c.id), sb = this.ld('subs', {});
+    const k = cls.find(x => x.id === c.id);
+    plan.forEach(o => {
+      if (o.kind !== 'new' && o.kind !== 'enroll') return;
+      if (o.kind === 'new') { const pw = this.initPw(o.id); accounts.push({ u: o.id, name: o.name, role: 'student', pw, on: true, mustChange: true, status: '在學', seat: o.seat, made: this.stamp().split(' ')[0], last: '' }); sheet.push({ id: o.id, name: o.name, seat: o.seat, pw }); }
+      k.students.push({ id: o.id, seat: o.seat, joined: this.stamp().split(' ')[0] });
+      tasks.forEach(t => { sb[t.id] = sb[t.id] || {}; if (!sb[t.id][o.id]) sb[t.id][o.id] = { st: '未繳交', score: null }; });
+    });
+    this.sv('accounts', accounts); this.sv('classes', cls); this.sv('subs', sb); return sheet;
+  }
+  dl(name, text) { try { const b = new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); return true; } catch (e) { return false; } }
+  copyTxt(t) { try { navigator.clipboard.writeText(t); return true; } catch (e) { return false; } }
+  seed() {
+    if (this.ld('seeded', 0) >= 4) return;
+    if (this.ld('seeded', 0) < 4) { this.sv('session', null); this.sv('out', 0); }
+    const A = [
+      { u: 'yy.ed.08@gmail.com', name: '管理員', role: 'teacher', admin: true, pw: '', on: true, made: '11/28', last: '' },
+      { u: 'teacher1', name: '王老師', role: 'teacher', pw: 'teacher123', on: true, made: '11/28', last: '' },
+      { u: 'teacher2', name: '李老師', role: 'teacher', pw: 'teacher123', on: true, made: '11/29', last: '' }
+    ];
+    const S = [['30301', '王小明', 1, '三年三班'], ['30302', '林小美', 2, '三年三班'], ['30303', '陳阿傑', 3, '三年三班'], ['30304', '黃小華', 4, '三年三班'], ['30305', '張雅婷', 5, '三年三班'], ['30306', '李大雄', 6, '三年三班'], ['30307', '吳靜香', 7, '三年三班'], ['30308', '周胖虎', 8, '三年三班'], ['20105', '劉阿豪', 5, '二年一班'], ['20112', '蔡小琪', 12, '二年一班'], ['30315', '許子軒', 15, '三年三班'], ['20107', '鄭怡君', 7, '二年一班'], ['20108', '謝志明', 8, '二年一班']];
+    S.forEach((s, i) => A.push({ u: s[0], name: s[1], role: 'student', pw: s[0] === '30308' ? '30308' : '123456', on: true, mustChange: s[0] === '30308', status: '在學', seat: s[2], home: s[3], made: '11/2' + (i % 8), last: i % 3 === 0 ? '12/4 20:10' : i % 3 === 1 ? '12/3 19:40' : '' }));
+    this.sv('accounts', A);
+    const en = (ids, seats) => ids.map((id, i) => ({ id, seat: seats ? seats[i] : i + 1, joined: '11/2' + (i % 8) }));
+    this.sv('classes', [
+      { id: 'c1', name: 'ESP32 入門', sec: '資訊科技 · 三年三班', room: '電腦教室', tid: 'teacher1', code: 'k7m2xq', color: '#D18023', arch: false, students: en(['30301', '30302', '30303', '30304', '30305', '30306', '30307', '30308']) },
+      { id: 'c2', name: 'Arduino 社團', sec: '社團 · 週三下午', room: '創客教室', tid: 'teacher1', code: 'p4t9ab', color: '#22A06B', arch: false, students: en(['20105', '20112', '30315']) },
+      { id: 'c3', name: '物聯網專題', sec: '資訊科技 · 二年一班', room: '', tid: 'teacher2', code: 'w8r5nz', color: '#F59E0B', arch: false, students: en(['20107', '20108'], [7, 8]) }
+    ]);
+    const tasks = [
+      { id: 't1', cls: 'c1', title: '第一個 LED：讓燈閃起來', desc: '把 LED 與 220Ω 電阻接到 ESP32 的 IO23，寫程式讓它每秒閃一次。完成後按「標示為已繳交」。', topic: '單元 1：數位輸出', tpl: '閃爍 LED', due: '12/03', pts: 100, boards: ['ESP32 DevKitC'], scope: '基礎元件', t: '11/26' },
+      { id: 't2', cls: 'c1', title: '按鈕控制 LED', desc: '按下按鈕 LED 才亮。注意按鈕要用內部上拉，並想想為什麼。', topic: '單元 2：數位輸入', tpl: '按鈕控制 LED', due: '12/10', pts: 100, boards: ['ESP32 DevKitC'], scope: '基礎元件', t: '11/29' },
+      { id: 't3', cls: 'c1', title: '讀取溫濕度（DHT22）', desc: '用序列埠印出溫度與濕度，並把結果截圖。', topic: '單元 3：感測器', tpl: '讀溫濕度', due: '12/17', pts: 100, boards: ['ESP32 DevKitC'], scope: '全部元件', t: '11/29' },
+      { id: 't4', cls: 'c2', title: '伺服馬達掃描', desc: '讓伺服馬達從 0 度轉到 180 度再轉回來。', topic: '', tpl: '伺服馬達', due: '12/05', pts: 50, boards: ['Arduino UNO', 'ESP32 DevKitC'], scope: '全部元件', t: '11/27' }
+    ];
+    this.sv('tasks', tasks);
+    const subs = {}; const cl = this.ld('classes', []);
+    tasks.forEach((t, ti) => { subs[t.id] = {}; const c = cl.find(x => x.id === t.cls); (c ? c.students : []).forEach((s, si) => { const v = (ti * 3 + si * 5) % 7; const st = v < 2 ? '已批改' : v < 4 ? '已繳交' : v < 6 ? '進行中' : '未繳交'; subs[t.id][s.id] = { st, score: st === '已批改' ? 70 + ((si * 7 + ti * 5) % 31) : null }; }); });
+    this.sv('subs', subs);
+    this.sv('posts', [
+      { id: 'p1', cls: 'c1', type: 'ann', text: '歡迎來到 ESP32 入門！第一週請先到「專案」建立一個空白專案，熟悉工作區。', t: '11/26 09:10', by: '王老師' },
+      { id: 'p2', cls: 'c1', type: 'task', task: 't1', text: '', t: '11/26 09:30', by: '王老師' },
+      { id: 'p3', cls: 'c1', type: 'task', task: 't2', text: '', t: '11/29 10:05', by: '王老師' },
+      { id: 'p4', cls: 'c2', type: 'ann', text: '社課帶筆電就好，零件都在模擬器裡。', t: '11/27 16:00', by: '王老師' }
+    ]);
+    this.sv('ann', '');
+    this.sv('cfg', this.cfg());
+    this.sv('fails', {}); this.sv('logins', [{ t: '12/4 20:10', u: '30301', name: '王小明', role: 'student', ok: true, why: '' }, { t: '12/4 20:02', u: '30303', name: '陳阿傑', role: 'student', ok: false, why: '密碼錯誤' }]);
+    this.sv('audit', [{ t: '12/5 07:00', who: '系統', m: '建立示範資料（含學號、座號名冊）' }]);
+    this.sv('seeded', 4);
+  }
+  gate(roles, demo) {
+    let me = this.me(); const okR = (m) => !!m && roles.some(r => r === 'admin' ? !!(this.accOf(m.u) && this.accOf(m.u).admin) : m.role === r);
+    if (demo && this.cfg().preview !== false && this.ld('out', 0) !== 1 && !okR(me)) { this.sv('session', demo); me = demo; }
+    if (!me) return this.T('請先登入。', 'Please sign in first.'); if (!okR(me)) return this.T('這個頁面需要不同的身分才能進入。', 'You need a different role to open this page.'); return '';
+  }
+  logout() {
+    const me = this.me(); this.sv('devAccts', this.ld('devAccts', []).filter(x => !me || x.u !== me.u));
+    const nx = this.devList()[0];
+    if (nx) { this.switchTo(nx.u); return; }
+    this.sv('session', null); this.sv('out', 1); this.setState({ tick: Date.now(), menu: false });
+  }
+  logoutAll() { this.sv('devAccts', []); this.sv('session', null); this.sv('out', 1); this.setState({ tick: Date.now(), menu: false }); }
+  /* ---------- 語言 / 共用狀態 ---------- */
+  lang() { return this.ld('lang', 'zh') === 'en' ? 'en' : 'zh'; }
+  ini(s) { const c = (s || '?')[0]; return this.lang() === 'en' && c === '黃' ? 'H' : c; }
+  T(zh, en) { return this.lang() === 'en' ? en : zh; }
+  commonVals() {
+    const me = this.me(), a = me ? this.accOf(me.u) : null, st = this.state, set = (o) => this.setState(o), adm = !!(a && a.admin);
+    return {
+      langLbl: this.lang() === 'en' ? '中文' : 'EN', toggleLang: () => { this.sv('lang', this.lang() === 'en' ? 'zh' : 'en'); try { window.ESPFX && ESPFX.I && ESPFX.I.apply(); } catch (e) {} set({ tick: Date.now() }); },
+      hasMe: !!me, ini: me ? this.ini(me.name || me.u) : '', meName: me ? me.name : '', logoutFn: () => this.logout(), isAdmin: adm,
+      meId: me ? me.u : '', avBg: a && a.color ? 'background:' + a.color : '', logoutAllFn: () => this.logoutAll(), goSettings: () => this.goTo('/settings'), addAcct: () => this.addAcct(),
+      accts: this.devList().filter(x => !me || x.u !== me.u).map(x => ({ u: x.u, name: x.name, ini: this.ini(x.name || x.u), roleLbl: (this.accOf(x.u) && this.accOf(x.u).admin) ? this.T('管理員', 'Admin') : this.roleName(x.role), go: () => this.switchTo(x.u) })),
+      hasAccts: this.devList().filter(x => !me || x.u !== me.u).length > 0,
+      roleCls: adm ? 'rolechip own' : me && me.role === 'student' ? 'rolechip stu' : 'rolechip', roleLbl: !me ? '' : adm ? this.T('管理員', 'Admin') : this.roleName(me.role),
+      classHref: me && me.role === 'student' ? '/student' : '/teacher',
+      menuOn: !!st.menu, togMenu: () => set({ menu: !st.menu }), closeMenu: () => set({ menu: false }),
+      deregOn: !!st.dereg, dereg1: st.dereg === 1, dereg2: st.dereg === 2, deregDone: st.dereg === 3, deregTxt: st.deregTxt || '',
+      onDeregTxt: (e) => set({ deregTxt: e.target.value }), deregWant: me ? (a && a.guest ? me.name : me.u) : '',
+      askDereg: () => set({ dereg: 1, menu: false, deregTxt: '' }), deregNext: () => set({ dereg: 2 }), deregCancel: () => set({ dereg: 0, deregTxt: '' }),
+      deregGo: () => { const w = a && a.guest ? me.name : me.u; if ((st.deregTxt || '').trim() !== w) { this.toast(this.T('輸入的內容和帳號不一樣', 'That does not match your account')); return; } this.deregister(me.u); set({ dereg: 3 }); },
+      deregNoMatch: (st.deregTxt || '').trim() !== (me ? (a && a.guest ? me.name : me.u) : '')
+    };
+  }
+  deregister(u) {
+    const a = this.accOf(u); this.audit('注銷帳號 ' + u);
+    this.sv('accounts', this.ld('accounts', []).filter(x => x.u !== u));
+    this.sv('classes', this.ld('classes', []).map(c => Object.assign({}, c, { students: c.students.filter(e => e.id !== u) })));
+    const sb = this.ld('subs', {}); Object.keys(sb).forEach(t => { delete sb[t][u]; }); this.sv('subs', sb);
+    const pr = this.ld('projects', []).filter(p => p.owner !== u); this.sv('projects', pr);
+    this.sv('devAccts', this.ld('devAccts', []).filter(x => x.u !== u));
+    this.sv('session', null); this.sv('out', 1);
+  }
+  toast(m, ms) { this.setState({ toast: m }); clearTimeout(this._tm); this._tm = setTimeout(() => this.setState({ toast: '' }), ms || 2400); }
+
+  DEF() { return {
+    tz: 'auto', dateFmt: 'md', hour24: true, density: 'cozy',
+    reduceMotion: false, contrast: false, focusRing: false, keyHints: true,
+    edFont: 13, edTab: 2, edWrap: false, edBrackets: true, edAutosave: '2m', edLang: 'cpp', edFormat: false, edLineNo: true,
+    simSpeed: '1', gridShow: true, gridSnap: true, gridSize: '10', pinNames: 'hover', wireStyle: 'curve', wireColor: 'auto', quality: 'mid', sound: true, serialTs: false, baud: '115200', autoCheck: true, runOnLoad: false,
+    defPts: 100, lateOK: true, autoNoticeGrade: true, openJoin: true, approveJoin: false, remind: '1d', showDone: true, shareTeacher: true,
+    emailOn: true, nNewTask: true, nDue: true, nGraded: true, nComment: true, nAnn: true, nWish: true, nSecurity: true, browserNotif: false, digest: 'off', quietOn: false, quietFrom: '22:00', quietTo: '07:00',
+    projVis: 'class', showOnline: true, showNameToPeers: true, analytics: false, bio: ''
+  }; }
+  secs(isTea, isAdm) {
+    const T = (a, b) => this.T(a, b);
+    const L = [['profile', '個人資料', 'Profile'], ['security', '帳號與安全', 'Account & security'], ['appearance', '外觀與語言', 'Appearance & language'], ['a11y', '無障礙', 'Accessibility'],
+      ['editor', '程式編輯器', 'Code editor'], ['sim', '模擬器與工作區', 'Simulator & workspace'], ['keys', '快捷鍵', 'Keyboard shortcuts'], ['class', isTea ? '班級與作業（老師）' : '班級與作業', isTea ? 'Classes & assignments (teacher)' : 'Classes & assignments'],
+      ['notify', '通知', 'Notifications'], ['privacy', '隱私', 'Privacy'], ['data', '資料與儲存', 'Data & storage']];
+    if (isAdm) L.push(['admin', '管理員', 'Administrator']);
+    L.push(['about', '關於 PINWAVE', 'About PINWAVE']);
+    return L.map(x => ({ id: x[0], t: T(x[1], x[2]) }));
+  }
+  lsBytes() { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('esp32lab.') === 0) n += (k.length + (localStorage.getItem(k) || '').length) * 2; } } catch (e) {} return n; }
+  fmtB(n) { return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB'; }
+  I18N() { return {"k0": ["專案", "Projects"], "k1": ["開發板", "Boards"], "k2": ["元件庫", "Parts"], "k3": ["班級與作業", "Classroom"], "k4": ["管理", "Manage"], "k5": ["許願", "Wishes"], "k6": ["設定", "Settings"], "k7": ["切換帳號", "Switch account"], "k8": ["新增帳號", "Add account"], "k9": ["登出這個帳號", "Sign out"], "k10": ["登出所有帳號", "Sign out of all accounts"], "k11": ["注銷帳號…", "Delete account…"], "k12": ["修改後會自動儲存。設定目前存在這個瀏覽器，連上帳號資料庫後會跟著帳號同步。", "Changes save automatically. Settings live in this browser for now and will sync with your account once the database is connected."], "k13": ["頭像顏色", "Avatar colour"], "k14": ["姓名（顯示給老師和同學）", "Name (shown to teachers and classmates)"], "k15": ["帳號（學號／Email，不能改）", "ID / email (cannot be changed)"], "k16": ["學校／單位", "School"], "k17": ["原班級：", "Home class: "], "k18": ["自我介紹（選填）", "Bio (optional)"], "k19": ["建立於 ", "Created "], "k20": ["儲存個人資料", "Save profile"], "k21": ["登入方式與密碼", "Sign-in & password"], "k22": ["這個帳號用 Google 登入，密碼由 Google 管理，要改密碼請到 Google 帳戶設定。", "This account signs in with Google. Change your password in your Google account settings."], "k23": ["目前的密碼", "Current password"], "k24": ["新密碼", "New password"], "k25": ["再輸入一次", "Repeat"], "k26": ["至少", "At least"], "k27": ["個字，不要和學號一樣。", "characters, and not the same as your ID."], "k28": ["更新密碼", "Update password"], "k29": ["這個瀏覽器上登入的帳號", "Accounts signed in on this browser"], "k30": ["登出", "Sign out"], "k31": ["最近的登入紀錄", "Recent sign-ins"], "k32": ["如果看到不是你的登入，請馬上改密碼。", "If you see a sign-in that is not yours, change your password right away."], "k33": ["需要登入", "Sign in required"], "k34": ["前往登入", "Go to sign in"], "k35": ["注銷這個帳號？", "Delete this account?"], "k36": ["帳號、專案和作業紀錄會一起刪除，無法復原。", "Your account, projects and submissions will be removed. This cannot be undone."], "k37": ["取消", "Cancel"], "k38": ["繼續", "Continue"], "k39": ["最後確認", "Final check"], "k40": ["請輸入下面這串字，才能注銷：", "Type this to confirm:"], "k41": ["確認注銷", "Delete my account"], "k42": ["帳號已注銷", "Account deleted"], "k43": ["回到登入頁", "Back to sign in"]}; }
+  renderVals() { const o = this.renderVals0(), c = this.commonVals(), L = this.lang() === 'en' ? 1 : 0, Dd = this.I18N(), i = {}; Object.keys(Dd).forEach(k => { i[k] = Dd[k][L]; }); return Object.assign({}, c, o, { i18n: i }); }
+  renderVals0() {
+    this.seed();
+    const s = this.state, set = (o) => this.setState(o), T = (a, b) => this.T(a, b);
+    const gm = this.gate(['student', 'teacher'], { u: '30301', name: '王小明', role: 'student' }); const me = this.me();
+    const acc = me ? this.accOf(me.u) : null, isTea = !!me && me.role === 'teacher', isAdm = !!(acc && acc.admin), isGoogle = !!(acc && acc.google);
+    const ST = () => Object.assign(this.DEF(), this.ld('settings', {}));
+    const S = ST();
+    const apply = () => { try { window.PWPrefs && PWPrefs.apply(); } catch (e) {} };
+    const put = (k, v) => { const n = Object.assign({}, this.ld('settings', {}), { [k]: v }); this.sv('settings', n); apply(); this.toast(T('已儲存', 'Saved'), 1100); };
+    const secs = this.secs(isTea, isAdm);
+    const cur = secs.some(x => x.id === s.sec) ? s.sec : 'profile';
+    /* ---------- 通用列的建構 ---------- */
+    const hd = (zh, en) => ({ isHd: true, t: T(zh, en) });
+    const tog = (k, zh, en, dz, de, live) => ({ isTog: true, t: T(zh, en), d: T(dz, de), togCls: 'tg' + (S[k] ? ' on' : ''), flip: () => put(k, !S[k]), live: !!live });
+    const sel = (k, zh, en, dz, de, opts, live) => ({ isSel: true, t: T(zh, en), d: T(dz, de), live: !!live, opts: opts.map(o => ({ t: T(o[1], o[2]), cls: 'opt' + (String(S[k]) === String(o[0]) ? ' on' : ''), pick: () => put(k, o[0]) })) });
+    const num = (k, zh, en, dz, de, mn, mx, st, unit, live) => ({ isNum: true, t: T(zh, en), d: T(dz, de), live: !!live, numV: S[k] + (unit || ''), dec: () => put(k, Math.max(mn, +(S[k] - st).toFixed(2))), inc: () => put(k, Math.min(mx, +(+S[k] + st).toFixed(2))) });
+    const txt = (k, zh, en, dz, de, ph, live) => ({ isTxt: true, t: T(zh, en), d: T(dz, de), live: !!live, txtV: S[k], ph: ph || '', onTxt: (e) => put(k, e.target.value) });
+    const act = (zh, en, dz, de, lz, le, fn, cls, live) => ({ isAct: true, t: T(zh, en), d: T(dz, de), live: live !== false, actLbl: T(lz, le), actCls: 'bt' + (cls ? ' ' + cls : ''), act: fn });
+    const info = (zh, en, v, dz, de) => ({ isInfo: true, t: T(zh, en), d: dz ? T(dz, de) : '', infoV: v, live: true });
+    const kb = (keys, zh, en) => ({ isInfo: true, t: T(zh, en), d: '', infoV: keys, mono: true, live: true });
+    let rows = [];
+    if (cur === 'appearance') {
+      rows = [hd('語言', 'Language'),
+        sel('_lang', '介面語言', 'Interface language', '切換整個網站的顯示語言。', 'Changes the language of the whole site.', [['zh', '繁體中文', '繁體中文'], ['en', 'English', 'English']], true),
+        hd('時間與日期', 'Time & date'),
+        sel('tz', '時區', 'Time zone', '作業截止時間和通知會依這個時區顯示。', 'Due dates and notifications use this time zone.', [['auto', '自動（依裝置）', 'Auto (device)'], ['Asia/Taipei', '台北 UTC+8', 'Taipei UTC+8'], ['Asia/Tokyo', '東京 UTC+9', 'Tokyo UTC+9'], ['America/Los_Angeles', '洛杉磯', 'Los Angeles'], ['Europe/London', '倫敦', 'London']]),
+        sel('dateFmt', '日期格式', 'Date format', '', '', [['md', '12/7', '12/7'], ['iso', '2026-12-07', '2026-12-07'], ['zh', '12 月 7 日', 'Dec 7']]),
+        tog('hour24', '24 小時制', '24-hour clock', '關閉就用上午／下午。', 'Turn off to use AM/PM.'),
+        hd('版面', 'Layout'),
+        sel('density', '介面密度', 'Density', '精簡模式讓列表一頁看到更多。', 'Compact shows more rows per screen.', [['cozy', '舒適', 'Comfortable'], ['compact', '精簡', 'Compact']])];
+      rows[1].opts = [['zh', '繁體中文'], ['en', 'English']].map(o => ({ t: o[1], cls: 'opt' + (this.lang() === o[0] ? ' on' : ''), pick: () => { this.sv('lang', o[0]); try { window.ESPFX && ESPFX.I && ESPFX.I.apply(); } catch (e) {} set({ tick: Date.now() }); this.toast(T('已儲存', 'Saved'), 1100); } }));
+    } else if (cur === 'a11y') {
+      rows = [hd('視覺', 'Vision'),
+        tog('contrast', '提高對比', 'Higher contrast', '讓文字和邊線更清楚。', 'Makes text and edges easier to see.', true),
+        tog('focusRing', '加強鍵盤焦點框', 'Stronger keyboard focus ring', '用鍵盤操作時，目前所在的位置會有明顯的外框。', 'A clear outline shows where the keyboard focus is.', true),
+        hd('動態', 'Motion'),
+        tog('reduceMotion', '減少動畫', 'Reduce motion', '關閉閃爍、漸變與滑動效果。', 'Turns off flashing, fades and sliding effects.', true),
+        hd('輔助', 'Assistance'),
+        tog('keyHints', '顯示快捷鍵提示', 'Show shortcut hints', '在按鈕提示裡顯示對應的快捷鍵。', 'Show the shortcut in button tooltips.')];
+    } else if (cur === 'editor') {
+      rows = [hd('外觀', 'Display'),
+        num('edFont', '字型大小', 'Font size', '程式碼區的文字大小。', 'Text size in the code panel.', 11, 24, 1, ' px', true),
+        num('edTab', 'Tab 寬度', 'Tab width', '一個 Tab 等於幾個空格。', 'Spaces per tab.', 2, 8, 2, '', true),
+        tog('edWrap', '自動換行', 'Word wrap', '太長的一行會折到下一行。', 'Long lines wrap to the next line.', true),
+        tog('edLineNo', '顯示行號', 'Line numbers', '', ''),
+        hd('編輯', 'Editing'),
+        tog('edBrackets', '自動補上括號與引號', 'Auto-close brackets & quotes', '', ''),
+        tog('edFormat', '存檔時自動排版', 'Format on save', '', ''),
+        sel('edAutosave', '自動儲存', 'Auto-save', '多久把專案存起來一次。', 'How often the project is saved.', [['off', '關閉', 'Off'], ['30s', '30 秒', '30 s'], ['2m', '2 分鐘', '2 min'], ['change', '每次修改', 'Every change']]),
+        sel('edLang', '新專案的預設語言', 'Default language for new projects', '', '', [['cpp', 'C / C++（Arduino）', 'C / C++ (Arduino)'], ['mp', 'MicroPython', 'MicroPython']])];
+    } else if (cur === 'sim') {
+      rows = [hd('模擬', 'Simulation'),
+        sel('simSpeed', '模擬速度', 'Simulation speed', '', '', [['0.5', '0.5×', '0.5×'], ['1', '1×', '1×'], ['2', '2×', '2×'], ['4', '4×', '4×']]),
+        tog('autoCheck', '執行前先檢查接線', 'Check wiring before running', '有明顯接錯時先提醒。', 'Warn about obvious wiring mistakes first.'),
+        tog('runOnLoad', '開啟專案時自動執行', 'Run when a project opens', '', ''),
+        tog('sound', '蜂鳴器與喇叭音效', 'Buzzer & speaker sound', '', ''),
+        hd('序列埠', 'Serial monitor'),
+        sel('baud', '預設鮑率', 'Default baud rate', '', '', [['9600', '9600', '9600'], ['115200', '115200', '115200']]),
+        tog('serialTs', '顯示時間戳記', 'Show timestamps', '', ''),
+        hd('畫布', 'Canvas'),
+        tog('gridShow', '顯示格點', 'Show grid', '', ''), tog('gridSnap', '對齊格點', 'Snap to grid', '', ''),
+        sel('gridSize', '格點間距', 'Grid spacing', '', '', [['5', '5', '5'], ['10', '10', '10'], ['20', '20', '20']]),
+        sel('pinNames', '腳位名稱', 'Pin labels', '', '', [['hover', '滑過才顯示', 'On hover'], ['always', '一律顯示', 'Always'], ['off', '不顯示', 'Hidden']]),
+        sel('wireStyle', '導線樣式', 'Wire style', '', '', [['curve', '曲線', 'Curved'], ['ortho', '直角', 'Right-angle'], ['straight', '直線', 'Straight']]),
+        sel('wireColor', '新導線顏色', 'New wire colour', '', '', [['auto', '依腳位自動', 'By pin'], ['red', '紅', 'Red'], ['black', '黑', 'Black'], ['green', '綠', 'Green']]),
+        sel('quality', '3D 畫質', '3D quality', '電腦比較慢時選低。', 'Pick Low on slower computers.', [['low', '低', 'Low'], ['mid', '中', 'Medium'], ['high', '高', 'High']])];
+    } else if (cur === 'keys') {
+      rows = [hd('工作區', 'Workspace'), kb('W', '接線', 'Wire tool'), kb('V', '選取', 'Select tool'), kb('E', '橡皮擦', 'Eraser'), kb('R', '旋轉選取的元件', 'Rotate selected part'), kb('Ctrl + D', '複製', 'Duplicate'),
+        kb('Ctrl + Z', '復原', 'Undo'), kb('Ctrl + Y　或　Ctrl + Shift + Z', '重做', 'Redo'), kb('Delete / Backspace', '刪除選取', 'Delete selection'), kb('Esc', '取消目前動作', 'Cancel'), kb('?', '顯示快捷鍵說明', 'Show shortcut help'),
+        hd('小提醒', 'Tip'), info('直接拉線', 'Drag to wire', T('按住任何腳位拖曳', 'Press and drag from any pin'))];
+    } else if (cur === 'class') {
+      if (isTea) rows = [hd('新作業的預設值', 'Defaults for new assignments'),
+        num('defPts', '預設配分', 'Default points', '', '', 10, 1000, 10, ' 分', false),
+        tog('lateOK', '允許遲交', 'Allow late submissions', '', ''),
+        tog('autoNoticeGrade', '批改後自動通知學生', 'Notify students when graded', '', ''),
+        hd('新班級的預設值', 'Defaults for new classes'),
+        tog('openJoin', '開放用班級代碼加入', 'Allow joining with the class code', '', ''),
+        tog('approveJoin', '加入前需要老師核准', 'Require teacher approval to join', '', '')];
+      else rows = [hd('作業', 'Assignments'),
+        sel('remind', '到期前提醒我', 'Remind me before the due date', '', '', [['0', '不提醒', 'Never'], ['1d', '前 1 天', '1 day before'], ['2d', '前 2 天', '2 days before'], ['1w', '前 1 週', '1 week before']]),
+        tog('showDone', '在清單顯示已完成的作業', 'Show completed assignments in the list', '', ''),
+        hd('分享', 'Sharing'),
+        tog('shareTeacher', '讓老師看到我的作品進度', 'Let teachers see my work progress', '老師要批改作業，所以建議保持開啟。', 'Teachers need this to grade — keep it on.')];
+    } else if (cur === 'notify') {
+      const cls = this.ld('classes', []).filter(c => me && !c.arch && (c.tid === me.u || (c.students || []).some(e => e.id === me.u)));
+      rows = [hd('電子郵件', 'Email'),
+        tog('emailOn', '允許電子郵件通知', 'Allow email notifications', '關閉就不會寄任何通知信。', 'Turn off to stop all notification emails.'),
+        tog('nNewTask', '新作業', 'New assignments', '', ''), tog('nDue', '作業快到期', 'Assignments due soon', '', ''), tog('nGraded', '作業已批改', 'Work graded', '', ''),
+        tog('nComment', '有人留言或回覆', 'Comments and replies', '', ''), tog('nAnn', '班級公告', 'Class announcements', '', ''), tog('nWish', '許願回覆與進度', 'Wish updates', '', ''),
+        tog('nSecurity', '帳號安全通知', 'Account security alerts', '登入、改密碼等。建議保持開啟。', 'Sign-ins, password changes, etc. Keep this on.'),
+        sel('digest', '摘要信', 'Email digest', '把通知合併成一封寄出。', 'Combine notifications into one email.', [['off', '不要摘要', 'Off'], ['daily', '每天', 'Daily'], ['weekly', '每週', 'Weekly']]),
+        hd('網站上', 'On the site'),
+        tog('browserNotif', '瀏覽器通知', 'Browser notifications', '', ''),
+        tog('quietOn', '靜音時段', 'Quiet hours', '這段時間不通知。', 'No notifications during this window.'),
+        txt('quietFrom', '開始', 'From', '', '', '22:00'), txt('quietTo', '結束', 'To', '', '', '07:00')];
+      if (cls.length) { rows.push(hd('各班級通知', 'Per-class notifications')); cls.forEach(c => { const key = 'mute_' + c.id; const on = !this.ld('settings', {})[key]; rows.push({ isTog: true, t: c.name, d: c.sec || '', togCls: 'tg' + (on ? ' on' : ''), flip: () => put(key, on), live: false }); }); }
+    } else if (cur === 'privacy') {
+      rows = [hd('作品', 'Projects'),
+        sel('projVis', '新專案的預設可見範圍', 'Default visibility for new projects', '老師永遠看得到班級作業的作品。', 'Teachers can always see classwork.', [['private', '只有我', 'Only me'], ['class', '我的班級', 'My class'], ['public', '所有人', 'Everyone']]),
+        hd('個人', 'Personal'),
+        tog('showNameToPeers', '讓同班同學看到我的姓名', 'Show my name to classmates', '', ''),
+        tog('showOnline', '顯示我在線上', 'Show when I am online', '', ''),
+        tog('analytics', '傳送匿名使用統計', 'Send anonymous usage stats', '只用來改善網站，不含你的作品和個人資料。', 'Only used to improve the site; contains no work or personal data.'),
+        hd('說明', 'Policies'),
+        act('隱私權政策', 'Privacy policy', '', '', '開啟', 'Open', () => this.goTo('/privacy'), '', true),
+        act('服務條款', 'Terms of service', '', '', '開啟', 'Open', () => this.goTo('/terms'), '', true)];
+    } else if (cur === 'data') {
+      const dl = (name, obj) => { try { const b = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); } catch (e) {} };
+      const armed = (id) => s.arm === id;
+      rows = [hd('匯出', 'Export'),
+        act('下載我的資料', 'Download my data', '帳號、設定與我的專案，JSON 格式。', 'Account, settings and my projects as JSON.', '下載', 'Download', () => { const a = Object.assign({}, acc || {}); delete a.pw; dl('pinwave-my-data.json', { account: a, settings: this.ld('settings', {}), projects: this.ld('projects', []).filter(p => me && p.owner === me.u) }); this.toast(T('已下載', 'Downloaded')); }),
+        act('下載我的設定', 'Download my settings', '', '', '下載', 'Download', () => { dl('pinwave-settings.json', this.ld('settings', {})); }),
+        hd('儲存空間', 'Storage'),
+        info('這個瀏覽器已使用', 'Used in this browser', this.fmtB(this.lsBytes()), '專案、設定與登入資訊都存在這裡。', 'Projects, settings and sign-in info live here.'),
+        hd('重設', 'Reset'),
+        act(armed('rs') ? '再按一次確認' : '把設定改回預設值', armed('rs') ? 'Press again to confirm' : 'Reset settings to default', '只重設這一頁的設定，不會刪除專案。', 'Only resets these settings; projects stay.', armed('rs') ? '確定重設' : '重設', armed('rs') ? 'Confirm' : 'Reset', () => { if (!armed('rs')) { set({ arm: 'rs' }); return; } this.sv('settings', {}); apply(); set({ arm: '' }); this.toast(T('已改回預設值', 'Settings reset')); }, 'red'),
+        hd('帳號', 'Account'),
+        act('登出所有帳號', 'Sign out of all accounts', '', '', '登出', 'Sign out', () => this.logoutAll()),
+        act('注銷這個帳號', 'Delete this account', '帳號、專案與作業紀錄會一起刪除，無法復原。', 'Your account, projects and submissions are deleted — this cannot be undone.', '注銷…', 'Delete…', () => set({ dereg: 1, deregTxt: '' }), 'red')];
+    } else if (cur === 'admin') {
+      const cfg = this.cfg();
+      rows = [hd('系統', 'System'), info('學校／單位名稱', 'School / organisation', cfg.school || '—'), info('密碼最短字數', 'Minimum password length', String(cfg.minPw)),
+        act('系統設定、帳號與稽核紀錄', 'System settings, accounts and audit log', '', '', '前往管理頁', 'Open admin', () => this.goTo('/admin'), 'pri')];
+    } else if (cur === 'about') {
+      rows = [info('版本', 'Version', 'PINWAVE 0.9 beta'), info('用途', 'Purpose', T('ESP32／Arduino／Raspberry Pi 教學與接線模擬', 'ESP32 / Arduino / Raspberry Pi teaching & wiring simulator')),
+        act('隱私權政策', 'Privacy policy', '', '', '開啟', 'Open', () => this.goTo('/privacy')), act('服務條款', 'Terms of service', '', '', '開啟', 'Open', () => this.goTo('/terms')),
+        act('回報問題或建議', 'Report a problem or idea', '', '', '寄信', 'Email', () => this.goTo('mailto:yy.ed.08@gmail.com?subject=PINWAVE%20feedback')),
+        info('開放原始碼', 'Open source', 'three.js (MIT)', '3D 零件預覽使用 three.js。', '3D part previews use three.js.')];
+    }
+    rows = rows.map(r => Object.assign({ isHd: false, isTog: false, isSel: false, isNum: false, isTxt: false, isAct: false, isInfo: false, d: '', hasD: false, tag: '', hasTag: false, mono: false }, r));
+    rows.forEach(r => { r.hasD = !!r.d; if (!r.isHd && r.live === false) { r.tag = T('尚未連動', 'Not wired yet'); r.hasTag = true; } });
+    /* ---------- 個人資料 ---------- */
+    const COL = ['rgb(232,131,58)', 'rgb(168,98,32)', 'rgb(242,177,52)', 'rgb(34,160,107)', 'rgb(19,194,168)', 'rgb(45,168,255)', 'rgb(124,92,255)', 'rgb(255,93,143)'];
+    const nm = s.nm == null ? (acc ? acc.name : '') : s.nm, sch = s.sch == null ? (acc && acc.school || '') : s.sch, bio = s.bio == null ? (S.bio || '') : s.bio;
+    const saveProfile = () => {
+      const n = (nm || '').trim(); if (!n) { this.toast(T('姓名不能空白', 'Name cannot be empty')); return; } if (n.length > 20) { this.toast(T('姓名請在 20 字內', 'Keep the name within 20 characters')); return; }
+      this.sv('accounts', this.ld('accounts', []).map(x => x.u === me.u ? Object.assign({}, x, { name: n, school: sch }) : x));
+      this.sv('session', Object.assign({}, me, { name: n })); this.sv('devAccts', this.ld('devAccts', []).map(x => x.u === me.u ? Object.assign({}, x, { name: n }) : x));
+      const ss = Object.assign({}, this.ld('settings', {}), { bio }); this.sv('settings', ss); this.audit('修改個人資料'); set({ nm: null, sch: null, bio: null }); this.toast(T('已儲存', 'Saved'));
+    };
+    const changePw = () => {
+      if (!acc) return; if (isGoogle) return;
+      if (s.pwOld !== acc.pw) { set({ pwErr: T('目前的密碼不對', 'Current password is incorrect'), pwOk: '' }); return; }
+      const e1 = this.pwErr(s.pwNew, acc.u); if (e1) { set({ pwErr: e1, pwOk: '' }); return; }
+      if (s.pwNew === s.pwOld) { set({ pwErr: T('新密碼不能和舊密碼一樣', 'New password must differ from the old one'), pwOk: '' }); return; }
+      if (s.pwNew !== s.pwNew2) { set({ pwErr: T('兩次輸入的新密碼不一樣', 'The two passwords do not match'), pwOk: '' }); return; }
+      this.setPw(acc.u, s.pwNew, false); this.audit('修改密碼'); set({ pwOld: '', pwNew: '', pwNew2: '', pwErr: '', pwOk: T('密碼已更新', 'Password updated') });
+    };
+    const devs = this.devList().map(x => ({ u: x.u, name: x.name, ini: this.ini(x.name || x.u), cur: !!me && x.u === me.u, role: this.roleName(x.role), here: T('目前使用中', 'In use'), out: () => { if (me && x.u === me.u) { this.logout(); return; } this.sv('devAccts', this.ld('devAccts', []).filter(y => y.u !== x.u)); this.toast(T('已登出 ', 'Signed out ') + x.name); set({ tick: Date.now() }); }, sw: () => this.switchTo(x.u) }));
+    const recent = this.ld('logins', []).filter(l => me && l.u === me.u).slice(-6).reverse().map(l => ({ t: l.t, ok: !!l.ok, why: l.ok ? (l.why || T('成功', 'Success')) : (l.why || T('失敗', 'Failed')), cls: 'chip ' + (l.ok ? 'ok' : 'bad') }));
+    const c = this.commonVals();
+    return Object.assign({
+      gateOn: !!gm, gateMsg: gm, ok: !gm, toast: s.toast, hasToast: !!s.toast,
+      secs: secs.map(x => ({ t: x.t, cls: 'nav' + (x.id === cur ? ' on' : ''), go: () => set({ sec: x.id, arm: '' }) })),
+      curTitle: (secs.find(x => x.id === cur) || secs[0]).t,
+      closeMenuIf: () => { if (s.menu) set({ menu: false }); },
+      rows, isGen: cur !== 'profile' && cur !== 'security', isProfile: cur === 'profile', isSecurity: cur === 'security',
+      /* profile */
+      pName: nm, pSch: sch, pBio: bio, onPName: (e) => set({ nm: e.target.value }), onPSch: (e) => set({ sch: e.target.value }), onPBio: (e) => set({ bio: e.target.value }), saveProfile,
+      pId: me ? me.u : '', pRole: me ? (isAdm ? T('管理員', 'Administrator') : this.roleName(me.role)) : '', isTeaP: isTea, pIni: me ? this.ini(nm || me.u) : '',
+      pHome: acc && acc.home ? acc.home : '', hasHome: !!(acc && acc.home), pMade: acc && acc.made ? acc.made : '—', pGoogle: isGoogle, pGoogleLbl: isGoogle ? T('已用 Google 登入', 'Signed in with Google') : T('用學號／Email 與密碼登入', 'Signed in with ID / email and password'),
+      swatches: COL.map(cl => ({ st: 'background:' + cl + ';' + ((acc && acc.color) === cl ? 'box-shadow:0 0 0 3px #fff,0 0 0 5px ' + cl : ''), pick: () => { this.sv('accounts', this.ld('accounts', []).map(x => x.u === me.u ? Object.assign({}, x, { color: cl }) : x)); set({ tick: Date.now() }); this.toast(T('已儲存', 'Saved'), 1100); } })),
+      avBigBg: (acc && acc.color) ? 'background:' + acc.color : '',
+      /* security */
+      canPw: !isGoogle, noPw: isGoogle, pwOld: s.pwOld, pwNew: s.pwNew, pwNew2: s.pwNew2, onPwOld: (e) => set({ pwOld: e.target.value, pwErr: '', pwOk: '' }), onPwNew: (e) => set({ pwNew: e.target.value, pwErr: '', pwOk: '' }), onPwNew2: (e) => set({ pwNew2: e.target.value, pwErr: '', pwOk: '' }),
+      pwErrTxt: s.pwErr, hasPwErr: !!s.pwErr, pwOkTxt: s.pwOk, hasPwOk: !!s.pwOk, changePw, minPw: String(this.cfg().minPw),
+      devs, hasRecent: recent.length > 0, recent, addAcctBtn: () => this.addAcct()
+    }, c);
+  }
+}
+</script><script>window.__tpl="\n\n<div class=\"app\">\n<div class=\"top\"><a class=\"logo\" href=\"/projects\"><i><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2.5\"/><path d=\"M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4\"/><path d=\"M8.5 13l2-2.5 1.5 3 1.5-4 2 3.5\" stroke-width=\"1.6\"/></svg></i>PINWAVE</a><a class=\"nl\" href=\"/projects\">{{i18n.k0}}</a><a class=\"nl\" href=\"/boards\">{{i18n.k1}}</a><a class=\"nl\" href=\"/parts\">{{i18n.k2}}</a><sc-if value=\"{{hasMe}}\" hint-placeholder-val=\"{{ true }}\"><a class=\"nl\" href=\"{{classHref}}\">{{i18n.k3}}</a></sc-if><sc-if value=\"{{isAdmin}}\" hint-placeholder-val=\"{{ false }}\"><a class=\"nl\" href=\"/admin\">{{i18n.k4}}</a></sc-if><a class=\"nl\" href=\"/upload\">{{i18n.k5}}</a><div class=\"sp\"></div><sc-if value=\"{{hasMe}}\" hint-placeholder-val=\"{{ true }}\"><span class=\"{{roleCls}}\">{{roleLbl}}</span></sc-if><div class=\"lang\" onClick=\"{{toggleLang}}\">{{langLbl}}</div><sc-if value=\"{{hasMe}}\" hint-placeholder-val=\"{{ true }}\"><div class=\"me\" onClick=\"{{togMenu}}\"><b style=\"{{avBg}}\">{{ini}}</b>{{meName}}<span style=\"opacity:.7;font-size:10px\">\u25be</span></div></sc-if></div><sc-if value=\"{{menuOn}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"menu\"><div class=\"mhd\"><b class=\"av2\" style=\"{{avBg}}\">{{ini}}</b><span class=\"mtx\"><b>{{meName}}</b><small>{{meId}}</small></span></div><div onClick=\"{{goSettings}}\">\u2699 {{i18n.k6}}</div><sc-if value=\"{{hasAccts}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"msec\">{{i18n.k7}}</div><sc-for list=\"{{accts}}\" as=\"x\"><div class=\"macc\" onClick=\"{{x.go}}\"><b class=\"av2 b2\">{{x.ini}}</b><span class=\"mtx\"><b>{{x.name}}</b><small>{{x.roleLbl}} \u00b7 {{x.u}}</small></span></div></sc-for></sc-if><div onClick=\"{{addAcct}}\">\uff0b {{i18n.k8}}</div><div class=\"msep\"></div><div onClick=\"{{logoutFn}}\">{{i18n.k9}}</div><sc-if value=\"{{hasAccts}}\" hint-placeholder-val=\"{{ false }}\"><div onClick=\"{{logoutAllFn}}\">{{i18n.k10}}</div></sc-if><div class=\"dg\" onClick=\"{{askDereg}}\">{{i18n.k11}}</div></div></sc-if>\n<sc-if value=\"{{ok}}\" hint-placeholder-val=\"{{ true }}\">\n<div class=\"side\"><div class=\"sec\">{{i18n.k6}}</div>\n <sc-for list=\"{{secs}}\" as=\"x\" hint-placeholder-count=\"6\"><div class=\"{{x.cls}}\" onClick=\"{{x.go}}\">{{x.t}}</div></sc-for>\n</div>\n<div class=\"main\" onClick=\"{{closeMenuIf}}\"><div style=\"max-width:860px\">\n <h1>{{curTitle}}</h1><div class=\"sub\" style=\"margin-bottom:18px\">{{i18n.k12}}</div>\n\n <sc-if value=\"{{isProfile}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"card col\" style=\"gap:16px\">\n  <div class=\"row\" style=\"gap:16px\"><div class=\"av\" style=\"width:72px;height:72px;font-size:30px;background:#D9822B;{{avBigBg}}\">{{pIni}}</div>\n   <div class=\"col\" style=\"gap:4px\"><b style=\"font-size:20px\">{{pName}}</b><div class=\"row\" style=\"gap:8px\"><span class=\"chip own\">{{pRole}}</span><span class=\"sub\">{{pGoogleLbl}}</span></div></div></div>\n  <div><div class=\"lbl\">{{i18n.k13}}</div><div class=\"row\" style=\"gap:10px\"><sc-for list=\"{{swatches}}\" as=\"w\" hint-placeholder-count=\"8\"><div class=\"sw\" style=\"{{w.st}}\" onClick=\"{{w.pick}}\"></div></sc-for></div></div>\n  <div class=\"row\" style=\"gap:14px;align-items:flex-start\"><div style=\"flex:1\"><div class=\"lbl\">{{i18n.k14}}</div><input class=\"inp\" value=\"{{pName}}\" onChange=\"{{onPName}}\"></div>\n   <div style=\"flex:1\"><div class=\"lbl\">{{i18n.k15}}</div><input class=\"inp mono\" value=\"{{pId}}\" disabled style=\"background:#FFF7EE\"></div></div>\n  <sc-if value=\"{{isTeaP}}\" hint-placeholder-val=\"{{ false }}\"><div><div class=\"lbl\">{{i18n.k16}}</div><input class=\"inp\" value=\"{{pSch}}\" onChange=\"{{onPSch}}\"></div></sc-if>\n  <sc-if value=\"{{hasHome}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"hint\">{{i18n.k17}}<b>{{pHome}}</b></div></sc-if>\n  <div><div class=\"lbl\">{{i18n.k18}}</div><textarea class=\"inp\" style=\"height:84px\" onChange=\"{{onPBio}}\">{{pBio}}</textarea></div>\n  <div class=\"row\"><span class=\"sub\">{{i18n.k19}}{{pMade}}</span><div class=\"sp\"></div><div class=\"bt pri\" onClick=\"{{saveProfile}}\">{{i18n.k20}}</div></div>\n </div></sc-if>\n\n <sc-if value=\"{{isSecurity}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"col\" style=\"gap:18px\">\n  <div class=\"card col\" style=\"gap:12px\"><h2 style=\"margin:0\">{{i18n.k21}}</h2>\n   <sc-if value=\"{{noPw}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"hint\">{{i18n.k22}}</div></sc-if>\n   <sc-if value=\"{{canPw}}\" hint-placeholder-val=\"{{ true }}\"><div class=\"row\" style=\"gap:12px;align-items:flex-start\"><div style=\"flex:1\"><div class=\"lbl\">{{i18n.k23}}</div><input class=\"inp\" type=\"password\" value=\"{{pwOld}}\" onChange=\"{{onPwOld}}\"></div><div style=\"flex:1\"><div class=\"lbl\">{{i18n.k24}}</div><input class=\"inp\" type=\"password\" value=\"{{pwNew}}\" onChange=\"{{onPwNew}}\"></div><div style=\"flex:1\"><div class=\"lbl\">{{i18n.k25}}</div><input class=\"inp\" type=\"password\" value=\"{{pwNew2}}\" onChange=\"{{onPwNew2}}\"></div></div>\n    <div class=\"sub\">{{i18n.k26}} {{minPw}} {{i18n.k27}}</div>\n    <sc-if value=\"{{hasPwErr}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"chip bad\" style=\"align-self:flex-start;white-space:normal\">{{pwErrTxt}}</div></sc-if>\n    <sc-if value=\"{{hasPwOk}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"chip ok\" style=\"align-self:flex-start\">{{pwOkTxt}}</div></sc-if>\n    <div class=\"row\"><div class=\"sp\"></div><div class=\"bt pri\" onClick=\"{{changePw}}\">{{i18n.k28}}</div></div></sc-if></div>\n  <div class=\"card col\" style=\"gap:10px\"><div class=\"row\"><h2 style=\"margin:0\">{{i18n.k29}}</h2><div class=\"sp\"></div><div class=\"bt sm\" onClick=\"{{addAcctBtn}}\">\uff0b {{i18n.k8}}</div></div>\n   <sc-for list=\"{{devs}}\" as=\"d\" hint-placeholder-count=\"2\"><div class=\"row\" style=\"gap:12px;padding:8px 0;border-top:1px solid #FCF1E5\"><div class=\"av\" style=\"background:#13C2A8\">{{d.ini}}</div><div class=\"col\" style=\"gap:0;flex:1\"><b>{{d.name}}</b><small class=\"sub\">{{d.role}} \u00b7 {{d.u}}</small></div>\n    <sc-if value=\"{{d.cur}}\" hint-placeholder-val=\"{{ false }}\"><span class=\"chip ok\">{{d.here}}</span></sc-if><div class=\"bt sm red\" onClick=\"{{d.out}}\">{{i18n.k30}}</div></div></sc-for></div>\n  <div class=\"card col\" style=\"gap:8px\"><h2 style=\"margin:0\">{{i18n.k31}}</h2>\n   <sc-if value=\"{{hasRecent}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"col\" style=\"gap:6px\"><sc-for list=\"{{recent}}\" as=\"l\" hint-placeholder-count=\"2\"><div class=\"row\" style=\"gap:10px\"><span class=\"mono\" style=\"font-size:12.5px;min-width:90px\">{{l.t}}</span><span class=\"{{l.cls}}\">{{l.why}}</span></div></sc-for></div></sc-if>\n   <div class=\"sub\">{{i18n.k32}}</div></div>\n </div></sc-if>\n\n <sc-if value=\"{{isGen}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"card\" style=\"padding:6px 22px\">\n  <sc-for list=\"{{rows}}\" as=\"r\" hint-placeholder-count=\"4\">\n   <sc-if value=\"{{r.isHd}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"shd\">{{r.t}}</div></sc-if>\n   <sc-if value=\"{{r.isTog}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"srow\"><div class=\"slab\"><b>{{r.t}}</b><small>{{r.d}}</small></div><sc-if value=\"{{r.hasTag}}\" hint-placeholder-val=\"{{ false }}\"><span class=\"stag\">{{r.tag}}</span></sc-if><div class=\"{{r.togCls}}\" onClick=\"{{r.flip}}\"><i></i></div></div></sc-if>\n   <sc-if value=\"{{r.isSel}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"srow\"><div class=\"slab\"><b>{{r.t}}</b><small>{{r.d}}</small></div><sc-if value=\"{{r.hasTag}}\" hint-placeholder-val=\"{{ false }}\"><span class=\"stag\">{{r.tag}}</span></sc-if><div class=\"row\" style=\"gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:430px\"><sc-for list=\"{{r.opts}}\" as=\"o\" hint-placeholder-count=\"3\"><div class=\"{{o.cls}}\" onClick=\"{{o.pick}}\">{{o.t}}</div></sc-for></div></div></sc-if>\n   <sc-if value=\"{{r.isNum}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"srow\"><div class=\"slab\"><b>{{r.t}}</b><small>{{r.d}}</small></div><sc-if value=\"{{r.hasTag}}\" hint-placeholder-val=\"{{ false }}\"><span class=\"stag\">{{r.tag}}</span></sc-if><div class=\"row\" style=\"gap:8px\"><div class=\"bt sm\" onClick=\"{{r.dec}}\">\u2212</div><b class=\"mono\" style=\"min-width:64px;text-align:center\">{{r.numV}}</b><div class=\"bt sm\" onClick=\"{{r.inc}}\">\uff0b</div></div></div></sc-if>\n   <sc-if value=\"{{r.isTxt}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"srow\"><div class=\"slab\"><b>{{r.t}}</b><small>{{r.d}}</small></div><input class=\"inp\" style=\"width:200px\" value=\"{{r.txtV}}\" placeholder=\"{{r.ph}}\" onChange=\"{{r.onTxt}}\"></div></sc-if>\n   <sc-if value=\"{{r.isAct}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"srow\"><div class=\"slab\"><b>{{r.t}}</b><small>{{r.d}}</small></div><div class=\"{{r.actCls}}\" onClick=\"{{r.act}}\">{{r.actLbl}}</div></div></sc-if>\n   <sc-if value=\"{{r.isInfo}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"srow\"><div class=\"slab\"><b>{{r.t}}</b><small>{{r.d}}</small></div><span class=\"sinfo\">{{r.infoV}}</span></div></sc-if>\n  </sc-for>\n </div></sc-if>\n</div></div></sc-if>\n<sc-if value=\"{{gateOn}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"main full\" style=\"display:flex;align-items:center;justify-content:center\"><div class=\"card\" style=\"width:460px;text-align:center;padding:34px\"><h2>{{i18n.k33}}</h2><div class=\"sub\" style=\"margin-bottom:18px\">{{gateMsg}}</div><a class=\"bt pri big\" href=\"/login\">{{i18n.k34}}</a></div></div></sc-if>\n<sc-if value=\"{{hasToast}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"toast\">{{toast}}</div></sc-if>\n<sc-if value=\"{{deregOn}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"scrim\" style=\"z-index:60\" onClick=\"{{deregCancel}}\"></div><div class=\"dlg\" style=\"width:500px;z-index:61\">\n <sc-if value=\"{{dereg1}}\" hint-placeholder-val=\"{{ false }}\"><h2>{{i18n.k35}}</h2><div class=\"hint warn\">{{i18n.k36}}</div><div class=\"row\"><div class=\"bt big\" onClick=\"{{deregCancel}}\">{{i18n.k37}}</div><div class=\"sp\"></div><div class=\"bt red big\" onClick=\"{{deregNext}}\">{{i18n.k38}}</div></div></sc-if>\n <sc-if value=\"{{dereg2}}\" hint-placeholder-val=\"{{ false }}\"><h2>{{i18n.k39}}</h2><div class=\"sub\">{{i18n.k40}} <b class=\"mono\">{{deregWant}}</b></div><input class=\"inp mono\" value=\"{{deregTxt}}\" onChange=\"{{onDeregTxt}}\"><div class=\"row\"><div class=\"bt big\" onClick=\"{{deregCancel}}\">{{i18n.k37}}</div><div class=\"sp\"></div><div class=\"bt red big\" onClick=\"{{deregGo}}\">{{i18n.k41}}</div></div></sc-if>\n <sc-if value=\"{{deregDone}}\" hint-placeholder-val=\"{{ false }}\"><h2>{{i18n.k42}}</h2><a class=\"bt pri big\" href=\"/login\">{{i18n.k43}}</a></sc-if></div></sc-if></div>\n";window.__boot();</script></body></html>
