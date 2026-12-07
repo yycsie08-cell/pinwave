@@ -1,4 +1,9 @@
 /* PINWAVE 使用者設定：把「設定」頁存的偏好套用到每一頁（localStorage: esp32lab.settings）。 */
+window.__PW_LIVE = true;
+/* Google 登入回來時，如果 Supabase 把使用者丟回首頁，就帶著 token 轉到 /login 處理 */
+(function () {
+  if (/access_token=|error_description=/.test(location.hash) && !/^\/login/.test(location.pathname)) location.replace('/login' + location.hash);
+})();
 (function () {
   var KEY = 'esp32lab.settings';
   function get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
