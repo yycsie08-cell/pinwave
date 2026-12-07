@@ -1,0 +1,339 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=1440"><title>學生 · PINWAVE</title>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+*{box-sizing:border-box}body{margin:0}
+.app{position:relative;width:1440px;height:900px;background:#FCF5ED;font-family:'Nunito',system-ui,sans-serif;color:#2E2113;overflow:hidden}
+.top{position:absolute;left:0;top:0;width:1440px;height:56px;background:#fff;border-bottom:1px solid #F2E0CB;display:flex;align-items:center;padding:0 18px;gap:10px;z-index:5}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px}
+.logo i{width:30px;height:30px;border-radius:10px;background:#F2B134;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:13px;box-shadow:0 3px 0 #975D1A}
+.rolechip{font-weight:800;font-size:12px;border-radius:99px;padding:4px 11px;background:#FFF2E3;color:#BB7422}
+.rolechip.own{background:#FDEBD0;color:#9A5B00}.rolechip.stu{background:#E3F6EC;color:#16784F}
+.sp{flex:1}
+.nl{font-weight:800;font-size:13.5px;color:#6B5D4C;text-decoration:none;padding:6px 12px;border-radius:99px;cursor:pointer}.nl:hover{background:#FCF5ED}
+.bt{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:10px;padding:8px 14px;font:800 13px 'Nunito',sans-serif;background:#FAF3EA;color:#2E2113;cursor:pointer;text-decoration:none;user-select:none}
+.bt:hover{background:#F6EADD}
+.bt.pri{background:#D18023;color:#fff;box-shadow:0 3px 0 #975D1A}.bt.pri:hover{background:#DD8928}
+.bt.grn{background:#22A06B;color:#fff;box-shadow:0 3px 0 #17784F}
+.bt.red{background:#FDECEC;color:#B3262B}.bt.sm{padding:5px 10px;font-size:12px;border-radius:8px}
+.bt.big{padding:11px 18px;font-size:14px}
+.me{display:flex;align-items:center;gap:8px;border:1.5px solid #F2E0CB;border-radius:99px;padding:3px 12px 3px 4px;font-weight:700;font-size:13px;background:#fff}
+.me b{width:26px;height:26px;border-radius:50%;background:#F59E0B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px}
+.side{position:absolute;left:0;top:56px;width:236px;height:844px;background:#fff;border-right:1px solid #F2E0CB;padding:14px 12px;display:flex;flex-direction:column;gap:4px}
+.nav{display:flex;align-items:center;gap:10px;border-radius:12px;padding:11px 14px;font-weight:800;font-size:14px;color:#564735;cursor:pointer;user-select:none}
+.nav:hover{background:#FCF5ED}.nav.on{background:#FFF2E3;color:#BB7422}
+.nav em{margin-left:auto;font-style:normal;font-size:11px;font-weight:800;background:#FAF3EA;color:#6B5D4C;border-radius:99px;padding:2px 8px}
+.nav.on em{background:#FFE5C8;color:#BB7422}.nav em.alert{background:#FDECEC;color:#B3262B}
+.sec{font-size:11px;font-weight:800;letter-spacing:.08em;color:#A69785;padding:14px 14px 4px}
+.main{position:absolute;left:236px;top:56px;width:1204px;height:844px;overflow:auto;padding:26px 34px 60px}
+.main.full{left:0;width:1440px}
+h1{font-size:26px;margin:0 0 4px;font-weight:800}h2{font-size:18px;margin:0 0 10px;font-weight:800}
+.sub{color:#8E7F6D;font-weight:700;font-size:13.5px}
+.card{background:#fff;border-radius:16px;padding:18px 20px;box-shadow:0 1px 0 #F2E0CB}
+.row{display:flex;align-items:center;gap:10px}.col{display:flex;flex-direction:column;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin:18px 0}
+.stat{background:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 1px 0 #F2E0CB}
+.stat b{display:block;font-size:30px;font-weight:800;line-height:1.1}.stat small{color:#8E7F6D;font-weight:700}
+.tbl{background:#fff;border-radius:16px;box-shadow:0 1px 0 #F2E0CB;overflow:hidden}
+.tr{display:grid;gap:12px;align-items:center;padding:12px 18px;border-top:1px solid #F9F2E9;font-weight:700;font-size:13.5px}
+.tr.hd{background:#FDF9F5;border-top:0;font-size:12px;color:#8E7F6D;font-weight:800}
+.tr .bt{white-space:nowrap}.tr small{color:#8E7F6D;font-weight:600}
+.chip{display:inline-block;font-size:12px;font-weight:800;border-radius:99px;padding:3px 10px;background:#FAF3EA;color:#6B5D4C;white-space:nowrap}
+.chip.ok{background:#E3F6EC;color:#16784F}.chip.warn{background:#FFF1CC;color:#8A5A00}.chip.bad{background:#FDECEC;color:#B3262B}.chip.blue{background:#FFF2E3;color:#BB7422}.chip.own{background:#FDEBD0;color:#9A5B00}
+.inp{width:100%;border:1.5px solid #F2E0CB;border-radius:10px;padding:10px 12px;font:700 14px 'Nunito',sans-serif;color:#2E2113;background:#fff;outline:0}
+.inp:focus{border-color:#D18023}textarea.inp{resize:none;line-height:1.6}
+.lbl{font-size:12px;font-weight:800;color:#8E7F6D;margin:0 0 5px}
+.scrim{position:absolute;inset:0;background:rgba(46,33,19,.45);z-index:20}
+.dlg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:620px;max-height:800px;overflow:auto;background:#fff;border-radius:20px;padding:24px 26px;z-index:21;display:flex;flex-direction:column;gap:14px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
+.toast{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:#2E2113;color:#fff;font-weight:800;font-size:13px;padding:10px 18px;border-radius:12px;z-index:50}
+.hint{font-size:12.5px;font-weight:700;color:#6B5D4C;background:#FEF7F0;border-radius:10px;padding:9px 12px;line-height:1.6}
+.hint.warn{background:#FFF6DB;color:#7A5200}
+.empty{padding:40px;text-align:center;color:#8E7F6D;font-weight:700;background:#fff;border-radius:16px}
+.tog{width:44px;height:26px;border-radius:99px;background:#EBD7C0;position:relative;cursor:pointer;flex:none;transition:background .15s}
+.tog i{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.tog.on{background:#22A06B}.tog.on i{left:21px}
+.mono{font-family:'JetBrains Mono',monospace}
+.code{font:800 30px 'JetBrains Mono',monospace;letter-spacing:.14em;color:#BB7422}
+.opt{cursor:pointer;user-select:none;border:1.5px solid #F2E0CB;border-radius:12px;padding:10px 12px;font-weight:800;font-size:13px;background:#fff}
+.opt.on{border-color:#D18023;background:#FFF2E3;color:#BB7422}
+.opt small{display:block;font-weight:600;color:#8E7F6D;font-size:11.5px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.demo{position:absolute;right:16px;bottom:12px;z-index:8;font-size:11.5px;font-weight:800;color:#8A5A00;background:#FFF1CC;border-radius:99px;padding:5px 12px}
+.tr.sel{background:#FFF9F3}.tr.dim{opacity:.55}
+.seat{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px;border-radius:8px;background:#FAF3EA;font:800 13px 'JetBrains Mono',monospace;color:#564735}
+.pwb{font:800 15px 'JetBrains Mono',monospace;letter-spacing:.06em;background:#FFF6DB;color:#7A5200;border-radius:8px;padding:3px 9px}
+.sel2{width:100%;border:1.5px solid #F2E0CB;border-radius:10px;padding:10px 12px;font:700 14px 'Nunito',sans-serif;background:#fff;color:#2E2113}
+.av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px;flex:none}
+
+:root{--ink:#2D2215;--ink2:#6E5F4D;--mute:#A49583;--line:#F9EBDC;--v:#E8833A;--v2:#F09F42;--pk:#E0654A;--am:#FFB020;--tl:#13C2A8;--sk:#F2B134}
+body{background:#231A0F}
+.app{background:radial-gradient(760px 420px at 0% 0%,#FDEBD0 0%,transparent 62%),radial-gradient(700px 420px at 100% 0%,#FFE9D6 0%,transparent 60%),radial-gradient(800px 500px at 100% 100%,#F6EBC8 0%,transparent 62%),#FFFAF1;color:var(--ink)}
+.top{background:#4A3321;border-bottom:0;color:#fff;height:56px;box-shadow:0 8px 24px -10px rgba(237,177,108,.55)}
+.logo{color:#fff;text-decoration:none;font-weight:800;font-size:18px;letter-spacing:.14em;gap:10px}
+.logo i{background:#E0654A;box-shadow:0 0 0 2px rgba(255,255,255,.14),0 6px 16px -4px rgba(237,178,110,.8);width:32px;height:32px;border-radius:10px;font-size:0;display:flex;align-items:center;justify-content:center}
+.nl{color:#fff}.nl:hover{background:rgba(255,255,255,.2);color:#fff}.nl.on{background:rgba(255,255,255,.28);color:#fff}
+.rolechip{background:rgba(255,255,255,.16);color:#fff}.rolechip.own{background:#FFB020;color:#3A2600}.rolechip.stu{background:#13C2A8;color:#032B25}
+.me{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4);color:#fff;cursor:pointer;position:relative}.me b{background:#FFB020}
+.top .bt{background:rgba(255,255,255,.14);color:#fff}.top .bt:hover{background:rgba(255,255,255,.24)}
+.lang{font-weight:800;font-size:12px;color:#fff;border:1.5px solid rgba(255,255,255,.35);border-radius:99px;padding:4px 11px;cursor:pointer;user-select:none}.lang:hover{background:rgba(255,255,255,.18)}
+.menu{position:absolute;right:16px;top:52px;z-index:40;background:#fff;border-radius:14px;padding:6px;min-width:200px;box-shadow:0 24px 50px -16px rgba(45,34,21,.55);display:flex;flex-direction:column}
+.menu div{padding:10px 14px;border-radius:9px;font-weight:800;font-size:13.5px;color:#2D2215;cursor:pointer}.menu div:hover{background:#FFF8F0}.menu div.dg{color:#C0243B}.menu div.dg:hover{background:#FFEDF0}
+.bt{white-space:nowrap;background:#FFF3E6;color:#2D2215}.bt:hover{background:#FFECD7}
+.bt.pri{background:#E8833A;box-shadow:0 4px 0 #B85A16;color:#fff}.bt.pri:hover{filter:brightness(1.08)}
+.bt.grn{background:#13C2A8;box-shadow:0 4px 0 #0B8F85;color:#fff}
+.bt.amb{background:#FFB020;box-shadow:0 4px 0 #C25A12;color:#fff}
+.bt.red{background:#FFE9EE;color:#C0243B}
+.side{background:rgba(255,255,255,.72);backdrop-filter:blur(8px);border-right:1px solid var(--line)}
+.nav{color:var(--ink2)}.nav:hover{background:#FFF8F0}.nav.on{background:#FFF5EA;color:#B85A16}.nav.on em{background:#FFE9D0;color:#B85A16}
+.card,.stat,.tbl,.empty{background:rgba(255,255,255,.9);box-shadow:0 1px 0 var(--line),0 16px 34px -22px rgba(138,93,43,.35)}
+.stat{position:relative;overflow:hidden}.stat:before{content:'';position:absolute;right:-18px;top:-18px;width:80px;height:80px;border-radius:50%;background:var(--c,#E8833A);opacity:.18}
+.stats .stat:nth-child(1){--c:#E8833A}.stats .stat:nth-child(2){--c:#E0654A}.stats .stat:nth-child(3){--c:#FFB020}.stats .stat:nth-child(4){--c:#13C2A8}.stats .stat:nth-child(5){--c:#F2B134}
+.chip.blue{background:#FFF4E8;color:#D7903F}.chip.ok{background:#DDF8F1;color:#0B7A68}.chip.warn{background:#FFF0CC;color:#8A5A00}.chip.bad{background:#FFE3E8;color:#B3162E}.chip.own{background:#FFE9C7;color:#8A4B00}
+.inp{border-color:var(--line);border-radius:12px}.inp:focus{border-color:#E8833A;box-shadow:0 0 0 4px rgba(237,178,110,.14)}
+.tab{font-weight:800;font-size:14px;color:#6B5D4C;padding:15px 16px 13px;cursor:pointer;border-bottom:3px solid transparent;user-select:none;white-space:nowrap}.tab.on{color:#B85A16;border-bottom-color:#E8833A}.tab:hover{color:#B85A16}
+.opt.on{border-color:#E8833A;background:#FFF7EE;color:#B85A16}
+.hint{background:#FFF8F0;color:#64513C}
+.demo{display:none}
+.sec{color:var(--mute)}
+.dlg{border-radius:22px}.scrim{background:rgba(45,34,21,.55);backdrop-filter:blur(3px)}
+.toast{background:#2D2215}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:11px 14px;font:800 14px 'Nunito',sans-serif;color:#2D2215;cursor:pointer;user-select:none}.gbtn:hover{background:#FFFBF7;border-color:#FFDEB9}
+.divl{display:flex;align-items:center;gap:12px;color:var(--mute);font-weight:800;font-size:12px}.divl:before,.divl:after{content:'';flex:1;height:1px;background:var(--line)}
+.pv{font-size:11px;font-weight:800;color:#8A5A00;background:#FFF0CC;border-radius:99px;padding:3px 9px}
+</style>
+<style>html,body{margin:0;background:#FCF5ED}#root{width:1440px;margin:0 auto}</style></head><body><div id="root"></div>
+<script src="/i18n.js"></script><script src="/runtime.js"></script>
+<script>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { view: 'home', cid: null, tab: 'stream', tid: null, flt: 'assigned', cf: null, cm: '', old: '', np1: '', np2: '', perr: '', pok: '', toast: '', tick: 0, menu: false, dereg: 0 }; }
+
+  ld(k, d) { try { const v = JSON.parse(localStorage.getItem('esp32lab.' + k)); return v == null ? d : v; } catch (e) { return d; } }
+  sv(k, v) { try { localStorage.setItem('esp32lab.' + k, JSON.stringify(v)); } catch (e) {} }
+  me() { const m = this.ld('session', null); if (m && m.role === 'student' && !m.u) return null; return m; }
+  stamp() { const d = new Date(); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  audit(m) { const a = this.ld('audit', []); const me = this.me(); a.push({ t: this.stamp(), who: me ? (me.name || me.u || me.nick) : '訪客', m }); this.sv('audit', a.slice(-120)); }
+  genCode() { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 6; i++) s += c[Math.floor(Math.random() * c.length)]; return s; }
+  randPw() { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 6; i++) s += c[Math.floor(Math.random() * c.length)]; return s; }
+  cfg() { return Object.assign({ school: '示範國中', pwMode: 'rand', fixedPw: 'changeme', guest: true, minPw: 6, lockN: 5, lockMin: 5, stuJoin: true, warnUnv: true, wish: true, safe: false, maxStu: 40, preview: true }, this.ld('cfg', {})); }
+  initPw(u) { const c = this.cfg(); return c.pwMode === 'sid' ? String(u) : c.pwMode === 'fixed' ? (c.fixedPw || 'changeme') : this.randPw(); }
+  accOf(u) { return this.ld('accounts', []).find(a => a.u === u); }
+  roleName(r) { return r === 'admin' ? this.T('管理員', 'Admin') : r === 'teacher' ? this.T('老師', 'Teacher') : this.T('學生', 'Student'); }
+  logLogin(u, name, role, ok, why) { const l = this.ld('logins', []); l.push({ t: this.stamp(), tt: Date.now(), u, name: name || '', role: role || '', ok, why: why || '' }); this.sv('logins', l.slice(-200)); }
+  tryLogin(u, pw, roles) {
+    const cfg = this.cfg(); u = (u || '').trim(); const fails = this.ld('fails', {}), f = fails[u] || { n: 0, until: 0 }, now = Date.now();
+    const a = this.accOf(u);
+    if (!u || !pw) return { err: this.T('帳號和密碼都要填', 'Enter both ID and password') };
+    if (!a) { this.logLogin(u, '', '', false, '查無帳號'); return { err: this.T('帳號或密碼不對', 'Wrong ID or password') }; }
+    if (f.until && f.until > now) { this.logLogin(u, a.name, a.role, false, '已鎖定'); const mm = Math.ceil((f.until - now) / 60000); return { err: this.T('失敗次數太多，已暫時鎖定。請約 ' + mm + ' 分鐘後再試，或請老師幫你解鎖', 'Too many failed attempts — locked for now. Try again in about ' + mm + ' min, or ask your teacher to unlock it.') }; }
+    if (roles && roles.indexOf(a.role) < 0) { return { err: a.role === 'student' ? this.T('這是學生帳號，請切換到「學生」', 'This is a student account — switch to Student') : this.T('這是老師帳號，請切換到「老師」', 'This is a teacher account — switch to Teacher') }; }
+    if (a.pw !== pw) { f.n = (f.n || 0) + 1; let msg = this.T('帳號或密碼不對', 'Wrong ID or password'); if (f.n >= cfg.lockN) { f.until = now + cfg.lockMin * 60000; f.n = 0; msg = this.T('失敗次數太多，已鎖定 ' + cfg.lockMin + ' 分鐘', 'Too many failed attempts — locked for ' + cfg.lockMin + ' min'); } else { const left = cfg.lockN - f.n; msg += this.T('（再錯 ' + left + ' 次會鎖定）', ' (' + left + ' more ' + (left === 1 ? 'try' : 'tries') + ' before lockout)'); } fails[u] = f; this.sv('fails', fails); this.logLogin(u, a.name, a.role, false, '密碼錯誤'); return { err: msg }; }
+    if (a.pending) { this.logLogin(u, a.name, a.role, false, '待核准'); return { err: this.T('帳號正在等管理員核准，核准後就能登入', 'Your account is waiting for admin approval') }; }
+    if (!a.on) { this.logLogin(u, a.name, a.role, false, '已停用'); return { err: this.T('這個帳號已停用' + (a.role === 'student' ? '（' + (a.status && a.status !== '在學' ? a.status : '請洽老師') + '）' : '，請聯絡管理員'), 'This account is disabled' + (a.role === 'student' ? ' — ask your teacher.' : ' — contact an admin.')) }; }
+    delete fails[u]; this.sv('fails', fails);
+    const list = this.ld('accounts', []).map(x => x.u === u ? Object.assign({}, x, { last: this.stamp(), lastT: Date.now() }) : x); this.sv('accounts', list);
+    this.logLogin(u, a.name, a.role, true, ''); return { ok: true, acc: a };
+  }
+  taskVis(t, uid) { if (t.draft) return false; if (t.sched) { const d = new Date(t.sched); if (!isNaN(d) && d.getTime() > Date.now()) return false; } if (t.to && t.to.length && uid && t.to.indexOf(uid) < 0) return false; return true; }
+  ago(t) {
+    const m = Math.floor((Date.now() - t) / 60000);
+    if (m < 1) return this.T('剛剛', 'just now'); if (m < 60) return this.T(m + ' 分鐘前', m + ' min ago');
+    const h = Math.floor(m / 60); if (h < 24) return this.T(h + ' 小時前', h + ' h ago'); const d = Math.floor(h / 24); return this.T(d + ' 天前', d + ' d ago');
+  }
+  startSession(a) { this.sv('out', 0); this.sv('session', { u: a.u, name: a.name, role: a.role }); this.audit('已登入'); }
+  lockedOf(u) { const f = this.ld('fails', {})[u]; return !!(f && f.until && f.until > Date.now()); }
+  unlock(u) { const fl = this.ld('fails', {}); delete fl[u]; this.sv('fails', fl); }
+  setPw(u, pw, must) { this.sv('accounts', this.ld('accounts', []).map(x => x.u === u ? Object.assign({}, x, { pw, mustChange: !!must }) : x)); this.unlock(u); }
+  pwErr(pw, u) { const c = this.cfg(); if ((pw || '').length < c.minPw) return this.T('新密碼至少 ' + c.minPw + ' 個字', 'New password must be at least ' + c.minPw + ' characters'); if (pw === u) return this.T('新密碼不能和學號（帳號）一樣', 'New password can’t be the same as the ID'); if (pw === 'changeme' || pw === '123456') return this.T('這個密碼太好猜，換一個', 'That password is too easy to guess — pick another'); return ''; }
+  rosterOf(c) { const acc = this.ld('accounts', []); return (c ? c.students : []).map(e => { const a = acc.find(x => x.u === e.id) || { u: e.id, name: e.id + this.T('（帳號已刪除）', ' (account deleted)'), on: false }; return { id: e.id, seat: e.seat || a.seat || 0, name: a.name, a, joined: e.joined, e }; }).sort((x, y) => (x.seat || 999) - (y.seat || 999) || String(x.id).localeCompare(String(y.id))); }
+  parseRoster(text) {
+    const lines = (text || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean), rows = [];
+    lines.forEach((l, i) => { if (i === 0 && /學號|姓名|座號|student|name/i.test(l)) return; let p = (/[\t,，、]/.test(l) ? l.split(/\t|,|，|、/) : l.split(/\s+/)).map(x => x.trim()).filter((x, k, arr) => x !== '' || k === 2); if (p.length >= 2 && /[一-鿿]/.test(p[0]) && /^[A-Za-z0-9_.-]{3,20}$/.test(p[1])) p = [p[1], p[0]].concat(p.slice(2)); rows.push({ ln: i + 1, id: p[0] || '', name: p[1] || '', seat: p[2] || '' }); });
+    return rows;
+  }
+  planRoster(rows, c) {
+    const acc = this.ld('accounts', []), inC = new Set((c ? c.students : []).map(e => e.id)), usedSeat = new Set((c ? c.students : []).map(e => e.seat)), seen = new Set(), out = []; let nextSeat = 1;
+    const takeSeat = () => { while (usedSeat.has(nextSeat)) nextSeat++; usedSeat.add(nextSeat); return nextSeat; };
+    rows.forEach(r => {
+      const o = { ln: r.ln, id: r.id, name: r.name, seat: 0, kind: 'new', msg: '' };
+      if (!/^[A-Za-z0-9_.-]{3,20}$/.test(r.id)) { o.kind = 'err'; o.msg = this.T('學號格式不對（3～20 個英數字）', 'Invalid ID (3–20 letters or digits)'); }
+      else if (seen.has(r.id)) { o.kind = 'err'; o.msg = this.T('貼上的資料裡學號重複', 'Duplicate ID in the pasted data'); }
+      else if (!r.name || r.name.length > 20) { o.kind = 'err'; o.msg = this.T('姓名要填（20 字內）', 'Name is required (up to 20 characters)'); }
+      else if (r.seat !== '' && !(/^\d{1,2}$/.test(r.seat) && +r.seat >= 1)) { o.kind = 'err'; o.msg = this.T('座號要是 1～99 的數字', 'Seat must be a number from 1 to 99'); }
+      else {
+        seen.add(r.id); const ex = acc.find(a => a.u === r.id);
+        if (ex && ex.role !== 'student') { o.kind = 'err'; o.msg = this.T('這個學號和教職員帳號衝突', 'This ID conflicts with a staff account'); }
+        else if (ex && inC.has(r.id)) { o.kind = 'skip'; o.msg = this.T('已經在這個班級', 'Already in this class'); }
+        else if (ex) { o.kind = 'enroll'; o.msg = ex.name !== r.name ? this.T('帳號已存在（姓名「' + ex.name + '」），只加入班級、不改姓名', 'Account exists (name “' + ex.name + '”) — only added to the class, name unchanged') : this.T('帳號已存在，只加入班級', 'Account exists — only added to the class'); }
+        if (o.kind !== 'err' && o.kind !== 'skip') { if (r.seat !== '') { const sn = +r.seat; if (usedSeat.has(sn)) { o.kind = 'err'; o.msg = this.T('座號 ' + sn + ' 已有人', 'Seat ' + sn + ' is taken'); } else { usedSeat.add(sn); o.seat = sn; } } else o.seat = takeSeat(); }
+      }
+      out.push(o);
+    });
+    return out;
+  }
+  applyRoster(plan, c) {
+    const accounts = this.ld('accounts', []).slice(), cls = this.ld('classes', []), sheet = [], tasks = this.ld('tasks', []).filter(t => t.cls === c.id), sb = this.ld('subs', {});
+    const k = cls.find(x => x.id === c.id);
+    plan.forEach(o => {
+      if (o.kind !== 'new' && o.kind !== 'enroll') return;
+      if (o.kind === 'new') { const pw = this.initPw(o.id); accounts.push({ u: o.id, name: o.name, role: 'student', pw, on: true, mustChange: true, status: '在學', seat: o.seat, made: this.stamp().split(' ')[0], last: '' }); sheet.push({ id: o.id, name: o.name, seat: o.seat, pw }); }
+      k.students.push({ id: o.id, seat: o.seat, joined: this.stamp().split(' ')[0] });
+      tasks.forEach(t => { sb[t.id] = sb[t.id] || {}; if (!sb[t.id][o.id]) sb[t.id][o.id] = { st: '未繳交', score: null }; });
+    });
+    this.sv('accounts', accounts); this.sv('classes', cls); this.sv('subs', sb); return sheet;
+  }
+  dl(name, text) { try { const b = new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); return true; } catch (e) { return false; } }
+  copyTxt(t) { try { navigator.clipboard.writeText(t); return true; } catch (e) { return false; } }
+  seed() {
+    if (this.ld('seeded', 0) >= 4) return;
+    if (this.ld('seeded', 0) < 4) { this.sv('session', null); this.sv('out', 0); }
+    const A = [
+      { u: 'yy.ed.08@gmail.com', name: '管理員', role: 'teacher', admin: true, pw: '', on: true, made: '11/28', last: '' },
+      { u: 'teacher1', name: '王老師', role: 'teacher', pw: 'teacher123', on: true, made: '11/28', last: '' },
+      { u: 'teacher2', name: '李老師', role: 'teacher', pw: 'teacher123', on: true, made: '11/29', last: '' }
+    ];
+    const S = [['30301', '王小明', 1, '三年三班'], ['30302', '林小美', 2, '三年三班'], ['30303', '陳阿傑', 3, '三年三班'], ['30304', '黃小華', 4, '三年三班'], ['30305', '張雅婷', 5, '三年三班'], ['30306', '李大雄', 6, '三年三班'], ['30307', '吳靜香', 7, '三年三班'], ['30308', '周胖虎', 8, '三年三班'], ['20105', '劉阿豪', 5, '二年一班'], ['20112', '蔡小琪', 12, '二年一班'], ['30315', '許子軒', 15, '三年三班'], ['20107', '鄭怡君', 7, '二年一班'], ['20108', '謝志明', 8, '二年一班']];
+    S.forEach((s, i) => A.push({ u: s[0], name: s[1], role: 'student', pw: s[0] === '30308' ? '30308' : '123456', on: true, mustChange: s[0] === '30308', status: '在學', seat: s[2], home: s[3], made: '11/2' + (i % 8), last: i % 3 === 0 ? '12/4 20:10' : i % 3 === 1 ? '12/3 19:40' : '' }));
+    this.sv('accounts', A);
+    const en = (ids, seats) => ids.map((id, i) => ({ id, seat: seats ? seats[i] : i + 1, joined: '11/2' + (i % 8) }));
+    this.sv('classes', [
+      { id: 'c1', name: 'ESP32 入門', sec: '資訊科技 · 三年三班', room: '電腦教室', tid: 'teacher1', code: 'k7m2xq', color: '#D18023', arch: false, students: en(['30301', '30302', '30303', '30304', '30305', '30306', '30307', '30308']) },
+      { id: 'c2', name: 'Arduino 社團', sec: '社團 · 週三下午', room: '創客教室', tid: 'teacher1', code: 'p4t9ab', color: '#22A06B', arch: false, students: en(['20105', '20112', '30315']) },
+      { id: 'c3', name: '物聯網專題', sec: '資訊科技 · 二年一班', room: '', tid: 'teacher2', code: 'w8r5nz', color: '#F59E0B', arch: false, students: en(['20107', '20108'], [7, 8]) }
+    ]);
+    const tasks = [
+      { id: 't1', cls: 'c1', title: '第一個 LED：讓燈閃起來', desc: '把 LED 與 220Ω 電阻接到 ESP32 的 IO23，寫程式讓它每秒閃一次。完成後按「標示為已繳交」。', topic: '單元 1：數位輸出', tpl: '閃爍 LED', due: '12/03', pts: 100, boards: ['ESP32 DevKitC'], scope: '基礎元件', t: '11/26' },
+      { id: 't2', cls: 'c1', title: '按鈕控制 LED', desc: '按下按鈕 LED 才亮。注意按鈕要用內部上拉，並想想為什麼。', topic: '單元 2：數位輸入', tpl: '按鈕控制 LED', due: '12/10', pts: 100, boards: ['ESP32 DevKitC'], scope: '基礎元件', t: '11/29' },
+      { id: 't3', cls: 'c1', title: '讀取溫濕度（DHT22）', desc: '用序列埠印出溫度與濕度，並把結果截圖。', topic: '單元 3：感測器', tpl: '讀溫濕度', due: '12/17', pts: 100, boards: ['ESP32 DevKitC'], scope: '全部元件', t: '11/29' },
+      { id: 't4', cls: 'c2', title: '伺服馬達掃描', desc: '讓伺服馬達從 0 度轉到 180 度再轉回來。', topic: '', tpl: '伺服馬達', due: '12/05', pts: 50, boards: ['Arduino UNO', 'ESP32 DevKitC'], scope: '全部元件', t: '11/27' }
+    ];
+    this.sv('tasks', tasks);
+    const subs = {}; const cl = this.ld('classes', []);
+    tasks.forEach((t, ti) => { subs[t.id] = {}; const c = cl.find(x => x.id === t.cls); (c ? c.students : []).forEach((s, si) => { const v = (ti * 3 + si * 5) % 7; const st = v < 2 ? '已批改' : v < 4 ? '已繳交' : v < 6 ? '進行中' : '未繳交'; subs[t.id][s.id] = { st, score: st === '已批改' ? 70 + ((si * 7 + ti * 5) % 31) : null }; }); });
+    this.sv('subs', subs);
+    this.sv('posts', [
+      { id: 'p1', cls: 'c1', type: 'ann', text: '歡迎來到 ESP32 入門！第一週請先到「專案」建立一個空白專案，熟悉工作區。', t: '11/26 09:10', by: '王老師' },
+      { id: 'p2', cls: 'c1', type: 'task', task: 't1', text: '', t: '11/26 09:30', by: '王老師' },
+      { id: 'p3', cls: 'c1', type: 'task', task: 't2', text: '', t: '11/29 10:05', by: '王老師' },
+      { id: 'p4', cls: 'c2', type: 'ann', text: '社課帶筆電就好，零件都在模擬器裡。', t: '11/27 16:00', by: '王老師' }
+    ]);
+    this.sv('ann', '');
+    this.sv('cfg', this.cfg());
+    this.sv('fails', {}); this.sv('logins', [{ t: '12/4 20:10', u: '30301', name: '王小明', role: 'student', ok: true, why: '' }, { t: '12/4 20:02', u: '30303', name: '陳阿傑', role: 'student', ok: false, why: '密碼錯誤' }]);
+    this.sv('audit', [{ t: '12/5 07:00', who: '系統', m: '建立示範資料（含學號、座號名冊）' }]);
+    this.sv('seeded', 4);
+  }
+  gate(roles, demo) {
+    let me = this.me(); const okR = (m) => !!m && roles.some(r => r === 'admin' ? !!(this.accOf(m.u) && this.accOf(m.u).admin) : m.role === r);
+    if (demo && this.cfg().preview !== false && this.ld('out', 0) !== 1 && !okR(me)) { this.sv('session', demo); me = demo; }
+    if (!me) return this.T('請先登入。', 'Please sign in first.'); if (!okR(me)) return this.T('這個頁面需要不同的身分才能進入。', 'You need a different role to open this page.'); return '';
+  }
+  logout() { this.sv('session', null); this.sv('out', 1); this.setState({ tick: Date.now() }); }
+  /* ---------- 語言 / 共用狀態 ---------- */
+  lang() { return this.ld('lang', 'zh') === 'en' ? 'en' : 'zh'; }
+  ini(s) { const c = (s || '?')[0]; return this.lang() === 'en' && c === '黃' ? 'H' : c; }
+  T(zh, en) { return this.lang() === 'en' ? en : zh; }
+  commonVals() {
+    const me = this.me(), a = me ? this.accOf(me.u) : null, st = this.state, set = (o) => this.setState(o), adm = !!(a && a.admin);
+    return {
+      langLbl: this.lang() === 'en' ? '中文' : 'EN', toggleLang: () => { this.sv('lang', this.lang() === 'en' ? 'zh' : 'en'); try { window.ESPFX && ESPFX.I && ESPFX.I.apply(); } catch (e) {} set({ tick: Date.now() }); },
+      hasMe: !!me, ini: me ? this.ini(me.name || me.u) : '', meName: me ? me.name : '', logoutFn: () => this.logout(), isAdmin: adm,
+      roleCls: adm ? 'rolechip own' : me && me.role === 'student' ? 'rolechip stu' : 'rolechip', roleLbl: !me ? '' : adm ? this.T('管理員', 'Admin') : this.roleName(me.role),
+      classHref: me && me.role === 'student' ? '/student' : '/teacher',
+      menuOn: !!st.menu, togMenu: () => set({ menu: !st.menu }), closeMenu: () => set({ menu: false }),
+      deregOn: !!st.dereg, dereg1: st.dereg === 1, dereg2: st.dereg === 2, deregDone: st.dereg === 3, deregTxt: st.deregTxt || '',
+      onDeregTxt: (e) => set({ deregTxt: e.target.value }), deregWant: me ? (a && a.guest ? me.name : me.u) : '',
+      askDereg: () => set({ dereg: 1, menu: false, deregTxt: '' }), deregNext: () => set({ dereg: 2 }), deregCancel: () => set({ dereg: 0, deregTxt: '' }),
+      deregGo: () => { const w = a && a.guest ? me.name : me.u; if ((st.deregTxt || '').trim() !== w) { this.toast(this.T('輸入的內容和帳號不一樣', 'That does not match your account')); return; } this.deregister(me.u); set({ dereg: 3 }); },
+      deregNoMatch: (st.deregTxt || '').trim() !== (me ? (a && a.guest ? me.name : me.u) : '')
+    };
+  }
+  deregister(u) {
+    const a = this.accOf(u); this.audit('注銷帳號 ' + u);
+    this.sv('accounts', this.ld('accounts', []).filter(x => x.u !== u));
+    this.sv('classes', this.ld('classes', []).map(c => Object.assign({}, c, { students: c.students.filter(e => e.id !== u) })));
+    const sb = this.ld('subs', {}); Object.keys(sb).forEach(t => { delete sb[t][u]; }); this.sv('subs', sb);
+    const pr = this.ld('projects', []).filter(p => p.owner !== u); this.sv('projects', pr);
+    this.sv('session', null); this.sv('out', 1);
+  }
+  toast(m, ms) { this.setState({ toast: m }); clearTimeout(this._tm); this._tm = setTimeout(() => this.setState({ toast: '' }), ms || 2400); }
+
+  due(t) { const m = /^(\d{1,2})\/(\d{1,2})/.exec(t.due || ''); if (!m) return 0; const n = new Date(); let y = n.getFullYear(); const tm = /^(\d{1,2}):(\d{2})/.exec(t.dueTime || ''); const d = new Date(y, +m[1] - 1, +m[2], tm ? +tm[1] : 23, tm ? +tm[2] : 59); return d.getTime(); }
+  I18N() { return {"k0": ["專案", "Projects"], "k1": ["開發板", "Boards"], "k2": ["元件庫", "Parts"], "k3": ["班級與作業", "Classroom"], "k4": ["管理", "Manage"], "k5": ["許願", "Wishes"], "k6": ["登出", "Sign out"], "k7": ["注銷帳號…", "Delete account…"], "k8": ["我的班級", "My classes"], "k9": ["我的帳號", "My account"], "k10": ["還沒有加入班級。請老師把你加進名冊，或用班級代碼重新註冊。", "You are not in a class yet."], "k11": ["待完成", "to do"], "k12": ["待辦", "To-do"], "k13": ["沒有項目", "Nothing here"], "k14": ["← 所有班級", "← All classes"], "k15": ["即將到期", "Upcoming"], "k16": ["太棒了，沒有即將到期的作業", "No work due soon"], "k17": ["還沒有公告", "No posts yet"], "k18": ["目前沒有作業", "No assignments yet"], "k19": ["老師", "Teacher"], "k20": ["同學", "Classmates"], "k21": ["← 課堂作業", "← Classwork"], "k22": ["給老師的私人留言", "Private comments"], "k23": ["沒有留言", "No comments"], "k24": ["新增私人留言…", "Add private comment…"], "k25": ["傳送", "Send"], "k26": ["你的作業", "Your work"], "k27": ["繳交", "Turn in"], "k28": ["收回", "Unsubmit"], "k29": ["← 回班級", "← Back"], "k30": ["上次登入", "Last sign-in"], "k31": ["更改密碼", "Change password"], "k32": ["目前的密碼", "Current"], "k33": ["新密碼", "New"], "k34": ["再輸入一次", "Repeat"], "k35": ["更新密碼", "Update"], "k36": ["要繳交作業嗎？", "Turn in your work?"], "k37": ["取消", "Cancel"], "k38": ["要收回作業嗎？", "Unsubmit?"], "k39": ["需要登入", "Sign in required"], "k40": ["前往登入", "Go to sign in"], "k41": ["注銷這個帳號？", "Delete this account?"], "k42": ["帳號、專案和作業紀錄會一起刪除，無法復原。", "Your account, projects and submissions will be removed. This cannot be undone."], "k43": ["繼續", "Continue"], "k44": ["最後確認", "Final check"], "k45": ["請輸入下面這串字，才能注銷：", "Type this to confirm:"], "k46": ["確認注銷", "Delete my account"], "k47": ["帳號已注銷", "Account deleted"], "k48": ["回到登入頁", "Back to sign in"]}; }
+  renderVals() { const o = this.renderVals0(), c = this.commonVals(), L = this.lang() === 'en' ? 1 : 0, Dd = this.I18N(), i = {}; Object.keys(Dd).forEach(k => { i[k] = Dd[k][L]; }); return Object.assign({}, c, o, { i18n: i }); }
+  renderVals0() {
+    this.seed();
+    const s = this.state, set = (o) => this.setState(o), T = (a, b) => this.T(a, b);
+    const gm = this.gate(['student'], { u: '30301', name: '王小明', role: 'student' }); const me = this.me();
+    const acc = me ? this.accOf(me.u) : null;
+    const all = this.ld('classes', []).filter(x => !x.arch && me && x.students.some(e => e.id === me.u));
+    const k = all.find(x => x.id === s.cid) || null;
+    const tAll = this.ld('tasks', []).filter(t => this.taskVis(t, me ? me.u : '')), subs = this.ld('subs', {}), pcm = this.ld('pcm', []), projs = this.ld('projects', []);
+    const stOf = (t) => ((subs[t.id] || {})[me && me.u]) || { st: '未繳交', score: null };
+    const now = Date.now();
+    const kind = (t) => { const v = stOf(t); if (v.st === '已批改') return 'graded'; if (v.st === '已繳交') return 'turned'; return this.due(t) && this.due(t) < now ? 'missing' : 'assigned'; };
+    const chipOf = { graded: 'chip ok', turned: 'chip blue', missing: 'chip bad', assigned: 'chip' };
+    const lblOf = { graded: T('已評分', 'Graded'), turned: T('已繳交', 'Turned in'), missing: T('未繳交', 'Missing'), assigned: T('已指派', 'Assigned') };
+    const mkRow = (t) => { const kd = kind(t), v = stOf(t), kc = all.find(x => x.id === t.cls); return { n: t.title, topic: t.topic, due: t.due ? T('截止 ' + t.due + (t.dueTime ? ' ' + t.dueTime : ''), 'Due ' + t.due + (t.dueTime ? ' ' + t.dueTime : '')) : T('無截止日', 'No due date'), cls: chipOf[kd], lbl: lblOf[kd], kd, cn: kc ? kc.name : '', score: v.score != null ? v.score + ' / ' + t.pts : '', hasScore: v.score != null, open: () => set({ view: 'task', tid: t.id, cid: t.cls, cf: null }) }; };
+    const inCls = (id) => tAll.filter(t => t.cls === id);
+    const save = (k2, v) => { this.sv(k2, v); set({ tick: Date.now() }); };
+    const doTurnIn = (t) => { const sb = this.ld('subs', {}); sb[t.id] = sb[t.id] || {}; const old = sb[t.id][me.u] || {}; sb[t.id][me.u] = Object.assign({}, old, { st: '已繳交', score: old.score || null, tin: this.stamp(), late: this.due(t) && this.due(t) < Date.now() }); this.sv('subs', sb); this.audit('繳交作業「' + t.title + '」'); set({ cf: null, tick: Date.now() }); this.toast(T('已繳交', 'Turned in')); };
+    const doUnsub = (t) => { const sb = this.ld('subs', {}); const old = (sb[t.id] || {})[me.u] || {}; sb[t.id] = sb[t.id] || {}; sb[t.id][me.u] = Object.assign({}, old, { st: '進行中' }); this.sv('subs', sb); this.audit('收回作業「' + t.title + '」'); set({ cf: null, tick: Date.now() }); this.toast(T('已收回，可以繼續修改', 'Unsubmitted')); };
+    // ----- home -----
+    const cards = all.map(x => { const ts = inCls(x.id); const open = ts.filter(t => { const kd = kind(t); return kd === 'assigned' || kd === 'missing'; }).length; return { n: x.name, sec: x.sec, hd: 'background:' + x.color, nT: open, hasT: open > 0, tn: (this.accOf(x.tid) || {}).name || '', go: () => set({ view: 'class', cid: x.id, tab: 'stream' }) }; });
+    const allRows = tAll.filter(t => all.some(x => x.id === t.cls)).slice().sort((a, b) => (this.due(a) || 9e15) - (this.due(b) || 9e15));
+    const flt = s.flt, todoRows = allRows.filter(t => { const kd = kind(t); return flt === 'assigned' ? kd === 'assigned' : flt === 'missing' ? kd === 'missing' : (kd === 'turned' || kd === 'graded'); }).map(mkRow);
+    const cnt = (f2) => allRows.filter(t => { const kd = kind(t); return f2 === 'assigned' ? kd === 'assigned' : f2 === 'missing' ? kd === 'missing' : (kd === 'turned' || kd === 'graded'); }).length;
+    const fl = [['assigned', T('已指派', 'Assigned')], ['missing', T('未繳交', 'Missing')], ['done', T('已完成', 'Done')]].map(x => ({ n: x[1] + ' ' + cnt(x[0]), cls: 'seg' + (flt === x[0] ? ' on' : ''), pick: () => set({ flt: x[0] }) }));
+    // ----- class -----
+    const posts = k ? this.ld('posts', []).filter(p => p.cls === k.id && (p.type !== 'task' || tAll.some(x => x.id === p.task))).slice().reverse() : [];
+    const feed = posts.map(p => { const t = p.type === 'task' ? tAll.find(x => x.id === p.task) : null; return { by: p.by, ini: this.ini(p.by), t: p.t, isAnn: p.type === 'ann', isTask: !!t, text: p.text, tt: t ? t.title : '', due: t && t.due ? T('截止 ' + t.due, 'Due ' + t.due) : '', go: () => t && set({ view: 'task', tid: t.id }) }; });
+    const upcoming = k ? inCls(k.id).filter(t => kind(t) === 'assigned').sort((a, b) => (this.due(a) || 9e15) - (this.due(b) || 9e15)).slice(0, 4).map(mkRow) : [];
+    const byTopic = []; if (k) { const m = {}; inCls(k.id).forEach(t => { const tp = t.topic || ''; (m[tp] = m[tp] || []).push(mkRow(t)); }); Object.keys(m).forEach(tp => byTopic.push({ topic: tp, hasTopic: !!tp, rows: m[tp] })); }
+    const mates = k ? k.students.map(e => this.accOf(e.id)).filter(Boolean).map(a => ({ n: a.name, ini: this.ini(a.name), me: !!me && a.u === me.u })) : [];
+    const tea = k ? this.accOf(k.tid) : null;
+    const tabs = [['stream', T('串流', 'Stream')], ['work', T('課堂作業', 'Classwork')], ['people', T('成員', 'People')]].map(x => ({ n: x[1], cls: 'tab' + (s.tab === x[0] ? ' on' : ''), pick: () => set({ tab: x[0] }) }));
+    // ----- task -----
+    const tk = s.view === 'task' ? tAll.find(x => x.id === s.tid) : null, tkC = tk ? all.find(x => x.id === tk.cls) : null;
+    let td = null;
+    if (tk && me) {
+      const v = stOf(tk), kd = kind(tk), pj = v.pid ? projs.find(p => p.id === v.pid) : null;
+      const cm = pcm.filter(c => c.tid === tk.id && c.sid === me.u);
+      const startWork = () => {
+        const L = this.ld('projects', []); let p = v.pid ? L.find(x => x.id === v.pid) : null;
+        if (!p) { p = { id: 'p' + Date.now().toString(36), owner: me.u, name: tk.title, created: Date.now(), updated: Date.now(), data: null, thumb: '', nBoards: 1, nParts: 0, nWires: 0, task: tk.id }; L.push(p); this.sv('projects', L); const sb = this.ld('subs', {}); sb[tk.id] = sb[tk.id] || {}; const old = sb[tk.id][me.u] || {}; sb[tk.id][me.u] = Object.assign({}, old, { st: old.st === '已批改' || old.st === '已繳交' ? old.st : '進行中', pid: p.id, score: old.score || null }); this.sv('subs', sb); }
+        this.sv('cur', p.id);
+      };
+      td = { title: tk.title, desc: tk.desc, hasDesc: !!tk.desc, topic: tk.topic, hasTopic: !!tk.topic, due: tk.due ? T('截止 ' + tk.due, 'Due ' + tk.due) : T('無截止日', 'No due date'), pts: tk.pts ? tk.pts + ' ' + T('分', 'pts') : T('未評分', 'Ungraded'), cn: tkC ? tkC.name : '', kd, lbl: lblOf[kd], cls: chipOf[kd],
+        canWork: kd === 'assigned' || kd === 'missing', isTurned: kd === 'turned', isGraded: kd === 'graded', hasPj: !!pj, pjName: pj ? pj.name : '', pjAgo: pj ? this.ago(pj.updated || pj.created) : '', noPj: !pj, startLbl: pj ? T('開啟專案', 'Open project') : T('開始作業', 'Start'), startWork, 
+        turnIn: () => { if (!pj) { this.toast(T('先按「開始作業」做出專案', 'Start the project first')); return; } set({ cf: 'in' }); }, unsub: () => set({ cf: 'un' }),
+        score: v.score != null ? v.score + ' / ' + tk.pts : '', hasScore: v.score != null, fb: v.fb || '', hasFb: !!v.fb, tin: v.tin || '', hasTin: !!v.tin, late: !!v.late,
+        cms: cm.map(c => ({ by: c.by, ini: this.ini(c.by), text: c.text, t: c.t, mine: c.by === me.name })) , noCm: cm.length === 0 };
+    }
+    const sendCm = () => { const tx = (s.cm || '').trim(); if (!tx || !tk) return; const L = this.ld('pcm', []); L.push({ id: 'c' + Date.now(), tid: tk.id, sid: me.u, by: me.name, text: tx, t: this.stamp() }); this.sv('pcm', L); set({ cm: '' }); };
+    // ----- account -----
+    const fld = (key) => (e) => set({ [key]: e.target.value, perr: '', pok: '' });
+    const changePw = () => {
+      if (!acc) return; if (acc.google && !acc.pw) { set({ perr: T('這個帳號用 Google 登入，不需要密碼', 'This account signs in with Google') }); return; }
+      if (acc.pw !== s.old) { set({ perr: T('目前的密碼不對', 'Current password is wrong') }); return; }
+      const e1 = this.pwErr(s.np1, acc.u); if (e1) { set({ perr: e1 }); return; }
+      if (s.np1 === s.old) { set({ perr: T('新密碼不能和舊密碼一樣', 'New password must differ') }); return; }
+      if (s.np1 !== s.np2) { set({ perr: T('兩次輸入的新密碼不一樣', 'Passwords do not match') }); return; }
+      this.setPw(acc.u, s.np1, false); this.audit('修改自己的密碼'); set({ old: '', np1: '', np2: '', perr: '', pok: T('密碼已更新', 'Password updated') });
+    };
+    const ent = k && me ? k.students.find(e => e.id === me.u) : null;
+    const v = s.view;
+    return {
+      gateOn: !!gm, gateMsg: gm, ok: !gm, toast: s.toast, hasToast: !!s.toast,
+      vHome: v === 'home', vClass: v === 'class' && !!k, vTask: v === 'task' && !!td, vAcct: v === 'acct',
+      goHome: () => set({ view: 'home', cid: null, tid: null }), goAcct: () => set({ view: 'acct' }), backClass: () => set({ view: 'class', tab: 'work', tid: null }),
+      cards, noCards: cards.length === 0, fl, todoRows, noTodo: todoRows.length === 0,
+      cName: k ? k.name : '', cSec: k ? k.sec : '', cColor: k ? 'background:' + k.color : '', tabs, isStream: s.tab === 'stream', isWork: s.tab === 'work', isPeople: s.tab === 'people',
+      feed, noFeed: feed.length === 0, upcoming, noUp: upcoming.length === 0, byTopic, noWork: byTopic.length === 0, mates, teaName: tea ? tea.name : '', teaIni: tea ? (tea.name || '?')[0] : '',
+      td, cfIn: s.cf === 'in', cfUn: s.cf === 'un', cfNo: () => set({ cf: null }), cfInYes: () => tk && doTurnIn(tk), cfUnYes: () => tk && doUnsub(tk),
+      cm: s.cm, onCm: (e) => set({ cm: e.target.value }), sendCm,
+      sId: acc ? acc.u : '', sName: acc ? acc.name : '', sSeat: ent && ent.seat ? String(ent.seat) : '—', sLast: acc && acc.last ? acc.last : '—',
+      old: s.old, np1: s.np1, np2: s.np2, onOld: fld('old'), onNp1: fld('np1'), onNp2: fld('np2'), changePw, perr: s.perr, hasPerr: !!s.perr, pok: s.pok, hasPok: !!s.pok, canPw: !!acc && !(acc.google && !acc.pw), minPw: String(this.cfg().minPw)
+    };
+  }
+}
+</script><script>window.__tpl="\n\n<div class=\"app\">\n<div class=\"top\"><a class=\"logo\" href=\"/projects\"><i><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2.5\"/><path d=\"M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4\"/><path d=\"M8.5 13l2-2.5 1.5 3 1.5-4 2 3.5\" stroke-width=\"1.6\"/></svg></i>PINWAVE</a><a class=\"nl\" href=\"/projects\">{{i18n.k0}}</a><a class=\"nl\" href=\"/boards\">{{i18n.k1}}</a><a class=\"nl\" href=\"/parts\">{{i18n.k2}}</a><sc-if value=\"{{hasMe}}\" hint-placeholder-val=\"{{ true }}\"><a class=\"nl\" href=\"{{classHref}}\">{{i18n.k3}}</a></sc-if><sc-if value=\"{{isAdmin}}\" hint-placeholder-val=\"{{ false }}\"><a class=\"nl\" href=\"/admin\">{{i18n.k4}}</a></sc-if><a class=\"nl\" href=\"/upload\">{{i18n.k5}}</a><div class=\"sp\"></div><sc-if value=\"{{hasMe}}\" hint-placeholder-val=\"{{ true }}\"><span class=\"{{roleCls}}\">{{roleLbl}}</span></sc-if><div class=\"lang\" onClick=\"{{toggleLang}}\">{{langLbl}}</div><sc-if value=\"{{hasMe}}\" hint-placeholder-val=\"{{ true }}\"><div class=\"me\" onClick=\"{{togMenu}}\"><b>{{ini}}</b>{{meName}}<span style=\"opacity:.7;font-size:10px\">\u25be</span></div></sc-if></div><sc-if value=\"{{menuOn}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"menu\"><div onClick=\"{{logoutFn}}\">{{i18n.k6}}</div><div class=\"dg\" onClick=\"{{askDereg}}\">{{i18n.k7}}</div></div></sc-if>\n<sc-if value=\"{{ok}}\" hint-placeholder-val=\"{{ true }}\">\n<sc-if value=\"{{vHome}}\" hint-placeholder-val=\"{{ true }}\"><div class=\"main full\" style=\"padding:30px 64px 60px\"><div class=\"row\" style=\"margin-bottom:20px\"><h1 style=\"margin:0;font-size:30px\">{{i18n.k8}}</h1><div class=\"sp\"></div><div class=\"bt\" onClick=\"{{goAcct}}\">{{i18n.k9}}</div></div>\n <div style=\"display:grid;grid-template-columns:1fr 400px;gap:26px;align-items:start\"><div>\n  <sc-if value=\"{{noCards}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"empty\">{{i18n.k10}}</div></sc-if>\n  <div style=\"display:grid;grid-template-columns:repeat(2,1fr);gap:18px\"><sc-for list=\"{{cards}}\" as=\"k\" hint-placeholder-count=\"2\"><div class=\"card\" style=\"padding:0;overflow:hidden;cursor:pointer\" onClick=\"{{k.go}}\"><div style=\"{{k.hd}};height:96px;padding:16px 18px;color:#fff\"><div style=\"font-weight:800;font-size:19px\">{{k.n}}</div><div style=\"opacity:.9;font-size:13px;font-weight:700\">{{k.sec}}</div></div><div style=\"padding:14px 18px;display:flex;align-items:center;gap:8px\"><span class=\"sub\">{{k.tn}}</span><div class=\"sp\"></div><sc-if value=\"{{k.hasT}}\" hint-placeholder-val=\"{{ true }}\"><span class=\"chip warn\">{{k.nT}} {{i18n.k11}}</span></sc-if></div></div></sc-for></div></div>\n <div class=\"card\"><h2 style=\"font-size:17px\">{{i18n.k12}}</h2><div class=\"row\" style=\"background:#FFF6EC;border-radius:12px;padding:4px;gap:2px;margin-bottom:8px\"><sc-for list=\"{{fl}}\" as=\"f\" hint-placeholder-count=\"3\"><div class=\"{{f.cls}}\" onClick=\"{{f.pick}}\" style=\"flex:1;text-align:center;font-size:13px\">{{f.n}}</div></sc-for></div>\n  <sc-if value=\"{{noTodo}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"sub\" style=\"padding:10px 0\">{{i18n.k13}}</div></sc-if>\n  <sc-for list=\"{{todoRows}}\" as=\"r\" hint-placeholder-count=\"3\"><div style=\"padding:10px 0;border-top:1px solid #FBF3E9;cursor:pointer\" onClick=\"{{r.open}}\"><b style=\"font-size:14px\">{{r.n}}</b><div class=\"sub\" style=\"font-size:12px\">{{r.cn}}\u3000\u00b7\u3000{{r.due}}</div></div></sc-for></div></div></div></sc-if>\n<sc-if value=\"{{vClass}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"main full\" style=\"padding:0\"><div style=\"background:#fff;border-bottom:1px solid #F2E0CB;padding:0 60px;display:flex;align-items:center;gap:6px;height:52px\"><div class=\"bt sm\" onClick=\"{{goHome}}\">{{i18n.k14}}</div><div style=\"width:14px\"></div><b style=\"font-size:16px\">{{cName}}</b><div class=\"sp\"></div><div class=\"tabs\" style=\"display:flex;gap:6px\"><sc-for list=\"{{tabs}}\" as=\"t\" hint-placeholder-count=\"3\"><div class=\"{{t.cls}}\" onClick=\"{{t.pick}}\">{{t.n}}</div></sc-for></div><div class=\"sp\"></div></div>\n <div style=\"height:792px;overflow:auto;padding:22px 60px 60px\"><div style=\"{{cColor}};border-radius:18px;height:150px;padding:0 28px 22px;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;margin-bottom:20px\"><div style=\"font-size:30px;font-weight:800\">{{cName}}</div><div style=\"font-weight:700;opacity:.92\">{{cSec}}</div></div>\n <sc-if value=\"{{isStream}}\" hint-placeholder-val=\"{{ true }}\"><div style=\"display:grid;grid-template-columns:240px 1fr;gap:22px;align-items:start\"><div class=\"card\"><b>{{i18n.k15}}</b><sc-if value=\"{{noUp}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"sub\" style=\"margin-top:8px\">{{i18n.k16}}</div></sc-if><sc-for list=\"{{upcoming}}\" as=\"u\" hint-placeholder-count=\"2\"><div style=\"padding:8px 0;border-top:1px solid #FBF3E9;cursor:pointer\" onClick=\"{{u.open}}\"><b style=\"font-size:13.5px\">{{u.n}}</b><div class=\"sub\" style=\"font-size:12px\">{{u.due}}</div></div></sc-for></div>\n  <div class=\"col\" style=\"gap:14px\"><sc-if value=\"{{noFeed}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"empty\">{{i18n.k17}}</div></sc-if>\n   <sc-for list=\"{{feed}}\" as=\"p\" hint-placeholder-count=\"3\"><div class=\"card\" style=\"cursor:pointer\" onClick=\"{{p.go}}\"><div class=\"row\" style=\"gap:12px\"><i class=\"av\" style=\"background:#E8833A\">{{p.ini}}</i><div><b>{{p.by}}</b><div class=\"sub\" style=\"font-size:12px\">{{p.t}}</div></div></div>\n    <sc-if value=\"{{p.isAnn}}\" hint-placeholder-val=\"{{ true }}\"><div style=\"margin-top:10px;line-height:1.6;white-space:pre-line\">{{p.text}}</div></sc-if><sc-if value=\"{{p.isTask}}\" hint-placeholder-val=\"{{ false }}\"><div style=\"margin-top:10px\"><b>{{p.tt}}</b><div class=\"sub\">{{p.due}}</div></div></sc-if></div></sc-for></div></div></sc-if>\n <sc-if value=\"{{isWork}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"col\" style=\"gap:22px\"><sc-if value=\"{{noWork}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"empty\">{{i18n.k18}}</div></sc-if>\n  <sc-for list=\"{{byTopic}}\" as=\"g\" hint-placeholder-count=\"2\"><div><sc-if value=\"{{g.hasTopic}}\" hint-placeholder-val=\"{{ true }}\"><h2 style=\"font-size:20px;border-bottom:2px solid #E8833A;padding-bottom:6px;margin-bottom:6px\">{{g.topic}}</h2></sc-if><div class=\"tbl\"><sc-for list=\"{{g.rows}}\" as=\"r\" hint-placeholder-count=\"2\"><div class=\"tr\" style=\"grid-template-columns:1fr 150px 130px 90px;cursor:pointer\" onClick=\"{{r.open}}\"><b>{{r.n}}</b><span class=\"sub\">{{r.due}}</span><span class=\"{{r.cls}}\">{{r.lbl}}</span><b>{{r.score}}</b></div></sc-for></div></div></sc-for></div></sc-if>\n <sc-if value=\"{{isPeople}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"col\" style=\"gap:18px;max-width:760px\"><div><h2 style=\"font-size:22px;border-bottom:2px solid #E8833A;padding-bottom:6px\">{{i18n.k19}}</h2><div class=\"row\" style=\"gap:12px;padding:10px 0\"><i class=\"av\" style=\"background:#E8833A\">{{teaIni}}</i><b>{{teaName}}</b></div></div><div><h2 style=\"font-size:22px;border-bottom:2px solid #E8833A;padding-bottom:6px\">{{i18n.k20}}</h2><sc-for list=\"{{mates}}\" as=\"m\" hint-placeholder-count=\"4\"><div class=\"row\" style=\"gap:12px;padding:8px 0;border-bottom:1px solid #FBF3E9\"><i class=\"av\" style=\"background:#13C2A8\">{{m.ini}}</i><b>{{m.n}}</b></div></sc-for></div></div></sc-if></div></div></sc-if>\n<sc-if value=\"{{vTask}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"main full\" style=\"padding:0\"><div style=\"background:#fff;border-bottom:1px solid #F2E0CB;padding:0 60px;display:flex;align-items:center;gap:6px;height:52px\"><div class=\"bt sm\" onClick=\"{{backClass}}\">{{i18n.k21}}</div><div style=\"width:14px\"></div><b>{{td.cn}}</b></div>\n <div style=\"height:792px;overflow:auto;padding:26px 60px 60px;display:grid;grid-template-columns:1fr 380px;gap:28px;align-items:start\"><div><div class=\"row\" style=\"gap:14px;align-items:flex-start\"><div style=\"width:48px;height:48px;border-radius:50%;background:#E8833A;display:flex;align-items:center;justify-content:center;flex:none\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M6 3h9l4 4v14H6z\"/><path d=\"M9 12h7M9 16h7\"/></svg></div><div><h1 style=\"margin:0;font-size:30px\">{{td.title}}</h1><div class=\"sub\" style=\"margin-top:6px\">{{td.pts}}\u3000\u00b7\u3000{{td.due}}</div></div></div>\n  <sc-if value=\"{{td.hasTopic}}\" hint-placeholder-val=\"{{ true }}\"><div class=\"chip blue\" style=\"margin-top:12px\">{{td.topic}}</div></sc-if><sc-if value=\"{{td.hasDesc}}\" hint-placeholder-val=\"{{ true }}\"><div style=\"margin-top:18px;line-height:1.7;white-space:pre-line;border-top:1px solid #F9EBDC;padding-top:16px\">{{td.desc}}</div></sc-if>\n  <div style=\"margin-top:26px;border-top:1px solid #F9EBDC;padding-top:16px\"><div class=\"row\" style=\"gap:8px\"><b>{{i18n.k22}}</b></div><sc-if value=\"{{td.noCm}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"sub\" style=\"margin:8px 0\">{{i18n.k23}}</div></sc-if><sc-for list=\"{{td.cms}}\" as=\"c\" hint-placeholder-count=\"2\"><div class=\"row\" style=\"gap:10px;padding:8px 0;align-items:flex-start\"><i class=\"av\" style=\"background:#E0654A\">{{c.ini}}</i><div><b>{{c.by}}</b> <span class=\"sub\" style=\"font-size:12px\">{{c.t}}</span><div style=\"white-space:pre-line\">{{c.text}}</div></div></div></sc-for>\n   <div class=\"row\" style=\"gap:8px;margin-top:8px\"><input class=\"inp\" value=\"{{cm}}\" onChange=\"{{onCm}}\" placeholder=\"{{i18n.k24}}\"><div class=\"bt pri\" onClick=\"{{sendCm}}\">{{i18n.k25}}</div></div></div></div>\n  <div class=\"card col\" style=\"gap:14px\"><div class=\"row\"><b style=\"font-size:18px\">{{i18n.k26}}</b><div class=\"sp\"></div><span class=\"{{td.cls}}\">{{td.lbl}}</span></div>\n   <sc-if value=\"{{td.hasScore}}\" hint-placeholder-val=\"{{ false }}\"><div style=\"font-size:34px;font-weight:800;color:#13A58C\">{{td.score}}</div></sc-if><sc-if value=\"{{td.hasFb}}\" hint-placeholder-val=\"{{ false }}\"><div style=\"background:#FFFBF6;border-radius:12px;padding:12px;line-height:1.6\">{{td.fb}}</div></sc-if>\n   <sc-if value=\"{{td.hasPj}}\" hint-placeholder-val=\"{{ false }}\"><a href=\"/\" onClick=\"{{td.startWork}}\" style=\"display:flex;gap:12px;align-items:center;border:1px solid #F9EBDC;border-radius:14px;padding:12px;text-decoration:none;color:inherit\"><div style=\"width:54px;height:54px;border-radius:12px;background:#E8833A;flex:none\"></div><div><b>{{td.pjName}}</b><div class=\"sub\" style=\"font-size:12px\">{{td.pjAgo}}</div></div></a></sc-if>\n   <sc-if value=\"{{td.canWork}}\" hint-placeholder-val=\"{{ true }}\"><a class=\"bt big\" href=\"/\" onClick=\"{{td.startWork}}\" style=\"text-align:center;text-decoration:none\">{{td.startLbl}}</a><div class=\"bt pri big\" onClick=\"{{td.turnIn}}\">{{i18n.k27}}</div></sc-if>\n   <sc-if value=\"{{td.isTurned}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"bt big\" onClick=\"{{td.unsub}}\">{{i18n.k28}}</div></sc-if></div></div></div></sc-if>\n<sc-if value=\"{{vAcct}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"main\" style=\"padding:30px 60px;max-width:760px\"><div class=\"row\" style=\"margin-bottom:16px\"><div class=\"bt sm\" onClick=\"{{goHome}}\">{{i18n.k29}}</div></div><div class=\"card col\" style=\"gap:12px\"><h2 style=\"margin:0\">{{sName}}</h2><div class=\"sub mono\">{{sId}}</div><div class=\"sub\">{{i18n.k30}}\u3000{{sLast}}</div></div>\n <sc-if value=\"{{canPw}}\" hint-placeholder-val=\"{{ true }}\"><div class=\"card col\" style=\"gap:12px;margin-top:18px\"><h2 style=\"margin:0;font-size:18px\">{{i18n.k31}}</h2><div><div class=\"lbl\">{{i18n.k32}}</div><input class=\"inp\" type=\"password\" value=\"{{old}}\" onChange=\"{{onOld}}\"></div><div class=\"row\" style=\"gap:10px\"><div style=\"flex:1\"><div class=\"lbl\">{{i18n.k33}}</div><input class=\"inp\" type=\"password\" value=\"{{np1}}\" onChange=\"{{onNp1}}\"></div><div style=\"flex:1\"><div class=\"lbl\">{{i18n.k34}}</div><input class=\"inp\" type=\"password\" value=\"{{np2}}\" onChange=\"{{onNp2}}\"></div></div>\n  <sc-if value=\"{{hasPerr}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"chip bad\" style=\"align-self:flex-start\">{{perr}}</div></sc-if><sc-if value=\"{{hasPok}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"chip ok\" style=\"align-self:flex-start\">{{pok}}</div></sc-if><div class=\"bt pri\" style=\"align-self:flex-start\" onClick=\"{{changePw}}\">{{i18n.k35}}</div></div></sc-if></div></sc-if>\n<sc-if value=\"{{cfIn}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"scrim\" onClick=\"{{cfNo}}\"></div><div class=\"dlg\" style=\"width:440px\"><h2>{{i18n.k36}}</h2><div class=\"sub\">{{td.title}}</div><div class=\"row\"><div class=\"bt big\" onClick=\"{{cfNo}}\">{{i18n.k37}}</div><div class=\"sp\"></div><div class=\"bt pri big\" onClick=\"{{cfInYes}}\">{{i18n.k27}}</div></div></div></sc-if>\n<sc-if value=\"{{cfUn}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"scrim\" onClick=\"{{cfNo}}\"></div><div class=\"dlg\" style=\"width:440px\"><h2>{{i18n.k38}}</h2><div class=\"sub\">{{td.title}}</div><div class=\"row\"><div class=\"bt big\" onClick=\"{{cfNo}}\">{{i18n.k37}}</div><div class=\"sp\"></div><div class=\"bt red big\" onClick=\"{{cfUnYes}}\">{{i18n.k28}}</div></div></div></sc-if>\n</sc-if>\n<sc-if value=\"{{gateOn}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"main full\" style=\"display:flex;align-items:center;justify-content:center\"><div class=\"card\" style=\"width:460px;text-align:center;padding:34px\"><h2>{{i18n.k39}}</h2><div class=\"sub\" style=\"margin-bottom:18px\">{{gateMsg}}</div><a class=\"bt pri big\" href=\"/login\">{{i18n.k40}}</a></div></div></sc-if>\n<sc-if value=\"{{hasToast}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"toast\">{{toast}}</div></sc-if>\n<sc-if value=\"{{deregOn}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"scrim\" style=\"z-index:60\" onClick=\"{{deregCancel}}\"></div><div class=\"dlg\" style=\"width:500px;z-index:61\">\n <sc-if value=\"{{dereg1}}\" hint-placeholder-val=\"{{ false }}\"><h2>{{i18n.k41}}</h2><div class=\"hint warn\">{{i18n.k42}}</div><div class=\"row\"><div class=\"bt big\" onClick=\"{{deregCancel}}\">{{i18n.k37}}</div><div class=\"sp\"></div><div class=\"bt red big\" onClick=\"{{deregNext}}\">{{i18n.k43}}</div></div></sc-if>\n <sc-if value=\"{{dereg2}}\" hint-placeholder-val=\"{{ false }}\"><h2>{{i18n.k44}}</h2><div class=\"sub\">{{i18n.k45}} <b class=\"mono\">{{deregWant}}</b></div><input class=\"inp mono\" value=\"{{deregTxt}}\" onChange=\"{{onDeregTxt}}\"><div class=\"row\"><div class=\"bt big\" onClick=\"{{deregCancel}}\">{{i18n.k37}}</div><div class=\"sp\"></div><div class=\"bt red big\" onClick=\"{{deregGo}}\">{{i18n.k46}}</div></div></sc-if>\n <sc-if value=\"{{deregDone}}\" hint-placeholder-val=\"{{ false }}\"><h2>{{i18n.k47}}</h2><a class=\"bt pri big\" href=\"/login\">{{i18n.k48}}</a></sc-if></div></sc-if></div>\n";window.__boot();</script></body></html>
