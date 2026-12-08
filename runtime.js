@@ -30,7 +30,7 @@ function morphKids(L,N){let lc=L.firstChild;const kids=[...N.childNodes];
 function morph(L,n){
  if(n.nodeType!==1){if(L.data!==n.data)L.data=n.data;return}
  for(const a of n.attributes){if(L.getAttribute(a.name)!==a.value)L.setAttribute(a.name,a.value)}
- for(const a of [...L.attributes]){if(!n.hasAttribute(a.name))L.removeAttribute(a.name)}
+ for(const a of [...L.attributes]){if(L.tagName==='CANVAS'&&(a.name==='width'||a.name==='height'))continue;if(!n.hasAttribute(a.name))L.removeAttribute(a.name)}
  const nh=n.__h||{};for(const k in nh)on(L,k,nh[k]);if(L.__h)for(const k in L.__h)if(!(k in nh))L.__h[k]=null;
  if(n.__ref){n.__ref.current=L;L.__ref=n.__ref}
  if(n.__bv&&(L.tagName==='INPUT'||L.tagName==='TEXTAREA')&&L.value!==n.value)L.value=n.value;

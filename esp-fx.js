@@ -7,7 +7,7 @@
   }
   function loop(canvas, step) {
     var raf = 0, t0 = performance.now(), dead = false;
-    function f(now) { if (dead || !canvas.isConnected) { dead = true; return; } try { step((now - t0) / 1000); } catch (e) { dead = true; return; } raf = requestAnimationFrame(f); }
+    function f(now) { if (dead || !canvas.isConnected) { dead = true; try { console.warn('FXLOOP disconnected', canvas.className); } catch (x) {} return; } try { step((now - t0) / 1000); } catch (e) { dead = true; try { console.error('FXLOOP', e && e.stack || e); } catch (x) {} return; } raf = requestAnimationFrame(f); }
     raf = requestAnimationFrame(f);
     return { stop: function () { dead = true; cancelAnimationFrame(raf); } };
   }
@@ -82,7 +82,9 @@
       pts.frustumCulled = false; sc.add(pts); ptsGeo = geo;
       (d.glows || []).forEach(function (g) {
         var s = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: tex, color: g.color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
-        s.position.set(g.x, g.y, 5); s.userData = g; sc.add(s); glows.push(s);
+        s.position.set(g.x, g.y, 5); s.userData = { i: glows.length }; sc.add(s); glows.push(s);
+        var core = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: tex, color: 0xFFFFFF, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
+        core.position.set(g.x, g.y, 6); core.userData = { i: glows.length - 1 }; sc.add(core); s.userData.core = core;
       });
       (d.booms || []).forEach(function (b) {
         function star(R, r, n) { var sh = new T.Shape(); for (var i = 0; i < n * 2; i++) { var a = i * Math.PI / n, rr = i % 2 ? r : R; var x = Math.cos(a) * rr, y = Math.sin(a) * rr; if (i) sh.lineTo(x, y); else sh.moveTo(x, y); } sh.closePath(); return new T.ShapeGeometry(sh); }
@@ -90,7 +92,10 @@
         var o = new T.Mesh(star(30, 15, 9), new T.MeshBasicMaterial({ color: 0xF97316, side: T.DoubleSide, transparent: true, opacity: .96 }));
         var m = new T.Mesh(star(20, 10, 9), new T.MeshBasicMaterial({ color: 0xFDE047, side: T.DoubleSide })); m.position.z = .1; m.rotation.z = .3;
         var c = new T.Mesh(new T.CircleGeometry(7, 20), new T.MeshBasicMaterial({ color: 0xFFFFFF, side: T.DoubleSide })); c.position.z = .2;
-        g.add(o); g.add(m); g.add(c); g.position.set(b.x, b.y, 9); g.userData = b; sc.add(g); booms.push(g);
+        var ring = new T.Mesh(new T.RingGeometry(.86, 1, 40), new T.MeshBasicMaterial({ color: 0xFB923C, side: T.DoubleSide, transparent: true, opacity: 0, depthWrite: false }));
+        ring.position.set(b.x, b.y, 8.5); sc.add(ring);
+        g.add(o); g.add(m); g.add(c); g.position.set(b.x, b.y, 9); g.userData = { b: b, ring: ring, t0: -1, sp: [] }; sc.add(g); booms.push(g);
+        for (var q = 0; q < 10; q++) { var sp = new T.Mesh(new T.CircleGeometry(2.6, 8), new T.MeshBasicMaterial({ color: q % 2 ? 0xFDE047 : 0xF97316, transparent: true, opacity: 0, depthWrite: false })); sp.position.set(b.x, b.y, 9.5); sc.add(sp); g.userData.sp.push([sp, q / 10 * 6.2832 + Math.random() * .5, 55 + Math.random() * 60]); }
       });
       if (d.plug) {
         plug = new T.Group();
@@ -115,8 +120,18 @@
         }
       });
       pos.needsUpdate = true; col.needsUpdate = true;
-      glows.forEach(function (g) { var u = g.userData, on = u.on ? 1 : 0; g.material.opacity = on ? .75 + .2 * Math.sin(t * 6) : 0; var sz = (u.r || 30) * 2 * (on ? 1 : .4); g.scale.set(sz, sz, 1); });
-      booms.forEach(function (g, i) { var k = 1 + .14 * Math.sin(t * 9 + i); g.scale.set(k, k, 1); g.rotation.z = Math.sin(t * 3 + i) * .12; });
+      glows.forEach(function (g) {
+        var u = (d.glows || [])[g.userData.i] || {}, on = u.on ? 1 : 0, lv = on ? Math.max(.35, Math.min(1, u.lv == null ? 1 : u.lv)) : 0, core = g.userData.core;
+        g.material.opacity = on ? Math.min(1, .55 + .45 * lv) * (.94 + .06 * Math.sin(t * 7)) : 0;
+        var sz = (u.r || 30) * 2 * (on ? 1.15 + .9 * lv : .4); g.scale.set(sz, sz, 1);
+        if (core) { core.material.opacity = on ? .35 + .6 * lv : 0; var cs = (u.r || 30) * (on ? .9 + .8 * lv : .2); core.scale.set(cs, cs, 1); }
+      });
+      booms.forEach(function (g, i) {
+        var u = g.userData; if (u.t0 < 0) u.t0 = t; var age = t - u.t0, cyc = age % 1.8;
+        var pop = age < .25 ? .3 + 3.2 * age : 1.1, k = pop * (1 + .1 * Math.sin(t * 9 + i)); g.scale.set(k, k, 1); g.rotation.z = Math.sin(t * 3 + i) * .12;
+        var rr = 14 + cyc * 70; u.ring.scale.set(rr, rr, 1); u.ring.material.opacity = Math.max(0, .85 * (1 - cyc / 1.1));
+        u.sp.forEach(function (e) { var dd = e[2] * Math.min(cyc, 1.1); e[0].position.set(u.b.x + Math.cos(e[1]) * dd, u.b.y + Math.sin(e[1]) * dd + 30 * cyc * cyc, 9.5); e[0].material.opacity = Math.max(0, 1 - cyc / 1.1); });
+      });
       if (plug) {
         var u = plug.userData; plugK += ((u.on ? 1 : 0) - plugK) * .4; if (Math.abs((u.on ? 1 : 0) - plugK) < .01) plugK = u.on ? 1 : 0;
         var py = u.y + 22 + (1 - plugK) * 46, wob = 0;
