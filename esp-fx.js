@@ -102,6 +102,10 @@
           var arm = new T.Group(); var a1 = new T.Mesh(new T.PlaneGeometry(R * 1.5, R * .26), mat(0xF5F5F5, .98)); a1.position.x = R * .75; arm.add(a1);
           var a2 = new T.Mesh(new T.CircleGeometry(R * .22, 16), mat(0x12202F)); arm.add(a2); g.add(arm); g.userData.arm = arm;
           var dial = new T.Mesh(new T.RingGeometry(R * 1.55, R * 1.62, 40, 1, 0, Math.PI), mat(0xF59E0B, .55)); g.add(dial);
+        } else if (f.type === 'stepper') {
+          var sarm = new T.Group(); var sa1 = new T.Mesh(new T.PlaneGeometry(R * 1.5, R * .26), mat(0xE5484D, .98)); sa1.position.x = R * .75; sarm.add(sa1);
+          var sa2 = new T.Mesh(new T.CircleGeometry(R * .22, 16), mat(0x12202F)); sarm.add(sa2); g.add(sarm); g.userData.arm = sarm;
+          g.add(new T.Mesh(new T.RingGeometry(R * 1.55, R * 1.62, 48), mat(0xF59E0B, .55)));
         } else if (f.type === 'wave') {
           g.userData.rings = []; for (var q = 0; q < 3; q++) { var w = new T.Mesh(new T.RingGeometry(.92, 1, 40), mat(new T.Color(f.color || '#F59E0B'), 0)); g.add(w); g.userData.rings.push(w); }
         } else if (f.type === 'badge') {
@@ -153,6 +157,7 @@
         var u = g.userData, f = (d.fx || [])[u.i] || {}, dt = u.t ? Math.min(.1, t - u.t) : 0; u.t = t;
         if (u.type === 'fan' || u.type === 'motor') { g.rotation.z += (f.w || 0) * dt; }
         else if (u.type === 'servo') { var tgt = -(((f.ang == null ? 90 : f.ang) - 90) * Math.PI / 180); u.cur = u.cur == null ? tgt : u.cur + (tgt - u.cur) * Math.min(1, dt * 9); u.arm.rotation.z = u.cur + Math.PI / 2 * 0; }
+        else if (u.type === 'stepper') { var st2 = -((f.ang || 0) * Math.PI / 180); u.cur = u.cur == null ? st2 : u.cur + (st2 - u.cur) * Math.min(1, dt * 14); u.arm.rotation.z = u.cur; }
         else if (u.type === 'wave') { u.rings.forEach(function (w, k) { var ph = ((t * 1.4) + k / 3) % 1, sz = (g.scale.x || 1) * 0 + (f.r || 24) * (.5 + ph * 1.1); w.scale.set(sz, sz, 1); w.material.opacity = f.on ? .8 * (1 - ph) : 0; }); }
         else if (u.type === 'badge') { u.bd.material.opacity = .6 + .3 * Math.sin(t * 6); }
       });
