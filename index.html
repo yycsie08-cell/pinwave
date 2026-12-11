@@ -1509,6 +1509,7 @@ class Component extends DCLogic {
     }
     if (/^MCP23008(?!\d)/.test(z)) return { t: 'iox', kind: 'mcp', n: 8, nm: 'MCP23008', base: 0x20, pins: ['SCL', 'SDA', 'A2', 'A1', 'A0', 'RESET', 'NC', 'INT', 'GND', 'GP0', 'GP1', 'GP2', 'GP3', 'GP4', 'GP5', 'GP6', 'GP7', 'VCC'], vcc: 17, gnd: 8, sda: 1, scl: 0, ad: [4, 3, 2], io: [9, 10, 11, 12, 13, 14, 15, 16], rs: 5, rIODIR: [0], rIPOL: [1], rGPPU: [6], rGPIO: [9], rOLAT: [10], size: 11, vmin: 1.8, vmax: 5.5, vburn: 6.5, guess: false, pu: [], pd: [] };
     if (/^MCP23017(?!\d)/.test(z)) return { t: 'iox', kind: 'mcp', n: 16, nm: 'MCP23017', base: 0x20, pins: ['GPB0', 'GPB1', 'GPB2', 'GPB3', 'GPB4', 'GPB5', 'GPB6', 'GPB7', 'VCC', 'GND', 'NC', 'SCL', 'SDA', 'NC', 'A0', 'A1', 'A2', 'RESET', 'INTB', 'INTA', 'GPA0', 'GPA1', 'GPA2', 'GPA3', 'GPA4', 'GPA5', 'GPA6', 'GPA7'], vcc: 8, gnd: 9, sda: 12, scl: 11, ad: [14, 15, 16], io: [20, 21, 22, 23, 24, 25, 26, 27, 0, 1, 2, 3, 4, 5, 6, 7], rs: 17, rIODIR: [0, 1], rIPOL: [2, 3], rGPPU: [0xC, 0xD], rGPIO: [0x12, 0x13], rOLAT: [0x14, 0x15], size: 0x16, vmin: 1.8, vmax: 5.5, vburn: 6.5, guess: false, pu: [], pd: [] };
+    if (/MLX90614/.test(z)) { const has = pn0 && pn0.length >= 4; const pl2 = has ? pn0.slice() : ['VIN', 'GND', 'SCL', 'SDA']; const ix = (re) => pl2.findIndex(n => re.test(n)); return { t: 'mlx', nm: 'MLX90614', pins: pl2, vcc: ix(/^V(IN|CC|DD)$/), gnd: ix(/^GND$/), scl: ix(/^SCL$/), sda: ix(/^SDA$/), vmin: 2.6, vmax: 5.5, vburn: 7, guess: !has, pu: [], pd: [], lv: { lab: '物體溫度', min: -70, max: 380, def: 36, unit: '°C' }, lv2: { lab: '環境（晶片）溫度', min: -40, max: 125, def: 25, unit: '°C' } }; }
     { const mm = /(HMC5883L|QMC5883L)/.exec(z); if (mm) { const hm = mm[1] === 'HMC5883L', has = pn0 && pn0.length >= 4; const pl2 = has ? pn0.slice() : ['VCC', 'GND', 'SCL', 'SDA', 'DRDY']; const ix = (re) => pl2.findIndex(n => re.test(n)); return { t: 'mag', nm: mm[1], hm, pins: pl2, vcc: ix(/^V(CC|DD)$/), gnd: ix(/^GND$/), scl: ix(/^SCL$/), sda: ix(/^SDA$/), vmin: 2.16, vmax: 5.5, vburn: 6, guess: !has, pu: [], pd: [], lv: { lab: '航向（X 軸朝向，0° = 磁北）', min: 0, max: 360, def: 0, unit: '°' }, lv2: { lab: '水平磁場', min: 0, max: 4, def: 0.4, unit: 'G' }, lv3: { lab: '垂直（Z）磁場', min: -4, max: 4, def: 0.3, unit: 'G' } }; } }
     { const am = /AHT(10|20|21)(?!\d)/.exec(z); if (am) { const g = am[1], has = pn0 && pn0.length >= 4; const pl2 = has ? pn0.slice() : ['VCC', 'GND', 'SCL', 'SDA']; const ix = (re) => pl2.findIndex(n => re.test(n)); return { t: 'aht', nm: 'AHT' + g, v10: g === '10', pins: pl2, vcc: ix(/^V(CC|DD)$/), gnd: ix(/^GND$/), scl: ix(/^SCL$/), sda: ix(/^SDA$/), vmin: g === '10' ? 1.8 : g === '20' ? 2 : 2.2, vmax: g === '10' ? 3.6 : 5.5, vburn: 6, guess: !has, pu: [], pd: [], lv: { lab: '溫度', min: -40, max: 85, def: 25, unit: '°C' }, lv2: { lab: '濕度', min: 0, max: 100, def: 50, unit: '%RH' } }; } }
     if (/PCA9685/.test(z)) { const has = pn0 && pn0.length >= 22; const pl2 = has ? pn0.slice() : ['GND', 'VCC', 'SCL', 'SDA', 'OE', 'V+'].concat(Array.from({ length: 16 }, (_, i) => 'CH' + i)); const ix = (re) => pl2.findIndex(n => re.test(n)); const oe = ix(/^OE$/); return { t: 'pca', nm: 'PCA9685', pins: pl2, gnd: ix(/^GND$/), vcc: ix(/^V(CC|DD)$/), scl: ix(/^SCL$/), sda: ix(/^SDA$/), oe, ch: pl2.map((n, i) => (/^CH\d+$/.test(n) ? i : -1)).filter(i => i >= 0), vmin: 2.3, vmax: 5.5, vburn: 6, guess: !has, pu: [], pd: oe >= 0 ? [oe] : [] }; }
@@ -1613,6 +1614,7 @@ class Component extends DCLogic {
     else if (sp.t === 'mpu') addr = sp.ad >= 0 && hi(sp.ad) ? 0x69 : 0x68;
     else if (sp.t === 'sht') { addr = sp.ad >= 0 && hi(sp.ad) ? 0x45 : 0x44; if (sp.rst >= 0 && !hi(sp.rst)) { on = false; sn.warn = 'RST 接到低電位：晶片被重置，不會回應'; } }
     else if (sp.t === 'tof') { addr = sn.ad2 || 0x29; if (sp.xs >= 0 && !hi(sp.xs)) { on = false; sn.ad2 = 0; addr = 0x29; sn.warn = 'XSHUT 接到低電位：感測器關機中（位址也會被重置回 0x29）'; } }
+    else if (sp.t === 'mlx') { addr = 0x5A; v.to = this.partLv(o, ki); v.ta = this.partLv2(o, ki); }
     else if (sp.t === 'mag') { addr = sp.hm ? 0x1E : 0x0D; const hd = this.partLv(o, ki) * Math.PI / 180, bh = this.partLv2(o, ki); v.bx = bh * Math.cos(hd); v.by = bh * Math.sin(hd); v.bz = this.partLv3(o, ki); }
     else if (sp.t === 'aht') { addr = 0x38; v.t = this.partLv(o, ki); v.h = this.partLv2(o, ki); }
     else if (sp.t === 'pca') { addr = 0x40; v.oeHi = sp.oe >= 0 && hi(sp.oe); }
@@ -1629,6 +1631,7 @@ class Component extends DCLogic {
     else if (sp.t === 'ads') this.senAdsBus(sn, v);
     else if (sp.t === 'aht') this.senAhtBus(sn, v);
     else if (sp.t === 'mag') this.senMagBus(sn, v);
+    else if (sp.t === 'mlx') this.senMlxBus(sn, v);
     else if (sp.t === 'pca') { sn.chNet = sp.ch.map(i => f(A(i))); this.senPcaBus(sn, v); }
     R.us.push(sn);
   }
@@ -1839,6 +1842,15 @@ class Component extends DCLogic {
     sn.i2cw = (bytes) => { if (!bytes.length) return; st.ptr = bytes[0] & 255; for (let i = 1; i < bytes.length; i++) { wr(st.ptr, bytes[i] & 255); st.ptr = nxt(st.ptr); } };
     sn.i2cr = (n) => { const o = []; for (let i = 0; i < n; i++) { o.push(rd(st.ptr)); st.ptr = nxt(st.ptr); } return o; };
   }
+  /* —— MLX90614：位址 0x5A；RAM 06h = Ta、07h = Tobj1（0.02 K／LSB）；讀回 低位元組、高位元組、PEC（CRC-8，多項式 x8+x2+x+1） —— */
+  senMlxBus(sn, v) {
+    const st = sn.st; if (st.cmd === undefined) st.cmd = 0;
+    const crc = (a) => { let c = 0; for (const b of a) { c ^= b; for (let i = 0; i < 8; i++) c = (c & 0x80) ? ((c << 1) ^ 0x07) & 255 : (c << 1) & 255; } return c; };
+    const raw = (t) => Math.max(0, Math.min(0x7FFF, Math.round((t + 273.15) / 0.02)));
+    const word = (cmd) => { if (cmd === 0x06) return raw(v.ta); if (cmd === 0x07) return raw(v.to); if (cmd === 0x24) return 0xFFFF; if (cmd === 0x2E) return 0x5A; return 0; };
+    sn.i2cw = (bytes) => { if (bytes.length) st.cmd = bytes[0] & 255; };
+    sn.i2cr = (n) => { const c = st.cmd, w = word(c), pec = crc([0xB4, c, 0xB5, w & 255, w >> 8]); const out = [w & 255, w >> 8, pec]; return out.slice(0, n); };
+  }
   senInaBus(sn, v) {
     const st = sn.st; st.reg = st.reg || {};
     const u16 = (x) => (Math.max(-32768, Math.min(32767, Math.round(x))) + 65536) & 65535;
@@ -1873,6 +1885,7 @@ class Component extends DCLogic {
     if (sp.t === 'pca') { const rg = sn.st && sn.st.regs; if (!rg || !sn.pcaDuty) return 'I2C 位址 0x40（模組上的位址跳線沒有模擬）· 尚未設定'; const act = []; for (let i = 0; i < 16; i++) { const d = sn.pcaDuty(i); if (d > 0) act.push('CH' + i + ' ' + Math.round(d * 100) + '%'); } return 'I2C 位址 0x40（模組上的位址跳線沒有模擬）· PWM 頻率 ' + sn.pcaFreq().toFixed(1) + ' Hz · ' + (sn.pcaOff ? ((rg[0] & 0x10) ? '睡眠中（MODE1 SLEEP = 1，輸出關閉）' : 'OE 接高電位，輸出全關') : (act.length ? '輸出：' + act.join('、') : '所有通道目前輸出 0')) + ' · 輸出電壓 = VCC × 工作比（平均值）；V+ 腳只是伺服電源端，沒有負載模擬' + warn + gs; }
     if (sp.t === 'aht') return 'I2C 位址 0x38（固定，不能改）· ' + v.t + ' °C · ' + v.h + ' %RH · 電源 ' + sp.vmin + '～' + sp.vmax + ' V' + warn + gs;
     if (sp.t === 'mag') { const c = sn.magCounts ? sn.magCounts() : [0, 0, 0]; return 'I2C 位址 ' + ad + ' · 磁場 X ' + (v.bx || 0).toFixed(3) + ' G · Y ' + (v.by || 0).toFixed(3) + ' G · Z ' + (v.bz || 0).toFixed(3) + ' G（heading = atan2(Y, X) = 航向滑桿）· 目前輸出計數 X ' + c[0] + ' Y ' + c[1] + ' Z ' + c[2] + (sp.hm ? '（HMC5883L 要先把 Mode 暫存器寫 0 才會連續量測）' : '（QMC5883L 要先把控制暫存器 09h 設成連續模式才有資料）') + ' · DRDY 腳沒有模擬' + warn + gs; }
+    if (sp.t === 'mlx') return 'I2C 位址 0x5A · 物體 ' + (v.to || 0) + ' °C · 環境 ' + (v.ta || 0) + ' °C（0.02 K／LSB，附 PEC 檢查碼；EEPROM 寫入／改位址沒有模擬）' + warn + gs;
     if (sp.t === 'tof') return 'I2C 位址 ' + ad + ' · 距離 ' + v.d + ' mm（預設模式約 50 mm～1.2 m）' + warn + gs;
     return sp.nm;
   }
@@ -2022,6 +2035,13 @@ class Component extends DCLogic {
       getStatus: () => { const d = devAt(0x38, 'aht'); return d ? d.i2cr(1)[0] : 0; },
       getEvent: (s, a) => { const d = devAt(0x38, 'aht'); if (!d) return 0; d.i2cw([0xAC, 0x33, 0]); const b = d.i2cr(7); const H = (b[1] << 12) | (b[2] << 4) | (b[3] >> 4), T = ((b[3] & 15) << 16) | (b[4] << 8) | b[5]; const hum = H / 1048576 * 100, tmp = T / 1048576 * 200 - 50; const set = (o, k, x) => { const t = o && o.a !== undefined && o.i !== undefined ? o.a[o.i] : o; if (t && typeof t === 'object') t[k] = x; }; set(a[0], 'relative_humidity', hum); set(a[1], 'temperature', tmp); return 1; }
     }, r: { begin: 'bool', getStatus: 'int', getEvent: 'bool' } };
+    /* ---- Adafruit_MLX90614 ---- */
+    { const mlxR = (s, cmd) => { const d = devAt(s.addr, 'mlx'); if (!d) return NaN; d.i2cw([cmd]); const b = d.i2cr(3); return ((b[1] << 8) | b[0]) * 0.02 - 273.15; };
+      libs.Adafruit_MLX90614 = { ctor: (a) => ({ __lib: 'Adafruit_MLX90614', addr: a.length && typeof a[0] === 'number' ? a[0] : 0x5A }), m: {
+        begin: (s, a, t, ln) => { need(ln); if (a.length && typeof a[0] === 'number') s.addr = a[0]; return devAt(s.addr, 'mlx') ? 1 : 0; },
+        readAmbientTempC: (s) => mlxR(s, 0x06), readObjectTempC: (s) => mlxR(s, 0x07),
+        readAmbientTempF: (s) => mlxR(s, 0x06) * 1.8 + 32, readObjectTempF: (s) => mlxR(s, 0x07) * 1.8 + 32
+      }, r: { begin: 'bool', readAmbientTempC: 'float', readObjectTempC: 'float', readAmbientTempF: 'float', readObjectTempF: 'float' } }; }
     /* ---- 磁力計：Adafruit_HMC5883_Unified、QMC5883LCompass、MechaQMC5883 ---- */
     Object.assign(dconsts, { HMC5883_MAGGAIN_1_3: 0x20, HMC5883_MAGGAIN_1_9: 0x40, HMC5883_MAGGAIN_2_5: 0x60, HMC5883_MAGGAIN_4_0: 0x80, HMC5883_MAGGAIN_4_7: 0xA0, HMC5883_MAGGAIN_5_6: 0xC0, HMC5883_MAGGAIN_8_1: 0xE0 });
     const m16 = (hi, lo) => (((hi << 8) | lo) << 16) >> 16, pset = (p, x) => { if (p && p.a !== undefined) p.a[p.i] = x; };
