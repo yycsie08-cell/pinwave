@@ -630,6 +630,7 @@ class Component extends DCLogic {
       if (!/^(WS2812|NeoPixel|SK6812|WS2813|WS2815|TM1637 四位顯示|點矩陣 MAX7219)/.test(z)) return null;
     }
     // ---- 馬達、風扇、電磁 ----
+    if (/PCA9685/.test(z)) { const pn1 = (it.pins && it.pins.length) ? it.pins : (it.p || []); const sen = this.senSpec(z, pn1); if (sen) return { kind: 'SEN', pins: sen.pins, sp: sen }; }
     if (cat === '馬達、驅動與繼電器') {
       if (has(/^(直流馬達|震動馬達|散熱風扇|小水泵)$/)) return { kind: 'MOT', pins: ['+', '−'], ty: has(/風扇/) ? 'fan' : has(/震動/) ? 'vib' : has(/水泵/) ? 'pump' : 'motor', rate: has(/風扇/) ? 12 : 6, rr: has(/風扇/) ? 60 : has(/水泵/) ? 15 : 20 };
       if (has(/^(TT 減速直流馬達|N20 減速直流馬達)$/)) return { kind: 'MOT', pins: ['M+', 'M−'], ty: 'motor', rate: 6, rr: 15 };
@@ -970,6 +971,7 @@ class Component extends DCLogic {
     const R = this._mr && this._mr.base; if (!R || !R.P) return null;
     const t = f(netId);
     for (const n of Object.keys(R.P)) { if (f(this.net('E:' + n)) === t) { const p = R.P[n]; if (p && (p.servo != null || p.pwm != null || p.tone || p.m === 'o')) return Object.assign({ n }, p); } }
+    for (const sn of (R.us || [])) { if (sn.dev === 'pca' && sn.on && sn.chNet && sn.pcaDuty && !sn.pcaOff) { const i = sn.chNet.indexOf(t); if (i >= 0) { const d = sn.pcaDuty(i); if (d > 0) return { n: -1, m: 'o', pwm: d * 50 / sn.pcaFreq() }; } } }
     return null;
   }
   partInfo(o, k, SIM, s, ma) {
@@ -1507,6 +1509,8 @@ class Component extends DCLogic {
     }
     if (/^MCP23008(?!\d)/.test(z)) return { t: 'iox', kind: 'mcp', n: 8, nm: 'MCP23008', base: 0x20, pins: ['SCL', 'SDA', 'A2', 'A1', 'A0', 'RESET', 'NC', 'INT', 'GND', 'GP0', 'GP1', 'GP2', 'GP3', 'GP4', 'GP5', 'GP6', 'GP7', 'VCC'], vcc: 17, gnd: 8, sda: 1, scl: 0, ad: [4, 3, 2], io: [9, 10, 11, 12, 13, 14, 15, 16], rs: 5, rIODIR: [0], rIPOL: [1], rGPPU: [6], rGPIO: [9], rOLAT: [10], size: 11, vmin: 1.8, vmax: 5.5, vburn: 6.5, guess: false, pu: [], pd: [] };
     if (/^MCP23017(?!\d)/.test(z)) return { t: 'iox', kind: 'mcp', n: 16, nm: 'MCP23017', base: 0x20, pins: ['GPB0', 'GPB1', 'GPB2', 'GPB3', 'GPB4', 'GPB5', 'GPB6', 'GPB7', 'VCC', 'GND', 'NC', 'SCL', 'SDA', 'NC', 'A0', 'A1', 'A2', 'RESET', 'INTB', 'INTA', 'GPA0', 'GPA1', 'GPA2', 'GPA3', 'GPA4', 'GPA5', 'GPA6', 'GPA7'], vcc: 8, gnd: 9, sda: 12, scl: 11, ad: [14, 15, 16], io: [20, 21, 22, 23, 24, 25, 26, 27, 0, 1, 2, 3, 4, 5, 6, 7], rs: 17, rIODIR: [0, 1], rIPOL: [2, 3], rGPPU: [0xC, 0xD], rGPIO: [0x12, 0x13], rOLAT: [0x14, 0x15], size: 0x16, vmin: 1.8, vmax: 5.5, vburn: 6.5, guess: false, pu: [], pd: [] };
+    { const am = /AHT(10|20|21)(?!\d)/.exec(z); if (am) { const g = am[1], has = pn0 && pn0.length >= 4; const pl2 = has ? pn0.slice() : ['VCC', 'GND', 'SCL', 'SDA']; const ix = (re) => pl2.findIndex(n => re.test(n)); return { t: 'aht', nm: 'AHT' + g, v10: g === '10', pins: pl2, vcc: ix(/^V(CC|DD)$/), gnd: ix(/^GND$/), scl: ix(/^SCL$/), sda: ix(/^SDA$/), vmin: g === '10' ? 1.8 : g === '20' ? 2 : 2.2, vmax: g === '10' ? 3.6 : 5.5, vburn: 6, guess: !has, pu: [], pd: [], lv: { lab: '溫度', min: -40, max: 85, def: 25, unit: '°C' }, lv2: { lab: '濕度', min: 0, max: 100, def: 50, unit: '%RH' } }; } }
+    if (/PCA9685/.test(z)) { const has = pn0 && pn0.length >= 22; const pl2 = has ? pn0.slice() : ['GND', 'VCC', 'SCL', 'SDA', 'OE', 'V+'].concat(Array.from({ length: 16 }, (_, i) => 'CH' + i)); const ix = (re) => pl2.findIndex(n => re.test(n)); const oe = ix(/^OE$/); return { t: 'pca', nm: 'PCA9685', pins: pl2, gnd: ix(/^GND$/), vcc: ix(/^V(CC|DD)$/), scl: ix(/^SCL$/), sda: ix(/^SDA$/), oe, ch: pl2.map((n, i) => (/^CH\d+$/.test(n) ? i : -1)).filter(i => i >= 0), vmin: 2.3, vmax: 5.5, vburn: 6, guess: !has, pu: [], pd: oe >= 0 ? [oe] : [] }; }
     if (/ADS1[01]15/.test(z)) { const nm = /ADS1015/.test(z) ? 'ADS1015' : 'ADS1115'; const base = ['VDD', 'GND', 'SCL', 'SDA', 'ADDR', 'ALRT']; const has = pn0 && pn0.length >= 6 && /^VDD|^VCC/.test(pn0[0]) && pn0[2] === 'SCL' && pn0[3] === 'SDA'; const pl2 = has ? pn0.slice(0, 6).concat(pn0.length >= 10 ? pn0.slice(6, 10) : ['A0', 'A1', 'A2', 'A3']) : base.concat(['A0', 'A1', 'A2', 'A3']); return { t: 'ads', nm, bits: nm === 'ADS1015' ? 12 : 16, pins: pl2, vcc: 0, gnd: 1, scl: 2, sda: 3, ad: 4, ain: [6, 7, 8, 9], vmin: 2, vmax: 5.5, vburn: 7, guess: !has, pu: [], pd: [] }; }
     if (/^DS1307(?!\d)/.test(z)) return { t: 'rtc', nm: 'DS1307', ds3231: false, pins: ['X1', 'X2', 'VBAT', 'GND', 'SDA', 'SCL', 'SQW', 'VCC'], vcc: 7, gnd: 3, sda: 4, scl: 5, vmin: 4.5, vmax: 5.5, vburn: 6.5, size: 64, guess: false, pu: [], pd: [] };
     if (/^DS3231(?!\d)/.test(z)) return { t: 'rtc', nm: 'DS3231', ds3231: true, pins: pn0 && pn0.length >= 4 && pn0.indexOf('SDA') >= 0 ? pn0.slice() : ['VCC', 'GND', 'SCL', 'SDA', 'SQW', '32K'], vcc: 0, gnd: 1, sda: 3, scl: 2, vmin: 2.3, vmax: 5.5, vburn: 6.5, size: 0x13, guess: !(pn0 && pn0.length >= 4), pu: [], pd: [], named: !!(pn0 && pn0.length >= 4), lv: { lab: '晶片溫度', min: -40, max: 85, def: 25, unit: '°C' } };
@@ -1566,6 +1570,13 @@ class Component extends DCLogic {
       });
       return;
     }
+    if (sp.t === 'pca') {
+      const sn = this._us && this._us[o.id]; if (!sn || !sn.on) return;
+      const st = sn.st || {}, rg = st.regs, off = sn.pcaOff;
+      sp.ch.forEach((pi, i) => { const d = !rg || off ? 0 : sn.pcaDuty(i); E.push({ t: 'V', a: P(pi), b: P(sp.gnd), v: sn.pw * d, r: 40, id: id + 'c' + i, nm, o, omax: .025 }); });
+      (sp.pd || []).forEach((i) => E.push({ t: 'R', a: P(i), b: P(sp.gnd), r: 1e5, id: id + 'pd' + i, nm, o }));
+      return;
+    }
     if (sp.t === 'ds') { E.push({ t: 'R', a: P(sp.dq), b: P(sp.gnd), r: 1e6, id: id + 'q', nm, o }); return; }
     (sp.pu || []).forEach((i) => E.push({ t: 'R', a: P(sp.vcc), b: P(i), r: 1e5, id: id + 'pu' + i, nm, o }));
     (sp.pd || []).forEach((i) => E.push({ t: 'R', a: P(i), b: P(sp.gnd), r: 1e5, id: id + 'pd' + i, nm, o }));
@@ -1601,6 +1612,8 @@ class Component extends DCLogic {
     else if (sp.t === 'mpu') addr = sp.ad >= 0 && hi(sp.ad) ? 0x69 : 0x68;
     else if (sp.t === 'sht') { addr = sp.ad >= 0 && hi(sp.ad) ? 0x45 : 0x44; if (sp.rst >= 0 && !hi(sp.rst)) { on = false; sn.warn = 'RST 接到低電位：晶片被重置，不會回應'; } }
     else if (sp.t === 'tof') { addr = sn.ad2 || 0x29; if (sp.xs >= 0 && !hi(sp.xs)) { on = false; sn.ad2 = 0; addr = 0x29; sn.warn = 'XSHUT 接到低電位：感測器關機中（位址也會被重置回 0x29）'; } }
+    else if (sp.t === 'aht') { addr = 0x38; v.t = this.partLv(o, ki); v.h = this.partLv2(o, ki); }
+    else if (sp.t === 'pca') { addr = 0x40; v.oeHi = sp.oe >= 0 && hi(sp.oe); }
     else if (sp.t === 'ads') { const an = f(A(sp.ad)); addr = an === f(A(sp.sda)) ? 0x4A : an === f(A(sp.scl)) ? 0x4B : hi(sp.ad) ? 0x49 : 0x48; v.a = sp.ain.map(i => vOf(A(i)) - g); }
     else if (sp.t === 'rtc') { addr = 0x68; v.temp = sp.lv ? this.partLv(o, ki) : 25; }
     if (sp.t === 'ina') { const vp = vOf(A(sp.vp)) - g, vn = vOf(A(sp.vn)) - g; v.vbus = vn; v.vsh = vp - vn; }
@@ -1612,6 +1625,8 @@ class Component extends DCLogic {
     else if (sp.t === 'ina') this.senInaBus(sn, v);
     else if (sp.t === 'rtc') this.senRtcBus(sn, v);
     else if (sp.t === 'ads') this.senAdsBus(sn, v);
+    else if (sp.t === 'aht') this.senAhtBus(sn, v);
+    else if (sp.t === 'pca') { sn.chNet = sp.ch.map(i => f(A(i))); this.senPcaBus(sn, v); }
     R.us.push(sn);
   }
   /* —— I2C I/O 擴充：PCF8574（準雙向）、MCP23008、MCP23017 —— */
@@ -1755,6 +1770,40 @@ class Component extends DCLogic {
     };
     sn.i2cr = (n) => { const w = st.ptr === 0 ? conv() : st.ptr === 1 ? (st.cfg | 0x8000) : st.ptr === 2 ? st.lo : st.hi, out = []; for (let i = 0; i < n; i++) out.push(i % 2 ? w & 255 : w >> 8); return out; };
   }
+  /* —— PCA9685：16 路 12 位元 PWM。暫存器 00 MODE1、01 MODE2、06+4n LEDn（ON_L ON_H OFF_L OFF_H）、FA–FD 全部通道、FE 預除頻 —— */
+  senPcaBus(sn, v) {
+    const st = sn.st, R = this._mr.base;
+    if (!st.regs) { st.regs = new Array(256).fill(0); st.regs[0] = 0x11; st.regs[1] = 0x04; st.regs[0xFE] = 0x1E; for (let i = 0; i < 16; i++) st.regs[9 + 4 * i] = 0x10; st.regs[0xFD] = 0x10; st.ptr = 0; }
+    const rg = st.regs, ai = () => (rg[0] & 0x20) !== 0;
+    sn.pcaOff = (rg[0] & 0x10) !== 0 || v.oeHi;
+    sn.pcaFreq = () => 25e6 / (4096 * (rg[0xFE] + 1));
+    sn.pcaDuty = (i) => { const b = 6 + 4 * i, on = rg[b] | ((rg[b + 1] & 15) << 8), of = rg[b + 2] | ((rg[b + 3] & 15) << 8); if (rg[b + 3] & 0x10) return 0; if (rg[b + 1] & 0x10) return 1; return ((of - on + 4096) % 4096) / 4096; };
+    const wr = (r, b) => {
+      if (r === 0) { rg[0] = (b & 0x10) ? b : (b & 0x7F); }
+      else if (r === 0xFE) { if (rg[0] & 0x10) rg[0xFE] = Math.max(3, b); }
+      else if (r >= 0xFA && r <= 0xFD) { for (let i = 0; i < 16; i++) rg[6 + 4 * i + (r - 0xFA)] = b; rg[r] = b; }
+      else if (r >= 6 && r < 70) rg[r] = (r - 6) % 4 === 1 || (r - 6) % 4 === 3 ? b & 0x1F : b;
+      else rg[r] = b;
+      R.dirty = 1;
+    };
+    sn.i2cw = (bytes) => { if (!bytes.length) return; st.ptr = bytes[0] & 255; for (let i = 1; i < bytes.length; i++) { wr(st.ptr, bytes[i] & 255); if (ai()) st.ptr = (st.ptr + 1) & 255; } };
+    sn.i2cr = (n) => { const o = []; for (let i = 0; i < n; i++) { o.push(rg[st.ptr] || 0); if (ai()) st.ptr = (st.ptr + 1) & 255; } return o; };
+  }
+  /* —— AHT10 / AHT20 / AHT21：位址 0x38。0xBE/0xE1 初始化、0xAC 0x33 0x00 觸發量測（約 80 ms）、0xBA 軟重置；讀出 狀態＋5 位元組資料＋CRC —— */
+  senAhtBus(sn, v) {
+    const sp = sn.sp, st = sn.st, R = this._mr.base, clk = () => (R.prog && R.prog.rt ? R.prog.rt.clk : (R.vt || 0));
+    if (st.cal === undefined) { st.cal = sp.v10 ? 0 : 1; st.busyUntil = 0; st.buf = null; }
+    const crc = (a) => { let c = 0xFF; for (const b of a) { c ^= b; for (let i = 0; i < 8; i++) c = (c & 0x80) ? ((c << 1) ^ 0x31) & 255 : (c << 1) & 255; } return c; };
+    const status = () => (st.cal ? 0x18 : 0x00) | (clk() < st.busyUntil ? 0x80 : 0);
+    sn.i2cw = (bytes) => {
+      if (!bytes.length) return; const c = bytes[0];
+      if (c === 0xBA) { st.cal = sp.v10 ? 0 : 1; st.busyUntil = clk() + 20; st.buf = null; }
+      else if (c === 0xBE || c === 0xE1) { st.cal = 1; st.busyUntil = clk() + 10; }
+      else if (c === 0xAC) { st.busyUntil = clk() + 80; const H = Math.max(0, Math.min(0xFFFFF, Math.round(v.h / 100 * 1048576))), T = Math.max(0, Math.min(0xFFFFF, Math.round((v.t + 50) / 200 * 1048576))); const d = [(st.cal ? 0x18 : 0), (H >> 12) & 255, (H >> 4) & 255, ((H & 15) << 4) | ((T >> 16) & 15), (T >> 8) & 255, T & 255]; st.buf = d.concat([crc(d)]); }
+    };
+    sn.i2cr = (n) => { const out = [status()]; const b = st.buf; for (let i = 1; i < n; i++) out.push(b ? b[i] : 0); return out.slice(0, n); };
+    sn.ahtLast = () => st.buf;
+  }
   senInaBus(sn, v) {
     const st = sn.st; st.reg = st.reg || {};
     const u16 = (x) => (Math.max(-32768, Math.min(32767, Math.round(x))) + 65536) & 65535;
@@ -1786,6 +1835,8 @@ class Component extends DCLogic {
     if (sp.t === 'sht') return 'I2C 位址 ' + ad + '（ADR 低 = 0x44，高 = 0x45）· ' + v.t + ' °C · ' + v.h + ' %RH' + warn + gs;
     if (sp.t === 'rtc') { const st2 = sn.st || {}, d = sn.rtcNow ? new Date(sn.rtcNow()) : null, p2 = (n) => String(n).padStart(2, '0'); return 'I2C 位址 0x68 · 時間 ' + (d ? d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()) + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ':' + p2(d.getUTCSeconds()) : '--') + (sp.ds3231 ? ' · 溫度 ' + v.temp + ' °C · ' + ((st2.regs && (st2.regs[0x0F] & 0x80)) ? '振盪器停止旗標（OSF）= 1，程式要 adjust() 設時間' : '時間已設定') : (sn.rtcHalted && sn.rtcHalted() ? ' · 時鐘停止中（CH = 1），要寫入時間才會開始走' : ' · 走時中')) + ' · 模擬器每次重新執行等於重新通電，沒有電池備份所以時間會回到 2000-01-01（程式要重新 adjust）· 只支援 24 小時制' + warn + gs; }
     if (sp.t === 'ads') { const a = v.a || [0, 0, 0, 0]; return 'I2C 位址 ' + ad + '（ADDR 接 GND = 0x48、VDD = 0x49、SDA = 0x4A、SCL = 0x4B）· ' + sp.bits + ' 位元 · A0 ' + a[0].toFixed(3) + ' V · A1 ' + a[1].toFixed(3) + ' V · A2 ' + a[2].toFixed(3) + ' V · A3 ' + a[3].toFixed(3) + ' V（相對 GND）· ALERT/RDY 腳沒有模擬，比較器不動作' + warn + gs; }
+    if (sp.t === 'pca') { const rg = sn.st && sn.st.regs; if (!rg || !sn.pcaDuty) return 'I2C 位址 0x40（模組上的位址跳線沒有模擬）· 尚未設定'; const act = []; for (let i = 0; i < 16; i++) { const d = sn.pcaDuty(i); if (d > 0) act.push('CH' + i + ' ' + Math.round(d * 100) + '%'); } return 'I2C 位址 0x40（模組上的位址跳線沒有模擬）· PWM 頻率 ' + sn.pcaFreq().toFixed(1) + ' Hz · ' + (sn.pcaOff ? ((rg[0] & 0x10) ? '睡眠中（MODE1 SLEEP = 1，輸出關閉）' : 'OE 接高電位，輸出全關') : (act.length ? '輸出：' + act.join('、') : '所有通道目前輸出 0')) + ' · 輸出電壓 = VCC × 工作比（平均值）；V+ 腳只是伺服電源端，沒有負載模擬' + warn + gs; }
+    if (sp.t === 'aht') return 'I2C 位址 0x38（固定，不能改）· ' + v.t + ' °C · ' + v.h + ' %RH · 電源 ' + sp.vmin + '～' + sp.vmax + ' V' + warn + gs;
     if (sp.t === 'tof') return 'I2C 位址 ' + ad + ' · 距離 ' + v.d + ' mm（預設模式約 50 mm～1.2 m）' + warn + gs;
     return sp.nm;
   }
@@ -1910,6 +1961,31 @@ class Component extends DCLogic {
     };
     libs.Adafruit_ADS1115 = adsLib('Adafruit_ADS1115', 16);
     libs.Adafruit_ADS1015 = adsLib('Adafruit_ADS1015', 12);
+    /* ---- Adafruit_PWMServoDriver（PCA9685） ---- */
+    const pcaLib = () => {
+      const dv = (s) => devAt(s.addr, 'pca'), w8 = (d, r, b) => d.i2cw([r, b & 255]), r8 = (d, r) => { d.i2cw([r]); return d.i2cr(1)[0]; };
+      const setPWM = (s, n, on, off) => { const d = dv(s); if (!d) return 2; const b = 6 + 4 * (n & 15); d.i2cw([b, on & 255, (on >> 8) & 255, off & 255, (off >> 8) & 255]); return 0; };
+      const m = {
+        begin: (s, a, t, ln) => { need(ln); const d = dv(s); if (!d) return 0; w8(d, 0, 0x80); s.osc = 25e6; const pr = a.length && typeof a[0] === 'number' ? a[0] : 0; if (pr) { w8(d, 0xFE, pr); } else m.setPWMFreq(s, [1000]); s.osc = 25e6; return 1; },
+        reset: (s) => { const d = dv(s); if (d) w8(d, 0, 0x80); },
+        sleep: (s) => { const d = dv(s); if (d) w8(d, 0, (r8(d, 0) & 0x7F) | 0x10); }, wakeup: (s) => { const d = dv(s); if (d) w8(d, 0, r8(d, 0) & ~0x10); },
+        setPWMFreq: (s, a) => { const d = dv(s); if (!d) return; let f = Math.max(1, Math.min(3500, a[0])); let pv = ((s.osc / (f * 4096)) + .5) - 1; pv = Math.max(3, Math.min(255, pv)); const pr = Math.floor(pv), old = r8(d, 0); w8(d, 0, (old & 0x7F) | 0x10); w8(d, 0xFE, pr); w8(d, 0, old); w8(d, 0, old | 0x80 | 0x20); },
+        setOutputMode: (s, a) => { const d = dv(s); if (!d) return; const o = r8(d, 1); w8(d, 1, a[0] ? (o | 4) : (o & ~4)); },
+        setOscillatorFrequency: (s, a) => { s.osc = a[0]; }, getOscillatorFrequency: (s) => s.osc, readPrescale: (s) => { const d = dv(s); return d ? r8(d, 0xFE) : 0; },
+        setPWM: (s, a) => setPWM(s, a[0], a[1], a[2]),
+        getPWM: (s, a) => { const d = dv(s); if (!d) return 0; const b = 6 + 4 * (a[0] & 15) + (a.length > 1 && a[1] ? 2 : 0); d.i2cw([b]); const x = d.i2cr(2); return x[0] | (x[1] << 8); },
+        setPin: (s, a) => { const n = a[0], val = Math.min(a[1], 4095), inv = a.length > 2 && a[2]; if (inv) { if (val === 0) setPWM(s, n, 4096, 0); else if (val === 4095) setPWM(s, n, 0, 4096); else setPWM(s, n, 0, 4095 - val); } else { if (val === 4095) setPWM(s, n, 4096, 0); else if (val === 0) setPWM(s, n, 0, 4096); else setPWM(s, n, 0, val); } },
+        writeMicroseconds: (s, a) => { const d = dv(s); if (!d) return; const pl = 1e6 * (r8(d, 0xFE) + 1) / s.osc; setPWM(s, a[0], 0, Math.trunc(a[1] / pl)); }
+      };
+      return { ctor: (a) => ({ __lib: 'Adafruit_PWMServoDriver', addr: a.length && typeof a[0] === 'number' ? a[0] : 0x40, osc: 25e6 }), m, r: { begin: 'bool', setPWM: 'int', getPWM: 'int', readPrescale: 'int', getOscillatorFrequency: 'int' } };
+    };
+    libs.Adafruit_PWMServoDriver = pcaLib();
+    /* ---- Adafruit_AHTX0（getEvent 用內建的 sensors_event_t 結構） ---- */
+    libs.Adafruit_AHTX0 = { ctor: () => ({ __lib: 'Adafruit_AHTX0', addr: 0x38 }), m: {
+      begin: (s, a, t, ln) => { need(ln); const d = devAt(0x38, 'aht'); if (!d) return 0; d.i2cw([0xBA]); d.i2cw([0xE1, 0x08, 0x00]); return (d.i2cr(1)[0] & 0x08) ? 1 : 0; },
+      getStatus: () => { const d = devAt(0x38, 'aht'); return d ? d.i2cr(1)[0] : 0; },
+      getEvent: (s, a) => { const d = devAt(0x38, 'aht'); if (!d) return 0; d.i2cw([0xAC, 0x33, 0]); const b = d.i2cr(7); const H = (b[1] << 12) | (b[2] << 4) | (b[3] >> 4), T = ((b[3] & 15) << 16) | (b[4] << 8) | b[5]; const hum = H / 1048576 * 100, tmp = T / 1048576 * 200 - 50; const set = (o, k, x) => { const t = o && o.a !== undefined && o.i !== undefined ? o.a[o.i] : o; if (t && typeof t === 'object') t[k] = x; }; set(a[0], 'relative_humidity', hum); set(a[1], 'temperature', tmp); return 1; }
+    }, r: { begin: 'bool', getStatus: 'int', getEvent: 'bool' } };
     /* ---- INA219（Adafruit） ---- */
     const sat = (d, s) => { const lim = s.mode === 2 ? .04 : .32; return Math.max(-lim, Math.min(lim, d.v.vsh)); };
     libs.Adafruit_INA219 = { ctor: (a) => ({ __lib: 'Adafruit_INA219', addr: a.length && typeof a[0] === 'number' ? a[0] : 0x40, mode: 0 }), m: {
@@ -4287,7 +4363,7 @@ class Component extends DCLogic {
   /* ================= C / Arduino 子集直譯器：編譯成閉包並執行 ================= */
   CPPRUN() {
     if (Component._cpprun) return Component._cpprun;
-    const { CE, preprocess } = this.CPPLEX(), { parse } = this.CPPPARSE();
+    const { CE, preprocess, lex } = this.CPPLEX(), { parse } = this.CPPPARSE();
     const RE = (m, ln) => { const e = new Error(m); e.cpp = true; e.ln = ln || 0; e.kind = '執行錯誤'; return e; };
     const BRK = 1, CNT = 2, RET = 3, BUSY = { busy: 1 };
     const mkI = (bits, u, ch) => ({ k: 'int', bits, u: !!u, ch: !!ch });
@@ -4360,7 +4436,12 @@ class Component extends DCLogic {
       const notes = { inc: [] };
       const libs = host.libs || {}, objs = Object.assign({}, host.objs || {});
       const libCls = {}; Object.keys(libs).forEach(k => { libCls[k] = 1; });
-      const toks = preprocess(src, host.macros || {}, notes);
+      let toks = preprocess(src, host.macros || {}, notes);
+      /* Adafruit_Sensor 的 sensors_event_t：程式沒自己定義時，補一個內建的結構（token 行號 0，不會讓錯誤行號位移） */
+      if (/\bsensors_event_t\b/.test(src) && !/\b(struct|class|typedef)\s+sensors_event_t\b/.test(src)) {
+        const pre = lex('struct sensors_event_t { int version; int sensor_id; int type; int timestamp; float temperature; float relative_humidity; float pressure; float light; float distance; float current; float voltage; float altitude; };', 0).filter(t => t.t !== 'eof');
+        toks = pre.concat(toks);
+      }
       const ast = parse(toks, { intBits: IB, dbl64: !!host.dbl64, libClasses: libCls });
       const rt = { clk: 0, n: 0, rv: undefined, host, notes, util: { toS, fmtPrintf, cstrOf, fix } };
       const hc = host.consts || {}, H = host.hw || {};
