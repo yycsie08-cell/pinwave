@@ -687,6 +687,12 @@ class Component extends DCLogic {
       const vi = ix(/^(VCC|VS|VDD|3V3)$/i), gi = ix(/^(GND|COM|VSS)$/i), xi = ix(/^X(OUT)?$/i), yi = ix(/^Y(OUT)?$/i), zi = ix(/^Z(OUT)?$/i);
       if (vi >= 0 && gi >= 0 && xi >= 0 && yi >= 0 && zi >= 0) { const mma = /MMA7361/.test(z); return { kind: 'AACC', pins: pn0.slice(), r: { vcc: vi, gnd: gi, x: xi, y: yi, z: zi }, vmin: mma ? 2.2 : 1.8, vmax: 3.6, sens: mma ? 0.8 / 3.3 : 0.3 / 3, rng: mma ? 1.5 : 3, nm: mma ? 'MMA7361（±1.5 g 檔）' : /337/.test(z) ? 'ADXL337' : 'ADXL335', lv: { lab: 'X 軸加速度', min: -3, max: 3, def: 0, unit: 'g' }, lv2: { lab: 'Y 軸加速度', min: -3, max: 3, def: 0, unit: 'g' }, lv3: { lab: 'Z 軸加速度（平放 = +1 g）', min: -3, max: 3, def: 1, unit: 'g' } }; }
     }
+    // ---- Sharp GP2Y0A21YK0F（10～80 cm）／GP2Y0A41SK0F（4～30 cm）類比紅外測距：輸出電壓隨距離變小（表格來自 BYU 實測，插值用 1/距離）----
+    if (cat === '距離、動作、位置' && /GP2Y0A(21|41)/.test(z) && pn0.length === 3) {
+      const ix = (re) => pn0.findIndex(n => re.test(String(n).trim()));
+      const vi = ix(/^(VCC|VIN|5V)$/i), gi = ix(/^GND$/i), oi = ix(/^(VO|OUT|SIG|AOUT)$/i);
+      if (vi >= 0 && gi >= 0 && oi >= 0) { const a21 = /A21/.test(z); return { kind: 'SHARP', pins: pn0.slice(), r: { vcc: vi, gnd: gi, out: oi }, vmin: 3, vnom: 4.5, vmax: 5.5, icc: a21 ? 0.03 : 0.017, nm: a21 ? 'GP2Y0A21YK0F' : 'GP2Y0A41SK0F', dmin: a21 ? 10 : 4, dmax: a21 ? 80 : 30, tab: a21 ? [[80, 0.372], [60, 0.48], [40, 0.67], [25, 1], [15, 1.585], [10, 2.19]] : [[30, 0.336], [20, 0.55], [15, 0.788], [10, 1.2], [4, 2.61]], lv: { lab: '物體距離', min: 1, max: a21 ? 100 : 40, def: a21 ? 30 : 15, unit: 'cm' } }; }
+    }
     // ---- 類比搖桿模組：兩個 10 kΩ 電位器（X、Y）接在 VCC—GND 之間，按鍵 SW 按下時接地 ----
     if (/搖桿/.test(z) && pn0.length >= 3 && pn0.length <= 6) {
       const ix = (re) => pn0.findIndex(n => re.test(String(n).trim()));
@@ -745,6 +751,13 @@ class Component extends DCLogic {
     else if (K === 'MOS') E.push({ t: 'M', a: P(0), b: P(1), c: P(2), pch: ki.pch, vth: ki.vth, ron: ki.ron, imax: ki.imax, vgmax: ki.vgmax, id, nm, o });
     else if (K === 'REG') E.push({ t: 'G', a: P(0), b: P(1), c: P(2), vout: ki.vout, drop: ki.drop, imax: ki.imax, vmax: ki.vmax, id, nm, o });
     else if (K === 'TSENS') { if (!run) return; const T = this.partLv(o, ki), pw = mv[o.id] || 0; E.push({ t: 'R', a: P(0), b: P(2), r: 5000, id: id + 'p', nm, o }); E.push({ t: 'V', a: P(1), b: P(2), v: pw > 2.5 ? Math.max(0, (ki.t36 ? .5 : 0) + .01 * T) : 0, r: 300, id, nm, o, sensor: 1 }); }
+    else if (K === 'SHARP') {
+      if (!run) return; const r = ki.r, pw = mv[o.id] || 0, on = pw >= ki.vmin;
+      E.push({ t: 'R', a: P(r.vcc), b: P(r.gnd), r: pw > 0 ? Math.max(100, pw / ki.icc) : 8000, id: id + 'p', nm, o });
+      const d = Math.max(ki.dmin, Math.min(ki.dmax, this.partLv(o, ki))), T = ki.tab; let vo = T[0][1];
+      if (d >= T[0][0]) vo = T[0][1]; else if (d <= T[T.length - 1][0]) vo = T[T.length - 1][1]; else for (let i = 0; i < T.length - 1; i++) { const d1 = T[i][0], d2 = T[i + 1][0]; if (d <= d1 && d >= d2) { const f = (1 / d - 1 / d1) / (1 / d2 - 1 / d1); vo = T[i][1] + f * (T[i + 1][1] - T[i][1]); break; } }
+      E.push({ t: 'V', a: P(r.out), b: P(r.gnd), v: on ? Math.min(vo, pw - 0.3) : 0, r: 1000, id: id + 'o', nm, o, sensor: 1 });
+    }
     else if (K === 'AACC') {
       if (!run) return; const r = ki.r, pw = mv[o.id] || 0, on = pw >= ki.vmin;
       E.push({ t: 'R', a: P(r.vcc), b: P(r.gnd), r: pw > 0 ? Math.max(3000, pw / .0004) : 8000, id: id + 'p', nm, o });
@@ -1037,6 +1050,7 @@ class Component extends DCLogic {
       case 'SEG7': { const L = []; for (let d = 0; d < k.dig; d++) { const x = []; ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp'].forEach((n, g) => { if ((SIM.cur[id + 's' + d + '_' + g] || 0) > .0003) x.push(n); }); if (x.length) L.push((k.dig > 1 ? '第' + (d + 1) + '位：' : '') + x.join(' ')); } return L.length ? '亮：' + L.join('；') + '（共陰極：COM 要接 GND）' : '全部熄滅（共陰極：COM 接 GND，段腳接高電位並串電阻才會亮）'; }
       case 'ULTRA': { const pw = A(0) - A(3); if (pw < k.vmin) return '沒電：VCC 要 ' + (k.vmin >= 4.5 ? '5 V' : k.vmin + '～5.5 V') + '（目前 ' + pw.toFixed(1) + ' V）'; const d = this.partLv(o, k); return '距離 ' + d + ' cm' + (d < k.dmin ? '（太近，量不到：最近 ' + k.dmin + ' cm）' : d > k.dmax ? '（太遠，量不到：最遠 ' + k.dmax + ' cm）' : '') + ' · ECHO 輸出 5 V 等級（接 3.3V 的 ESP32 要分壓）'; }
       case 'DHT': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin) return '沒電：VCC 要 3～5.5 V（目前 ' + pw.toFixed(1) + ' V）'; return this.partLv(o, k) + ' °C · ' + this.partLv2(o, k) + ' %RH（DATA 腳要接 GPIO，程式用 DHT 函式庫讀）'; }
+      case 'SHARP': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin) return '沒電：' + k.nm + ' 供電要 4.5～5.5 V（目前 ' + pw.toFixed(1) + ' V）'; return k.nm + ' · 量測 ' + k.dmin + '～' + k.dmax + ' cm · 輸出 ' + (A(r.out) - A(r.gnd)).toFixed(2) + ' V（越近越高）· 距離小於 ' + k.dmin + ' cm 時真實輸出會反而下降，這裡固定在最近點的電壓' + (pw < k.vnom ? ' · ⚠ 供電低於資料手冊的 4.5 V，這裡仍當作可動作（BYU 實測 3.3 V 時輸出略低）' : '') + (pw > k.vmax ? ' · ⚠ 供電超過 ' + k.vmax + ' V' : ''); }
       case 'AACC': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin) return '沒電：' + k.nm + ' 供電要 ' + k.vmin + '～' + k.vmax + ' V（目前 ' + pw.toFixed(1) + ' V）'; return k.nm + ' · 靜止點 = 供電 ÷ 2 = ' + (pw / 2).toFixed(2) + ' V · 靈敏度 ' + (k.sens * pw * 1000).toFixed(0) + ' mV/g（與供電成比例）· X ' + (A(r.x) - A(r.gnd)).toFixed(2) + ' V · Y ' + (A(r.y) - A(r.gnd)).toFixed(2) + ' V · Z ' + (A(r.z) - A(r.gnd)).toFixed(2) + ' V' + (pw > k.vmax ? ' · ⚠ 供電超過 ' + k.vmax + ' V（資料手冊上限），裸晶片會壞；模組版有穩壓才能接 5 V' : '') + ' · 輸出阻抗約 32 kΩ，ADC 輸入太小的取樣電容會讓讀數偏低'; }
       case 'JOY': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < 1.5) return '沒電：+5V／VCC 腳接電源（目前 ' + pw.toFixed(1) + ' V）'; return 'X ' + (A(r.x) - A(r.gnd)).toFixed(2) + ' V' + (r.y >= 0 ? ' · Y ' + (A(r.y) - A(r.gnd)).toFixed(2) + ' V' : '') + (r.sw >= 0 ? ' · 按鍵 ' + (o.on ? '按下（SW 接地）' : '放開（SW 浮接，要用 INPUT_PULLUP）') : '') + ' · 輸出 = 供電 × 位置 %（兩顆 10 kΩ 電位器）'; }
       case 'AMOD': { const r = k.r; return ls + (r.out !== undefined && !k.dig ? ' · 類比輸出 ' + (A(r.out) - A(r.gnd)).toFixed(2) + ' V' : '') + (r.dout !== undefined ? ' · 數位輸出 ' + ((A(r.dout) - A(r.gnd)) > 1.5 ? '高' : '低') : ''); }
@@ -1535,6 +1549,8 @@ class Component extends DCLogic {
     }
     if (/^MCP23008(?!\d)/.test(z)) return { t: 'iox', kind: 'mcp', n: 8, nm: 'MCP23008', base: 0x20, pins: ['SCL', 'SDA', 'A2', 'A1', 'A0', 'RESET', 'NC', 'INT', 'GND', 'GP0', 'GP1', 'GP2', 'GP3', 'GP4', 'GP5', 'GP6', 'GP7', 'VCC'], vcc: 17, gnd: 8, sda: 1, scl: 0, ad: [4, 3, 2], io: [9, 10, 11, 12, 13, 14, 15, 16], rs: 5, rIODIR: [0], rIPOL: [1], rGPPU: [6], rGPIO: [9], rOLAT: [10], size: 11, vmin: 1.8, vmax: 5.5, vburn: 6.5, guess: false, pu: [], pd: [] };
     if (/^MCP23017(?!\d)/.test(z)) return { t: 'iox', kind: 'mcp', n: 16, nm: 'MCP23017', base: 0x20, pins: ['GPB0', 'GPB1', 'GPB2', 'GPB3', 'GPB4', 'GPB5', 'GPB6', 'GPB7', 'VCC', 'GND', 'NC', 'SCL', 'SDA', 'NC', 'A0', 'A1', 'A2', 'RESET', 'INTB', 'INTA', 'GPA0', 'GPA1', 'GPA2', 'GPA3', 'GPA4', 'GPA5', 'GPA6', 'GPA7'], vcc: 8, gnd: 9, sda: 12, scl: 11, ad: [14, 15, 16], io: [20, 21, 22, 23, 24, 25, 26, 27, 0, 1, 2, 3, 4, 5, 6, 7], rs: 17, rIODIR: [0, 1], rIPOL: [2, 3], rGPPU: [0xC, 0xD], rGPIO: [0x12, 0x13], rOLAT: [0x14, 0x15], size: 0x16, vmin: 1.8, vmax: 5.5, vburn: 6.5, guess: false, pu: [], pd: [] };
+    { const mv = /VEML(7700|6030)(?!\d)/i.exec(z); if (mv) { const has = pn0 && pn0.length >= 4; const pl2 = has ? pn0.slice() : ['VCC', 'GND', 'SCL', 'SDA']; const ix = (re) => pl2.findIndex(n => re.test(n)); const vi = ix(/^(VIN)$/) >= 0;
+      return { t: 'vem', nm: 'VEML' + mv[1], pins: pl2, vcc: ix(/^(VCC|VIN|VDD|3V3)$/), gnd: ix(/^GND$/), scl: ix(/^SCL$/), sda: ix(/^SDA$/), vmin: vi ? 3 : 2.5, vmax: vi ? 5.5 : 3.6, vburn: vi ? 6 : 4, guess: !has, pu: [], pd: [], lv: { lab: '光照', min: 0, max: 120000, def: 300, unit: 'lx' } }; } }
     { const ma = /ADXL3(45|43)(?!\d)/i.exec(z); if (ma) { const nm = 'ADXL3' + ma[1], has = pn0 && pn0.length >= 4; const pl2 = has ? pn0.slice() : ['VCC', 'GND', 'SCL', 'SDA']; const ix = (re) => pl2.findIndex(n => re.test(n)); const ad = ix(/^(SDO|ALT|ADDR?|AD0)$/);
       return { t: 'adx', nm, pins: pl2, vcc: ix(/^(VCC|VIN|VDD|VS|3V3|\+3V3)$/), gnd: ix(/^GND$/), scl: ix(/^(SCL|SCLK)$/), sda: ix(/^(SDA|SDI|SDIO)$/), ad, vmin: 2, vmax: 3.6, vburn: 3.9, guess: !has, pu: [], pd: ad >= 0 ? [ad] : [], lv: { lab: 'X 軸加速度', min: -16, max: 16, def: 0, unit: 'g' }, lv2: { lab: 'Y 軸加速度', min: -16, max: 16, def: 0, unit: 'g' }, lv3: { lab: 'Z 軸加速度', min: -16, max: 16, def: 1, unit: 'g' } }; } }
     { const mt = /(LM75|TMP102|MCP9808|TMP117)(?!\d)/i.exec(z); if (mt) { const nm = mt[1].toUpperCase(), has = pn0 && pn0.length >= 4; const pl2 = has ? pn0.slice() : ['VCC', 'GND', 'SCL', 'SDA']; const ix = (re) => pl2.findIndex(n => re.test(n)); const V = { LM75: [2.7, 5.5, 6.5], TMP102: [1.4, 3.6, 4], MCP9808: [2.7, 5.5, 6.5], TMP117: [1.7, 5.5, 6.5] }[nm];
@@ -1668,6 +1684,7 @@ class Component extends DCLogic {
     } else if (sp.t === 'bh') addr = sp.ad >= 0 && hi(sp.ad) ? 0x5C : 0x23;
     else if (sp.t === 'ina') addr = 0x40;
     else if (sp.t === 'mpu') addr = sp.ad >= 0 && hi(sp.ad) ? 0x69 : 0x68;
+    else if (sp.t === 'vem') { addr = 0x10; v.lux = this.partLv(o, ki); }
     else if (sp.t === 'adx') { addr = sp.ad >= 0 && hi(sp.ad) ? 0x1D : 0x53; v.x = this.partLv(o, ki); v.y = this.partLv2(o, ki); v.z = this.partLv3(o, ki); }
     else if (sp.t === 'sht') { addr = sp.ad >= 0 && hi(sp.ad) ? 0x45 : 0x44; if (sp.rst >= 0 && !hi(sp.rst)) { on = false; sn.warn = 'RST 接到低電位：晶片被重置，不會回應'; } }
     else if (sp.t === 'tof') { addr = sn.ad2 || 0x29; if (sp.xs >= 0 && !hi(sp.xs)) { on = false; sn.ad2 = 0; addr = 0x29; sn.warn = 'XSHUT 接到低電位：感測器關機中（位址也會被重置回 0x29）'; } }
@@ -1694,6 +1711,7 @@ class Component extends DCLogic {
     else if (sp.t === 'mag') this.senMagBus(sn, v);
     else if (sp.t === 'mlx') this.senMlxBus(sn, v);
     else if (sp.t === 'ht2') this.senHt2Bus(sn, v);
+    else if (sp.t === 'vem') this.senVemBus(sn, v);
     else if (sp.t === 'adx') this.senAdxBus(sn, v);
     else if (sp.t === 'tmp') this.senTmpBus(sn, v);
     else if (sp.t === 'dac') this.senDacBus(sn, v);
@@ -1944,6 +1962,16 @@ class Component extends DCLogic {
     };
     sn.i2cr = (n) => { const out = [0xC0 | (st.pd << 1), st.dac >> 4, (st.dac & 15) << 4, (st.eepd << 5) | (st.ee >> 8), st.ee & 255]; return out.slice(0, n); };
   }
+  /* —— VEML7700／VEML6030：位址 0x10；16 位元暫存器低位元組先（00 設定、04 ALS、05 白光）；解析度 0.0576 lx/格（增益 1、積分 100 ms），增益 2 → ÷2、1/4 → ×4、1/8 → ×8，積分 25/50 ms → ×4/×2，200/400/800 ms → ×0.5/×0.25/×0.125 —— */
+  senVemBus(sn, v) {
+    const st = sn.st; if (!st.r) { st.r = { 0: 0 }; st.ptr = 0; }
+    const res = () => { const c = st.r[0] || 0, g = (c >> 11) & 3, it = (c >> 6) & 15; return 0.0576 * [1, 0.5, 8, 4][g] * ({ 12: 4, 8: 2, 0: 1, 1: 0.5, 2: 0.25, 3: 0.125 }[it] || 1); };
+    const cnt = () => ((st.r[0] || 0) & 1) ? 0 : Math.max(0, Math.min(65535, Math.round(v.lux / res())));
+    const rd16 = (r) => (r === 4 || r === 5) ? cnt() : r === 6 ? 0 : (st.r[r] || 0);
+    sn.vemCount = cnt; sn.vemRes = res;
+    sn.i2cw = (b) => { if (!b.length) return; st.ptr = b[0] & 255; if (b.length >= 3 && st.ptr <= 3) st.r[st.ptr] = (b[1] & 255) | ((b[2] & 255) << 8); };
+    sn.i2cr = (n) => { const w = rd16(st.ptr), out = [w & 255, w >> 8]; while (out.length < n) out.push(out[out.length - 2]); return out.slice(0, n); };
+  }
   /* —— ADXL345／ADXL343：DEVID 0x00 = 0xE5；POWER_CTL 0x2D bit3 = 量測模式；DATA_FORMAT 0x31（bit1:0 範圍、bit3 全解析、bit2 靠左對齊）；資料 0x32～0x37（低位元組先、可連續讀） —— */
   senAdxBus(sn, v) {
     const st = sn.st; if (!st.r) { st.r = { 0x2C: 0x0A, 0x2D: 0, 0x31: 0, 0x39: 0, 0x30: 0x02 }; st.d = [0, 0, 0, 0, 0, 0]; st.ptr = 0; }
@@ -2032,6 +2060,7 @@ class Component extends DCLogic {
     if (sp.t === 'tc') return sp.nm + ' · 探頭 ' + sn.tt + ' °C' + (sp.m31 ? ' · 晶片 ' + sn.ti + ' °C' : '') + ' · 解析度 0.25 °C，SPI 唯讀（SCK / CS / SO），程式用 ' + (sp.m31 ? 'Adafruit_MAX31855' : 'max6675') + ' 函式庫讀；SO 腳在 CS 為低電位時才輸出（這個模擬直接由函式庫讀值，沒有逐位元的時序）' + warn + gs;
     if (sp.t === 'pcf8591') { const t = sn.st || {}, c = t.ctl || 0; return 'I2C 位址 0x48（位址腳 A0–A2 沒有模擬，固定 0x48）· 參考電壓 = VCC（' + sn.pw.toFixed(2) + ' V，每階 ' + (sn.pw / 256 * 1000).toFixed(1) + ' mV）· 輸入模式 ' + ['4 路單端', '3 路差動', '單端＋差動混合', '2 路差動'][(c >> 4) & 3] + ' · 通道 ' + (c & 3) + ((c & 4) ? '（自動遞增）' : '') + ' · AOUT ' + ((c & 0x40) ? ('輸出 ' + (sn.pw * (t.dac || 0) / 256).toFixed(3) + ' V（VCC × 碼 / 256，輸出電阻 100 Ω 為假設值）') : '關閉（高阻抗）') + warn + gs; }
     if (sp.t === 'dac') { const t = sn.st || {}; const pdn = ['', '（斷電模式：輸出經 1 kΩ 接地）', '（斷電模式：輸出經 100 kΩ 接地）', '（斷電模式：輸出經 500 kΩ 接地）']; const code = t.dac === undefined ? 0x800 : t.dac; return 'I2C 位址 ' + (sn.addrs ? sn.addrs.map(hx).join(' / ') : hx(sn.addr)) + '（0x62／0x63 = Adafruit 板，0x60／0x61 = A0 版晶片，A0 接高電位為後者）· DAC 碼 ' + code + ' → ' + (t.pd ? '0' : (sn.pw * code / 4096).toFixed(3)) + ' V（VCC × 碼 / 4096，輸出阻抗約 1 kΩ 之內）' + (t.pd ? pdn[t.pd] : '') + ' · EEPROM 只存在這次執行中（出廠值 0x800）' + warn + gs; }
+    if (sp.t === 'vem') return sp.nm + ' · I2C 位址 0x10 · ' + v.lux + ' lx · 預設增益 1、積分 100 ms；增益 1／2 在強光下會飽和（65535 格）· 中斷腳沒有模擬' + warn + gs;
     if (sp.t === 'adx') return sp.nm + ' · I2C 位址 ' + hx(sn.addr) + '（SDO 低 = 0x53，高 = 0x1D）· X ' + v.x + ' g · Y ' + v.y + ' g · Z ' + v.z + ' g · 要先把 POWER_CTL(0x2D) 設 0x08 才開始量測 · 供電 2.0～3.6 V（模組有穩壓才能接 5 V）· 中斷腳／FIFO／敲擊偵測沒有模擬' + warn + gs;
     if (sp.t === 'tmp') return sp.nm + ' · I2C 位址 ' + hx(sn.addr) + ' · ' + v.t + ' °C（' + { LM75: '9 位元，0.5 °C 一格', TMP102: '12 位元，0.0625 °C 一格', MCP9808: '13 位元，0.0625 °C 一格', TMP117: '16 位元，0.0078125 °C 一格' }[sp.nm] + '）· 警報／OS 腳沒有模擬，比較器暫存器只能讀寫' + warn + gs;
     if (sp.t === 'ht2') return sp.nm + ' · I2C 位址 0x40 · ' + v.t + ' °C · ' + v.h + ' %RH · 命令 E3／F3 量溫度、E5／F5 量濕度（模擬裡轉換瞬間完成，不會回 NACK）· 晶片上限 3.6 V（模組有穩壓才能接 5 V）' + warn + gs;
@@ -2185,7 +2214,23 @@ class Component extends DCLogic {
       getStatus: () => { const d = devAt(0x38, 'aht'); return d ? d.i2cr(1)[0] : 0; },
       getEvent: (s, a) => { const d = devAt(0x38, 'aht'); if (!d) return 0; d.i2cw([0xAC, 0x33, 0]); const b = d.i2cr(7); const H = (b[1] << 12) | (b[2] << 4) | (b[3] >> 4), T = ((b[3] & 15) << 16) | (b[4] << 8) | b[5]; const hum = H / 1048576 * 100, tmp = T / 1048576 * 200 - 50; const set = (o, k, x) => { const t = o && o.a !== undefined && o.i !== undefined ? o.a[o.i] : o; if (t && typeof t === 'object') t[k] = x; }; set(a[0], 'relative_humidity', hum); set(a[1], 'temperature', tmp); return 1; }
     }, r: { begin: 'bool', getStatus: 'int', getEvent: 'bool' } };
+    Object.assign(dconsts, { VEML7700_GAIN_1: 0, VEML7700_GAIN_2: 1, VEML7700_GAIN_1_8: 2, VEML7700_GAIN_1_4: 3, VEML7700_IT_100MS: 0, VEML7700_IT_200MS: 1, VEML7700_IT_400MS: 2, VEML7700_IT_800MS: 3, VEML7700_IT_50MS: 8, VEML7700_IT_25MS: 12 });
     Object.assign(dconsts, { ADXL345_RANGE_16_G: 3, ADXL345_RANGE_8_G: 2, ADXL345_RANGE_4_G: 1, ADXL345_RANGE_2_G: 0, ADXL343_RANGE_16_G: 3, ADXL343_RANGE_8_G: 2, ADXL343_RANGE_4_G: 1, ADXL343_RANGE_2_G: 0, ADXL345_DATARATE_3200_HZ: 15, ADXL345_DATARATE_1600_HZ: 14, ADXL345_DATARATE_800_HZ: 13, ADXL345_DATARATE_400_HZ: 12, ADXL345_DATARATE_200_HZ: 11, ADXL345_DATARATE_100_HZ: 10, ADXL345_DATARATE_50_HZ: 9, ADXL345_DATARATE_25_HZ: 8 });
+    /* ---- Adafruit_VEML7700 ---- */
+    { const vd = (s) => devAt(0x10, 'vem');
+      const cf = (d) => { d.i2cw([0]); const b = d.i2cr(2); return (b[1] << 8) | b[0]; };
+      const wc = (d, x) => d.i2cw([0, x & 255, x >> 8]);
+      const cn = (d, r) => { d.i2cw([r]); const b = d.i2cr(2); return (b[1] << 8) | b[0]; };
+      libs.Adafruit_VEML7700 = { ctor: () => ({ __lib: 'Adafruit_VEML7700' }), m: {
+        begin: (s, a, t, ln) => { need(ln); const d = vd(s); if (!d) return 0; wc(d, 2 << 11); return 1; },
+        setGain: (s, a) => { const d = vd(s); if (d) wc(d, (cf(d) & ~(3 << 11)) | ((a[0] & 3) << 11)); },
+        getGain: (s) => { const d = vd(s); return d ? (cf(d) >> 11) & 3 : 0; },
+        setIntegrationTime: (s, a) => { const d = vd(s); if (d) wc(d, (cf(d) & ~(15 << 6)) | ((a[0] & 15) << 6)); },
+        getIntegrationTime: (s) => { const d = vd(s); return d ? (cf(d) >> 6) & 15 : 0; },
+        enable: (s, a) => { const d = vd(s); if (d) wc(d, a[0] ? cf(d) & ~1 : cf(d) | 1); },
+        readALS: (s) => { const d = vd(s); return d ? cn(d, 4) : 0; }, readWhite: (s) => { const d = vd(s); return d ? cn(d, 5) : 0; },
+        readLux: (s) => { const d = vd(s); return d ? cn(d, 4) * d.vemRes() : 0; }, readLuxNormalized: (s) => { const d = vd(s); return d ? cn(d, 4) * d.vemRes() : 0; }
+      }, r: { begin: 'bool', getGain: 'int', getIntegrationTime: 'int', readALS: 'int', readWhite: 'int', readLux: 'float', readLuxNormalized: 'float' } }; }
     /* ---- Adafruit_ADXL345_Unified／SparkFun ADXL345：getEvent 單位 m/s²（每格 4 mg × 9.80665）；SparkFun 版 readAccel(&x,&y,&z) 回傳原始整數 ---- */
     { const ad = (s) => devAt(s.addr, 'adx');
       const rg = (d, r) => { d.i2cw([r]); return d.i2cr(1)[0]; };
@@ -2532,7 +2577,7 @@ class Component extends DCLogic {
       { const R0 = this._mr && this._mr.base; if (R0) { R0.us = []; R0.mots = []; } }
       s.placed.forEach(o => {
         const ki = kinds[o.id]; if (!ki) return; const A = (i) => 'A:' + o.id + ':' + i;
-        if (ki.kind === 'AMOD' || ki.kind === 'JOY' || ki.kind === 'AACC') this._mv[o.id] = vOf(A(ki.r.vcc)) - vOf(A(ki.r.gnd));
+        if (ki.kind === 'AMOD' || ki.kind === 'JOY' || ki.kind === 'AACC' || ki.kind === 'SHARP') this._mv[o.id] = vOf(A(ki.r.vcc)) - vOf(A(ki.r.gnd));
         else if (ki.kind === 'TSENS') this._mv[o.id] = vOf(A(0)) - vOf(A(2));
         else if (ki.kind === 'DSP' || ki.kind === 'IC' || ki.kind === 'SEN') this.partSense(o, ki, s, f, vOf, A, burnt);
         else if (ki.kind === 'ULTRA' || ki.kind === 'DHT' || ki.kind === 'NEOP' || ki.kind === 'ULNB' || ki.kind === 'HBR' || ki.kind === 'STEPD' || ki.kind === 'STEPM' || ki.kind === 'STEPB') this.partSense(o, ki, s, f, vOf, A, burnt);
@@ -3515,6 +3560,7 @@ class Component extends DCLogic {
       digitalWrite: (n, v, ln) => { pe(n, ln); const p = P(n); R.inHook(n, v, p); { if (R.us && R.netOf) { const nn = R.netOf(n), sn = R.us.find(x => x.k === 'us' && x.on && x.tnet === nn); if (sn) { const clk = R.prog && R.prog.rt ? R.prog.rt.clk : R.vt; if (v) sn.tHigh = clk; else { if (sn.tHigh != null && clk - sn.tHigh >= .0095 && (sn.fire == null)) sn.fire = clk + .35; sn.tHigh = null; } } } } if (p.m !== 'o') { if (fam.fam === 'avr') { p.pull = v ? 'u' : null; R.dirty = 1; } return; } if (p.v !== v || p.pwm != null || p.tone) R.dirty = 1; p.v = v; p.pwm = null; p.tone = 0; },
       digitalRead: (n, ln) => { pe(n, ln); const p = P(n); return p.m === 'o' ? p.v : rd(n); },
       analogRead: (n0, ln) => { const n = ach(n0); pe(n, ln); const p = P(n); if (p.m === 'o') return p.v ? adcMax() : 0; const v = Math.max(0, Math.min(fam.vref, R.v[n] || 0)); return Math.round(v / fam.vref * adcMax()); },
+      analogReadMilliVolts: (n0, ln) => { const n = ach(n0); pe(n, ln); const p = P(n); if (p.m === 'o') return p.v ? Math.round(fam.vref * 1000) : 0; return Math.round(Math.max(0, Math.min(fam.vref, R.v[n] || 0)) * 1000); },
       analogWrite: (n, v, ln) => { pe(n, ln); const p = P(n); p.m = 'o'; const mx = Math.pow(2, R.wres || 8) - 1; p.pwm = Math.max(0, Math.min(1, v / mx)); p.tone = 0; R.dirty = 1; },
       tone: (n, f, d, ln) => { pe(n, ln); const p = P(n); p.m = 'o'; p.tone = f; p.pwm = .5; R.dirty = 1; if (d) R.toneEnd = R.toneEnd || {}, R.toneEnd[n] = R.vt + d; },
       noTone: (n, ln) => { pe(n, ln); const p = P(n); p.tone = 0; p.pwm = null; p.v = 0; R.dirty = 1; },
@@ -4996,6 +5042,7 @@ class Component extends DCLogic {
       def('digitalWrite', 'void', (a, t, ln) => needH('digitalWrite', ln)(a[0], a[1] ? 1 : 0, ln));
       def('digitalRead', 'int', (a, t, ln) => needH('digitalRead', ln)(a[0], ln));
       def('analogRead', 'int', (a, t, ln) => needH('analogRead', ln)(a[0], ln));
+      def('analogReadMilliVolts', 'int', (a, t, ln) => needH('analogReadMilliVolts', ln)(a[0], ln));
       def('analogWrite', 'void', (a, t, ln) => needH('analogWrite', ln)(a[0], a[1], ln));
       'analogReadResolution analogWriteResolution analogReference analogSetAttenuation analogSetWidth analogSetPinAttenuation analogSetClockDiv analogWriteFrequency analogWriteRange'.split(' ').forEach((nm) => def(nm, 'void', (a, t, ln) => { if (H.cfg) H.cfg(nm, a, ln); }));
       def('tone', 'void', (a, t, ln) => needH('tone', ln)(a[0], a[1], a[2], ln));
