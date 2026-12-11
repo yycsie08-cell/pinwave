@@ -627,7 +627,7 @@ class Component extends DCLogic {
       if (has(/^RGB LED 模組|KY-009/)) return { kind: 'RGB', pins: ['R', 'G', 'B', '−'] };
       if (has(/^LED 模組 .* 3 腳$/)) { const i = ['紅', '綠', '黃', '藍', '白'].findIndex(c => has(new RegExp('LED 模組 ' + c))); return { kind: 'LEDM', pins: ['S', '+', '−'], ci: i >= 0 ? i : 0 }; }
       if (has(/^LED 模組 2 腳/)) return { kind: 'LEDM', pins: ['+', '−'], ci: 0, two: 1 };
-      return null;
+      if (!/^(WS2812|NeoPixel|SK6812|WS2813|WS2815)/.test(z)) return null;
     }
     // ---- 馬達、風扇、電磁 ----
     if (cat === '馬達、驅動與繼電器') {
@@ -653,6 +653,15 @@ class Component extends DCLogic {
       return null;
     }
     const pn0 = (it.pins && it.pins.length) ? it.pins : (it.p || []);
+    // ---- WS2812 / NeoPixel 全彩 LED（資料手冊：WS2812B 供電 3.5～5.3 V，每個顏色最多約 20 mA）----
+    if (cat === 'LED 與發光' && /^(WS2812|NeoPixel|SK6812|WS2813|WS2815)/.test(z)) {
+      let pn = pn0.length ? pn0.slice() : (/單顆/.test(z) ? ['VDD', 'DOUT', 'GND', 'DIN'] : ['5V', 'DIN', 'GND']);
+      const ix = (re) => pn.findIndex(x => re.test(x)), vi = ix(/^(5V|12V|VDD)$/), di = ix(/^DIN$/), gi = ix(/^GND$/), oi = ix(/^DOUT$/);
+      if (vi < 0 || di < 0 || gi < 0) return null;
+      const shape = /單顆/.test(z) ? 'one' : /環/.test(z) ? 'ring' : /矩陣|面板/.test(z) ? 'mat' : 'strip';
+      const m = /(\d+)\s*[×x]\s*(\d+)/.exec(z), mat = m ? [+m[1], +m[2]] : null, nfix = /(\d+)\s*顆/.exec(z);
+      return { kind: 'NEOP', pins: pn, r: { vcc: vi, din: di, gnd: gi, dout: oi }, shape, mat, nfix: nfix ? +nfix[1] : (shape === 'one' ? 1 : mat ? mat[0] * mat[1] : 0), vmin: /12V/.test(pn[vi]) ? 9 : 3.5, vmax: /12V/.test(pn[vi]) ? 15 : 5.9 };
+    }
     // ---- 超音波測距（HC-SR04 等）：規格來自各家資料手冊 ----
     if (cat === '距離、動作、位置' && /^超音波 (HC-SR04|防水 JSN|防水 AJ)/.test(z) && pn0.length === 4) {
       const V = has(/HC-SR04\+/) ? { lo: 3, a: 15, d0: 2, d1: 400 } : has(/JSN-SR04T-2\.0/) ? { lo: 3, a: 8, d0: 20, d1: 600 } : has(/AJ-SR04M/) ? { lo: 3, a: 35, d0: 20, d1: 800 } : has(/JSN-SR04T/) ? { lo: 4.5, a: 30, d0: 25, d1: 450 } : { lo: 4.5, a: 15, d0: 2, d1: 400 };
@@ -723,6 +732,7 @@ class Component extends DCLogic {
       if (ki.dig && r.dout !== undefined) E.push({ t: 'V', a: P(r.dout), b: P(r.gnd), v: pw > 2.4 && o.on ? pw : 0, r: 100, id, nm, o, sensor: 1 });
     }
     else if (K === 'SEG7') { const n = ki.dig, N = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp']; for (let d = 0; d < n; d++) for (let g = 0; g < 8; g++) E.push({ t: 'D', a: P(g), b: P(n === 1 ? 8 : 8 + d), vf: 1.9, id: id + 's' + d + '_' + g, nm: nm + (n > 1 ? ' 第' + (d + 1) + '位' : '') + ' ' + N[g] + ' 段', o, imax: .035 }); }
+    else if (K === 'NEOP') { if (!run) return; const r = ki.r, sn = this._us && this._us[o.id], I = sn && sn.cur ? sn.cur : .0005; E.push({ t: 'R', a: P(r.vcc), b: P(r.gnd), r: Math.max(2, Math.min(1e5, (/12V/.test(ki.pins[r.vcc]) ? 12 : 5) / I)), id: id + 'p', nm, o }); E.push({ t: 'R', a: P(r.din), b: P(r.gnd), r: 1e6, id: id + 'd', nm, o }); }
     else if (K === 'ULTRA') { if (!run) return; E.push({ t: 'R', a: P(0), b: P(3), r: ki.rr, id: id + 'p', nm, o }); E.push({ t: 'R', a: P(1), b: P(3), r: 100000, id: id + 't', nm, o }); E.push({ t: 'R', a: P(2), b: P(3), r: 10000, id: id + 'e', nm, o }); }
     else if (K === 'DHT') { if (!run) return; const r = ki.r; E.push({ t: 'R', a: P(r.vcc), b: P(r.gnd), r: 5000, id: id + 'p', nm, o }); E.push({ t: 'R', a: P(r.data), b: P(r.gnd), r: 1e6, id: id + 'd', nm, o }); }
     else if (K === 'MOT' || K === 'SOL') { if (!run) return; E.push({ t: 'R', a: P(0), b: P(1), r: ki.rr, id, nm, o, rate: ki.rate }); }
@@ -743,7 +753,11 @@ class Component extends DCLogic {
     const R = this._mr && this._mr.base; if (!R) return;
     const U = (this._us || (this._us = {})), sn = U[o.id] || (U[o.id] = { tHigh: null, fire: null });
     R.us = R.us || []; R.netOf = (n) => f(this.net('E:' + n));
-    if (ki.kind === 'ULTRA') {
+    if (ki.kind === 'NEOP') {
+      const r = ki.r, pw = vOf(A(r.vcc)) - vOf(A(r.gnd)), on = pw >= ki.vmin && pw <= ki.vmax && !burnt['o' + o.id];
+      Object.assign(sn, { k: 'np', on, o, ki, dnet: f(A(r.din)), onet: r.dout >= 0 ? f(A(r.dout)) : null, pw });
+      const px = this.npData(sn, R); sn.cur = 0; if (on && px) { let I = 0; for (let i = 0; i < px.n; i++) { const c = px.buf[i]; I += (((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255)) / 255 * .02 + .001; } sn.cur = Math.max(.0005, I); }
+    } else if (ki.kind === 'ULTRA') {
       const pw = vOf(A(0)) - vOf(A(3)), d = this.partLv(o, ki);
       Object.assign(sn, { k: 'us', on: pw >= ki.vmin && !burnt['o' + o.id], dist: d >= ki.dmin && d <= ki.dmax ? d : 9999, tnet: f(A(1)), enet: f(A(2)) });
     } else {
@@ -752,6 +766,37 @@ class Component extends DCLogic {
       if (!ki.d22) { sn.t = Math.round(sn.t); sn.h = Math.round(sn.h); }
     }
     R.us.push(sn);
+  }
+  /* 找出送到這個 NeoPixel 的資料：從 DIN 往上游追（前面的燈珠 DOUT 接到這顆 DIN），算出從第幾顆開始 */
+  npData(sn, R) {
+    if (!R.px || !R.netOf) return null;
+    let off = 0, cur = sn, guard = 0, up = null;
+    while (guard++ < 40) { const prev = (R.us || []).concat(this._npAll || []).find(x => x.k === 'np' && x !== cur && x.onet && x.onet === cur.dnet); if (!prev) break; off += this.npCount(prev, R); cur = prev; }
+    const pins = Object.keys(R.px); for (const pn of pins) { if (R.netOf(pn) === cur.dnet) { up = R.px[pn]; break; } }
+    if (!up) return null;
+    const n = this.npCount(sn, R, up.n - off); return { n, buf: up.buf.slice(off, off + n), ty: up.ty };
+  }
+  npCount(sn, R, left) {
+    const k = sn.ki; if (k.nfix) return k.nfix;
+    if (left !== undefined) return Math.max(0, Math.min(left, 256));
+    return 8;
+  }
+  /* NeoPixel 的顯示：每顆燈依資料畫出顏色（WS2812 實際是依 綠、紅、藍 的順序收資料，所以 NEO_RGB 會讓紅綠對調，跟真的一樣） */
+  npThumb(o, it, ki, SIM, R) {
+    const sn = this._us && this._us[o.id], W = it.vw, H = it.vh; let cols = [];
+    if (sn && sn.on && R && R.px) { const d = this.npData(sn, R); if (d) { const ty = d.ty === undefined ? 82 : d.ty, ro = (ty >> 4) & 3, go = (ty >> 2) & 3, bo = ty & 3; cols = d.buf.map(c => { const w = []; w[ro] = (c >> 16) & 255; w[go] = (c >> 8) & 255; w[bo] = c & 255; const L = (v) => Math.round(255 * Math.pow((v || 0) / 255, .55)); return [L(w[1]), L(w[0]), L(w[2])]; }); } }
+    const key = ki.shape + ki.pins.length + ':' + (cols.length ? cols.map(c => c.join(',')).join(';') : 'off:' + (ki.nfix || 0));
+    const cc = this._npc || (this._npc = {}); if (cc[key]) return cc[key];
+    const n = ki.nfix || cols.length || (ki.shape === 'ring' ? 16 : 8), col = (i) => cols[i] ? cols[i] : null;
+    let o2 = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '"><defs><filter id="g" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="2.4"/></filter></defs>';
+    const dot = (x, y, r, i) => { const c = col(i); const f = c ? 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')' : '#D9D9D4'; const lit = c && (c[0] + c[1] + c[2] > 30); let t = ''; if (lit) t += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (r * 1.7).toFixed(1) + '" fill="' + f + '" opacity=".75" filter="url(#g)"/>'; return t + '<rect x="' + (x - r * .95).toFixed(1) + '" y="' + (y - r * .95).toFixed(1) + '" width="' + (r * 1.9).toFixed(1) + '" height="' + (r * 1.9).toFixed(1) + '" rx="' + (r * .35).toFixed(1) + '" fill="#F4F1E8" stroke="#B9B5A8" stroke-width=".6"/><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (r * .62).toFixed(1) + '" fill="' + f + '"' + (lit ? '' : ' opacity=".9"') + '/>'; };
+    const pin = ki.pins.length, pinY = 90;
+    if (ki.shape === 'ring') { const R0 = 36, cx = W / 2, cy = 44; o2 += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R0 + 9) + '" fill="#1B2430"/><circle cx="' + cx + '" cy="' + cy + '" r="' + (R0 - 9) + '" fill="#F7F3EA"/>'; const rr = Math.max(2.6, Math.min(6.5, R0 * Math.PI / n * .52)); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 - Math.PI / 2; o2 += dot(cx + Math.cos(a) * R0, cy + Math.sin(a) * R0, rr, i); } }
+    else if (ki.shape === 'mat') { const [mw, mh] = ki.mat || [8, 8], gw = 144, gh = 74, cw = Math.min(gw / mw, gh / mh * (mw > mh ? 1 : 1)), cs = Math.min(gw / mw, gh / mh), x0 = (W - cs * mw) / 2, y0 = 10; o2 += '<rect x="' + (x0 - 4) + '" y="' + (y0 - 4) + '" width="' + (cs * mw + 8) + '" height="' + (cs * mh + 8) + '" rx="3" fill="#1B2430"/>'; for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) { const idx = j * mw + (j % 2 ? mw - 1 - i : i); o2 += dot(x0 + (i + .5) * cs, y0 + (j + .5) * cs, Math.max(.9, cs * .42), idx); } }
+    else if (ki.shape === 'one') { o2 += '<rect x="58" y="14" width="44" height="44" rx="5" fill="#1B2430"/>' + dot(80, 36, 15, 0); }
+    else { const L = 140, x0 = (W - L) / 2, cs = L / Math.max(n, 1), rr = Math.max(1.4, Math.min(7, cs * .42)); o2 += '<rect x="' + (x0 - 5) + '" y="26" width="' + (L + 10) + '" height="30" rx="5" fill="#1B2430"/>'; for (let i = 0; i < n; i++) o2 += dot(x0 + (i + .5) * cs, 41, rr, i); }
+    ki.pins.forEach((nm, i) => { const px = (i + .5) / pin * W; o2 += '<rect x="' + (px - 2.2).toFixed(1) + '" y="78" width="4.4" height="10" rx="1.2" fill="#C99A2E"/><text x="' + px.toFixed(1) + '" y="100" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="6.4" fill="#12202F">' + nm + '</text>'; });
+    o2 += '</svg>'; return cc[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(o2);
   }
   /* 七段顯示器：依目前每一段有沒有電流畫出亮的段 */
   segSvg(it, ki, on) {
@@ -813,6 +858,7 @@ class Component extends DCLogic {
       case 'BUZM': return A(1) - A(2) > 2.5 ? '有電' : '沒電';
       case 'RLY': { const on = []; for (let i = 0; i < k.n; i++) on.push('第 ' + (i + 1) + ' 路 ' + (A(2 + i) - A(1) > 2 ? '吸合' : '放開')); return on.join(' · '); }
       case 'TSENS': return ls + ' · 輸出 ' + (A(1) - A(2)).toFixed(2) + ' V';
+      case 'NEOP': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin) return '沒電：' + k.pins[r.vcc] + ' 要接 ' + (k.vmin > 5 ? '12 V' : '5 V') + '（目前 ' + pw.toFixed(1) + ' V）'; if (pw > k.vmax) return '電壓太高（' + pw.toFixed(1) + ' V），會燒掉'; const sn = this._us && this._us[o.id]; return 'DIN 資料線 → 程式用 Adafruit_NeoPixel 控制' + (sn && sn.cur ? ' · 電流約 ' + Math.round(sn.cur * 1000) + ' mA' : ''); }
       case 'SEG7': { const L = []; for (let d = 0; d < k.dig; d++) { const x = []; ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp'].forEach((n, g) => { if ((SIM.cur[id + 's' + d + '_' + g] || 0) > .0003) x.push(n); }); if (x.length) L.push((k.dig > 1 ? '第' + (d + 1) + '位：' : '') + x.join(' ')); } return L.length ? '亮：' + L.join('；') + '（共陰極：COM 要接 GND）' : '全部熄滅（共陰極：COM 接 GND，段腳接高電位並串電阻才會亮）'; }
       case 'ULTRA': { const pw = A(0) - A(3); if (pw < k.vmin) return '沒電：VCC 要 ' + (k.vmin >= 4.5 ? '5 V' : k.vmin + '～5.5 V') + '（目前 ' + pw.toFixed(1) + ' V）'; const d = this.partLv(o, k); return '距離 ' + d + ' cm' + (d < k.dmin ? '（太近，量不到：最近 ' + k.dmin + ' cm）' : d > k.dmax ? '（太遠，量不到：最遠 ' + k.dmax + ' cm）' : '') + ' · ECHO 輸出 5 V 等級（接 3.3V 的 ESP32 要分壓）'; }
       case 'DHT': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin) return '沒電：VCC 要 3～5.5 V（目前 ' + pw.toFixed(1) + ' V）'; return this.partLv(o, k) + ' °C · ' + this.partLv2(o, k) + ' %RH（DATA 腳要接 GPIO，程式用 DHT 函式庫讀）'; }
@@ -1024,7 +1070,7 @@ class Component extends DCLogic {
         const ki = kinds[o.id]; if (!ki) return; const A = (i) => 'A:' + o.id + ':' + i;
         if (ki.kind === 'AMOD') this._mv[o.id] = vOf(A(ki.r.vcc)) - vOf(A(ki.r.gnd));
         else if (ki.kind === 'TSENS') this._mv[o.id] = vOf(A(0)) - vOf(A(2));
-        else if (ki.kind === 'ULTRA' || ki.kind === 'DHT') this.partSense(o, ki, s, f, vOf, A, burnt);
+        else if (ki.kind === 'ULTRA' || ki.kind === 'DHT' || ki.kind === 'NEOP') this.partSense(o, ki, s, f, vOf, A, burnt);
         else if (ki.kind === 'CAP') { const v = vOf(A(0)) - vOf(A(1)); this._cv[o.id] = burnt['o' + o.id] ? 0 : v; }
         else if (ki.kind === 'SERVO') { const pin = this.partMcuPin(s, f, A(2)); let an = 90; if (pin) { if (pin.servo != null) an = pin.servo; else if (pin.pwm != null) an = Math.max(0, Math.min(180, (pin.pwm * 20000 - 500) / 1900 * 180)); } partSt[o.id] = { ang: an, drv: !!pin }; }
         else if (ki.kind === 'BUZ') partSt[o.id] = { snd: (vOf(A(0)) - vOf(A(1))) > 2.5 && !burnt['o' + o.id] };
@@ -2032,7 +2078,7 @@ class Component extends DCLogic {
     return { intBits: fam.bits, dbl64: fam.fam !== 'avr', macros: this.mcuMacros(fam, o), consts, hw, serial: ser, libs: libs.libs, objs: libs.objs, ctx };
   }
   mcuMacros(fam, o) {
-    const m = { DHT11: '11', DHT21: '21', DHT22: '22', AM2301: '21', AM2302: '22', ARDUINO: '10819', F_CPU: fam.fam === 'avr' ? '16000000L' : fam.fam === 'rp' ? '125000000L' : '240000000L' };
+    const m = { NEO_RGB: '6', NEO_RBG: '9', NEO_GRB: '82', NEO_GBR: '161', NEO_BRG: '88', NEO_BGR: '164', NEO_KHZ800: '0', NEO_KHZ400: '256', DHT11: '11', DHT21: '21', DHT22: '22', AM2301: '21', AM2302: '22', ARDUINO: '10819', F_CPU: fam.fam === 'avr' ? '16000000L' : fam.fam === 'rp' ? '125000000L' : '240000000L' };
     if (fam.fam === 'avr') m.__AVR__ = '1'; else if (fam.fam === 'esp32') { m.ESP32 = '1'; m.ARDUINO_ARCH_ESP32 = '1'; } else if (fam.fam === 'esp8266') { m.ESP8266 = '1'; m.ARDUINO_ARCH_ESP8266 = '1'; } else if (fam.fam === 'rp') { m.ARDUINO_ARCH_RP2040 = '1'; }
     return m;
   }
@@ -2054,6 +2100,20 @@ class Component extends DCLogic {
       computeHeatIndex: (s, a) => { const t = a[0], h = a[1]; return t + .05 * (h - 40); },
       convertCtoF: (s, a) => a[0] * 1.8 + 32, convertFtoC: (s, a) => (a[0] - 32) / 1.8
     }, r: { readTemperature: 'float', readHumidity: 'float', computeHeatIndex: 'float', convertCtoF: 'float', convertFtoC: 'float' } };
+    const npub = (s) => { const q = (R.px = R.px || {}); q[s.pin] = { n: s.n, buf: s.buf.slice(), ty: s.ty, t: Date.now() }; R.dirty = 1; };
+    const np8 = (v) => Math.max(0, Math.min(255, Math.round(v)));
+    libs.Adafruit_NeoPixel = { ctor: (a, rt, ln) => { const n = Math.max(0, Math.min(1024, a[0] | 0)); if (a[1] !== undefined) pe(a[1], ln); return { __lib: 'Adafruit_NeoPixel', n, pin: a[1], ty: a[2] === undefined ? 82 : a[2], br: 256, buf: new Array(n).fill(0) }; }, m: {
+      begin: (s) => { const p = P(s.pin); p.m = 'o'; p.v = 0; }, show: (s) => { npub(s); }, clear: (s) => { s.buf.fill(0); },
+      setBrightness: (s, a) => { s.br = (a[0] & 255) + 1; },
+      setPixelColor: (s, a) => { const i = a[0] | 0; if (i < 0 || i >= s.n) return; let r, g, b; if (a.length >= 4) { r = a[1]; g = a[2]; b = a[3]; } else { const c = a[1] >>> 0; r = (c >> 16) & 255; g = (c >> 8) & 255; b = c & 255; } if (s.br !== 256) { r = (r * s.br) >> 8; g = (g * s.br) >> 8; b = (b * s.br) >> 8; } s.buf[i] = ((r & 255) << 16) | ((g & 255) << 8) | (b & 255); },
+      getPixelColor: (s, a) => { const i = a[0] | 0; return i >= 0 && i < s.n ? s.buf[i] : 0; },
+      fill: (s, a) => { const c = (a[0] === undefined ? 0 : a[0]) >>> 0, f = a[1] | 0, n = a[2] === undefined || a[2] === 0 ? s.n - f : a[2]; let r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; if (s.br !== 256) { r = (r * s.br) >> 8; g = (g * s.br) >> 8; b = (b * s.br) >> 8; } for (let i = f; i < f + n && i < s.n; i++) if (i >= 0) s.buf[i] = (r << 16) | (g << 8) | b; },
+      numPixels: (s) => s.n, updateLength: (s, a) => { s.n = Math.max(0, Math.min(1024, a[0] | 0)); s.buf = new Array(s.n).fill(0); }, updateType: () => { }, setPin: (s, a) => { s.pin = a[0]; },
+      Color: (s, a) => ((a[0] & 255) << 16) | ((a[1] & 255) << 8) | (a[2] & 255),
+      ColorHSV: (s, a) => { const h = ((a[0] & 65535) / 65536) * 6, sat = (a[1] === undefined ? 255 : a[1]) / 255, v = (a[2] === undefined ? 255 : a[2]) / 255, i = Math.floor(h) % 6, f = h - Math.floor(h), p = v * (1 - sat), q = v * (1 - f * sat), t = v * (1 - (1 - f) * sat), c = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i]; return (np8(c[0] * 255) << 16) | (np8(c[1] * 255) << 8) | np8(c[2] * 255); },
+      gamma32: (s, a) => { const c = a[0] >>> 0, g = (x) => Math.round(Math.pow(x / 255, 2.6) * 255); return (g((c >> 16) & 255) << 16) | (g((c >> 8) & 255) << 8) | g(c & 255); },
+      canShow: () => 1, rainbow: (s, a) => { const f = a[0] === undefined ? 0 : a[0], cyc = a[1] || 1, sat = a[2] === undefined ? 255 : a[2], br = a[3] === undefined ? 255 : a[3]; for (let i = 0; i < s.n; i++) { const h = (f + Math.round(i * 65536 * cyc / s.n)) & 65535; s.buf[i] = libs.Adafruit_NeoPixel.m.ColorHSV(s, [h, sat, br]); } }
+    }, r: { Color: 'int', ColorHSV: 'int', gamma32: 'int', getPixelColor: 'int', numPixels: 'int', canShow: 'bool' } };
     objs.EEPROM = { self: { __lib: 'EEPROM' }, r: { read: 'byte', length: 'int', commit: 'bool', get: 'int', put: 'int' }, m: {
       begin: () => 1, end: () => { }, commit: () => 1, length: () => R.eeprom.length,
       read: (s, a, t, ln) => { if (a[0] < 0 || a[0] >= R.eeprom.length) throw RE('EEPROM 位置 ' + a[0] + ' 超出範圍（0～' + (R.eeprom.length - 1) + '）', ln); return R.eeprom[a[0]]; },
@@ -3893,7 +3953,7 @@ class Component extends DCLogic {
       if (ki && ki.kind === 'LED' && !bad && s.running && !(ki.v && ki.v.ir)) { const I = SIM.cur['o' + o.id] || 0; if (I > .0005) { const sp = this.ledSpec(o, ki, this.LEDS()), lv = Math.min(1, I / (sp.big ? .1 : .012)), c = sp.c; fl = 'filter:brightness(' + (1.12 + .35 * lv).toFixed(2) + ') saturate(' + (1.25 + .6 * lv).toFixed(2) + ') drop-shadow(0 0 ' + Math.round(5 + 9 * lv) + 'px ' + c + ');'; } }
       return {
         fl,
-        thumb: o.bk && o.k === 'b' ? this.backUrl(it) : (ki && ki.kind === 'SEG7' ? this.segThumb(o, it, ki, SIM, s.running) : it.spec ? this.thumbRes(o, it) : (it._u || (it._u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(this.gsvg(it))))), cls: (sel ? 'ob sel' : 'ob') + (ki && (ki.kind === 'SW' || ki.tog) ? ' sw' : '') + (bad ? ' dead' : ''), w: o.w, h: o.h, l: o.x, t: o.y, rot: o.r || 0, fx: o.fx ? -1 : 1,
+        thumb: o.bk && o.k === 'b' ? this.backUrl(it) : (ki && ki.kind === 'SEG7' ? this.segThumb(o, it, ki, SIM, s.running) : ki && ki.kind === 'NEOP' ? this.npThumb(o, it, ki, SIM, s.running && this._mr ? this._mr.base : null) : it.spec ? this.thumbRes(o, it) : (it._u || (it._u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(this.gsvg(it))))), cls: (sel ? 'ob sel' : 'ob') + (ki && (ki.kind === 'SW' || ki.tog) ? ' sw' : '') + (bad ? ' dead' : ''), w: o.w, h: o.h, l: o.x, t: o.y, rot: o.r || 0, fx: o.fx ? -1 : 1,
         down: (e) => { if (e && e.button) return; if (this.S().tool === 'wire') return; if (this.S().tool === 'erase') { e.stopPropagation && e.stopPropagation(); this.setState({ sel: { k: 'obj', id: o.id } }); this.del(); return; } e.preventDefault && e.preventDefault(); const c = this.coord({ currentTarget: e.currentTarget.parentNode, clientX: e.clientX, clientY: e.clientY }); this._drag = { id: o.id, dx: c[0] - o.x, dy: c[1] - o.y, moved: false, snap: this.snap(s), sw: ki && (ki.kind === 'SW' || ki.tog) ? ki : null }; set({ sel: { k: 'obj', id: o.id }, press: ki && ki.kind === 'SW' && !ki.latch ? o.id : this.S().press }); }
       };
     });
