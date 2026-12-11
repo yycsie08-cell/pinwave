@@ -681,11 +681,17 @@ class Component extends DCLogic {
       if (vi < 0 || di < 0 || gi < 0) return null;
       return { kind: 'DHT', pins: pn0.slice(), r: { vcc: vi, data: di, gnd: gi }, d22, vmin: 3, vmax: 5.5, lv: { lab: '溫度', min: d22 ? -40 : 0, max: d22 ? 80 : 50, def: 25, unit: '°C' }, lv2: { lab: '濕度', min: d22 ? 0 : 20, max: d22 ? 100 : 90, def: 50, unit: '%' } };
     }
+    // ---- 類比搖桿模組：兩個 10 kΩ 電位器（X、Y）接在 VCC—GND 之間，按鍵 SW 按下時接地 ----
+    if (/搖桿/.test(z) && pn0.length >= 3 && pn0.length <= 6) {
+      const ix = (re) => pn0.findIndex(n => re.test(String(n).trim()));
+      const vi = ix(/^(\+5V|VCC|\+|5V|3V3)$/i), gi = ix(/^(GND|G|-|−)$/i), xi = ix(/^(VRx|X)$/i), yi = ix(/^(VRy|Y)$/i), si = ix(/^(SW|SEL)$/i);
+      if (vi >= 0 && gi >= 0 && xi >= 0) return { kind: 'JOY', pins: pn0.slice(), r: { vcc: vi, gnd: gi, x: xi, y: yi, sw: si }, tog: si >= 0, lv: { lab: 'X 軸位置（50 = 置中）', min: 0, max: 100, def: 50, unit: '%' }, lv2: yi >= 0 ? { lab: 'Y 軸位置（50 = 置中）', min: 0, max: 100, def: 50, unit: '%' } : undefined };
+    }
     // ---- 一般感測／輸出模組（類比 / 數位輸出，不含 I2C、SPI、序列）----
-    if (/感測|模組|按鈕|開關|電位器|避開|霍爾|火焰|雨滴|水位|土壤|聲音|麥克風 KY|MQ-|光|熱敏|紅外線避障|PIR|循跡|編碼器|測速|光斷續|敲擊|傾斜|振動|干簧/.test(cat + z) && pn0.length >= 3 && pn0.length <= 5) {
+    if (/感測|模組|按鈕|開關|電位器|避開|霍爾|火焰|雨滴|水位|土壤|聲音|麥克風 KY|MQ-|光|熱敏|紅外線避障|PIR|循跡|編碼器|測速|光斷續|敲擊|傾斜|振動|干簧|人體紅外|觸控 TTP223|磁力計 (KY|AH)|紅外反射|AH3144/.test(cat + z) && pn0.length >= 3 && pn0.length <= 5) {
       const r = this.partRoles(pn0);
       if (r.bus || r.vcc === undefined || r.gnd === undefined) return null;
-      const AN = /電位器模組|光敏電阻模組|熱敏電阻模組|土壤|雨滴|水位|MQ-|氣體|線性霍爾|KY-024|KY-013|KY-038|KY-037|類比|ACS712|ACS758|電壓感測模組|CJMCU-758|光照 ?(?!BH)|聲音感測 LM393|麥克風 KY|MAX4466|MAX9814/;
+      const AN = /電位器模組|光敏電阻模組|熱敏電阻模組|土壤|雨滴|水位|MQ-|氣體|線性霍爾|KY-024|QRE1113|KY-013|KY-038|KY-037|類比|ACS712|ACS758|電壓感測模組|CJMCU-758|光照 ?(?!BH)|聲音感測 LM393|麥克風 KY|MAX4466|MAX9814/;
       const outI = r.ao !== undefined ? r.ao : (AN.test(z) && r.out !== undefined ? r.out : undefined);
       const doI = r.dout !== undefined ? r.dout : (outI === undefined ? r.out : undefined);
       if (outI === undefined && doI === undefined) return null;
@@ -733,6 +739,13 @@ class Component extends DCLogic {
     else if (K === 'MOS') E.push({ t: 'M', a: P(0), b: P(1), c: P(2), pch: ki.pch, vth: ki.vth, ron: ki.ron, imax: ki.imax, vgmax: ki.vgmax, id, nm, o });
     else if (K === 'REG') E.push({ t: 'G', a: P(0), b: P(1), c: P(2), vout: ki.vout, drop: ki.drop, imax: ki.imax, vmax: ki.vmax, id, nm, o });
     else if (K === 'TSENS') { if (!run) return; const T = this.partLv(o, ki), pw = mv[o.id] || 0; E.push({ t: 'R', a: P(0), b: P(2), r: 5000, id: id + 'p', nm, o }); E.push({ t: 'V', a: P(1), b: P(2), v: pw > 2.5 ? Math.max(0, (ki.t36 ? .5 : 0) + .01 * T) : 0, r: 300, id, nm, o, sensor: 1 }); }
+    else if (K === 'JOY') {
+      if (!run) return; const r = ki.r, pw = mv[o.id] || 0;
+      E.push({ t: 'R', a: P(r.vcc), b: P(r.gnd), r: r.y >= 0 ? 5000 : 10000, id: id + 'p', nm, o });
+      E.push({ t: 'V', a: P(r.x), b: P(r.gnd), v: pw > 1.5 ? pw * this.partLv(o, ki) / 100 : 0, r: 2500, id: id + 'x', nm, o, sensor: 1 });
+      if (r.y >= 0) E.push({ t: 'V', a: P(r.y), b: P(r.gnd), v: pw > 1.5 ? pw * this.partLv2(o, ki) / 100 : 0, r: 2500, id: id + 'y', nm, o, sensor: 1 });
+      if (r.sw >= 0 && o.on) E.push({ t: 'R', a: P(r.sw), b: P(r.gnd), r: 10, id: id + 's', nm, o });
+    }
     else if (K === 'AMOD') {
       if (!run) return; const r = ki.r, pw = mv[o.id] || 0, lv = this.partLv(o, ki) / 100;
       E.push({ t: 'R', a: P(r.vcc), b: P(r.gnd), r: 3000, id: id + 'p', nm, o });
@@ -1013,6 +1026,7 @@ class Component extends DCLogic {
       case 'SEG7': { const L = []; for (let d = 0; d < k.dig; d++) { const x = []; ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp'].forEach((n, g) => { if ((SIM.cur[id + 's' + d + '_' + g] || 0) > .0003) x.push(n); }); if (x.length) L.push((k.dig > 1 ? '第' + (d + 1) + '位：' : '') + x.join(' ')); } return L.length ? '亮：' + L.join('；') + '（共陰極：COM 要接 GND）' : '全部熄滅（共陰極：COM 接 GND，段腳接高電位並串電阻才會亮）'; }
       case 'ULTRA': { const pw = A(0) - A(3); if (pw < k.vmin) return '沒電：VCC 要 ' + (k.vmin >= 4.5 ? '5 V' : k.vmin + '～5.5 V') + '（目前 ' + pw.toFixed(1) + ' V）'; const d = this.partLv(o, k); return '距離 ' + d + ' cm' + (d < k.dmin ? '（太近，量不到：最近 ' + k.dmin + ' cm）' : d > k.dmax ? '（太遠，量不到：最遠 ' + k.dmax + ' cm）' : '') + ' · ECHO 輸出 5 V 等級（接 3.3V 的 ESP32 要分壓）'; }
       case 'DHT': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin) return '沒電：VCC 要 3～5.5 V（目前 ' + pw.toFixed(1) + ' V）'; return this.partLv(o, k) + ' °C · ' + this.partLv2(o, k) + ' %RH（DATA 腳要接 GPIO，程式用 DHT 函式庫讀）'; }
+      case 'JOY': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < 1.5) return '沒電：+5V／VCC 腳接電源（目前 ' + pw.toFixed(1) + ' V）'; return 'X ' + (A(r.x) - A(r.gnd)).toFixed(2) + ' V' + (r.y >= 0 ? ' · Y ' + (A(r.y) - A(r.gnd)).toFixed(2) + ' V' : '') + (r.sw >= 0 ? ' · 按鍵 ' + (o.on ? '按下（SW 接地）' : '放開（SW 浮接，要用 INPUT_PULLUP）') : '') + ' · 輸出 = 供電 × 位置 %（兩顆 10 kΩ 電位器）'; }
       case 'AMOD': { const r = k.r; return ls + (r.out !== undefined && !k.dig ? ' · 類比輸出 ' + (A(r.out) - A(r.gnd)).toFixed(2) + ' V' : '') + (r.dout !== undefined ? ' · 數位輸出 ' + ((A(r.dout) - A(r.gnd)) > 1.5 ? '高' : '低') : ''); }
     }
     return '';
@@ -2367,7 +2381,7 @@ class Component extends DCLogic {
       { const R0 = this._mr && this._mr.base; if (R0) { R0.us = []; R0.mots = []; } }
       s.placed.forEach(o => {
         const ki = kinds[o.id]; if (!ki) return; const A = (i) => 'A:' + o.id + ':' + i;
-        if (ki.kind === 'AMOD') this._mv[o.id] = vOf(A(ki.r.vcc)) - vOf(A(ki.r.gnd));
+        if (ki.kind === 'AMOD' || ki.kind === 'JOY') this._mv[o.id] = vOf(A(ki.r.vcc)) - vOf(A(ki.r.gnd));
         else if (ki.kind === 'TSENS') this._mv[o.id] = vOf(A(0)) - vOf(A(2));
         else if (ki.kind === 'DSP' || ki.kind === 'IC' || ki.kind === 'SEN') this.partSense(o, ki, s, f, vOf, A, burnt);
         else if (ki.kind === 'ULTRA' || ki.kind === 'DHT' || ki.kind === 'NEOP' || ki.kind === 'ULNB' || ki.kind === 'HBR' || ki.kind === 'STEPD' || ki.kind === 'STEPM' || ki.kind === 'STEPB') this.partSense(o, ki, s, f, vOf, A, burnt);
