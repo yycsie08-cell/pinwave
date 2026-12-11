@@ -590,7 +590,7 @@ class Component extends DCLogic {
     if (cat === '編碼器與角度位置' && has(/^電位器 /)) return { kind: 'POT', pins: ['1', 'W 滑臂', '2'], lv: { lab: '旋鈕位置', min: 0, max: 100, def: 50, unit: '%' } };
     // ---- 二極體、電晶體、穩壓 ----
     if (cat === '二極體、電晶體、穩壓') {
-      if (has(/橋式整流/)) return null;
+      if (has(/橋式整流/)) { const ic = this.icSpec(z, []); return { kind: 'IC', pins: ic.pins, sp: ic }; }
       if (has(/^(LM35|TMP36)/)) return { kind: 'TSENS', pins: ['+Vs', 'Vout', 'GND'], lv: { lab: '溫度', min: -10, max: 110, def: 25, unit: '°C' }, t36: has(/^TMP36/) };
       if (has(/稽納|BZX|1N47\d\d/)) { const m = /(\d+(?:\.\d+)?)V/.exec(z); return { kind: 'DIO', pins: ['A 陽極', 'K 陰極'], vf: .7, imax: .3, vz: m ? +m[1] : 5.1 }; }
       if (has(/TVS/)) return { kind: 'DIO', pins: ['A 陽極', 'K 陰極'], vf: .7, imax: 1, vz: has(/6\.8/) ? 6.8 : has(/5\.0/) ? 5 : 6.8 };
@@ -792,6 +792,7 @@ class Component extends DCLogic {
   hbSpec(z, pins) {
     const ix = (re) => pins.findIndex(x => re.test(x));
     if (/^L298N 馬達驅動$/.test(z)) return { pins: ['OUT1', 'OUT2', 'OUT3', 'OUT4', '12V', 'GND', '5V', 'ENA', 'IN1', 'IN2', 'IN3', 'IN4', 'ENB'], vs: 4, gnd: 5, ch: [{ in: [8, 9], out: [0, 1], en: 7 }, { in: [10, 11], out: [2, 3], en: 12 }], tbl: 'l298', rh: 1.5, rl: 1, vburn: 46, imax: 3, vth: 2.3, pu: [7, 12], nm: 'L298N' };
+    if (/^SN754410/.test(z)) return { pins: ['1,2EN', '1A', '1Y', 'GND', 'GND', '2Y', '2A', 'VCC2', '3,4EN', '3A', '3Y', 'GND', 'GND', '4Y', '4A', 'VCC1'], vs: 7, gnd: 3, lg: 15, tie: [4, 11, 12], ch: [{ in: [1, 6], out: [2, 5], en: 0 }, { in: [9, 14], out: [10, 13], en: 8 }], tbl: 'l298', rh: 1.4, rl: 1.2, vburn: 38, imax: 1.5, vth: 2.3, vmin: 4.5, pu: [], nm: 'SN754410', approx: 1 };
     if (/^L293D/.test(z)) return { pins: ['1,2EN', '1A', '1Y', 'GND', 'GND', '2Y', '2A', 'VCC2', '3,4EN', '3A', '3Y', 'GND', 'GND', '4Y', '4A', 'VCC1'], vs: 7, gnd: 3, lg: 15, tie: [4, 11, 12], ch: [{ in: [1, 6], out: [2, 5], en: 0 }, { in: [9, 14], out: [10, 13], en: 8 }], tbl: 'l298', rh: 2.3, rl: 2, vburn: 41, imax: 1.2, vth: 2.3, vmin: 4.5, pu: [], nm: 'L293D', approx: 1 };
     if (/^TB6612FNG 馬達驅動$/.test(z)) return { pins: ['VM', 'VCC', 'GND', 'AO1', 'AO2', 'BO1', 'BO2', 'PWMA', 'AIN2', 'AIN1', 'STBY', 'BIN1', 'BIN2', 'PWMB'], vs: 0, gnd: 2, ch: [{ in: [9, 8], out: [3, 4], pwm: 7 }, { in: [11, 12], out: [5, 6], pwm: 13 }], gate: 10, tbl: 'tb', rh: .25, rl: .25, vburn: 15, imax: 3.5, vth: 2, pu: [], nm: 'TB6612FNG' };
     if (/^DRV8833/.test(z) && pins.length === 12) return { pins, vs: 0, gnd: 1, ch: [{ in: [4, 5], out: [8, 9] }, { in: [6, 7], out: [10, 11] }], gate: 2, tbl: 'dual', rh: .18, rl: .18, vburn: 11.8, imax: 2.2, vth: 2, pu: [2], nm: 'DRV8833' };
@@ -1229,6 +1230,16 @@ class Component extends DCLogic {
     }
     if (/^(?:CD)?74HC74(?!\d)/.test(z)) return { t: 'ff', pins: ['1CLR', '1D', '1CLK', '1PRE', '1Q', '1QN', 'GND', '2QN', '2Q', '2PRE', '2CLK', '2D', '2CLR', 'VCC'], units: [{ clr: 0, d: 1, clk: 2, pre: 3, q: 4, qn: 5 }, { clr: 12, d: 11, clk: 10, pre: 9, q: 8, qn: 7 }], vp: 13, vn: 6, vmin: 2, vmax: 6, vburn: 7, ron: 60, omax: .05, rs: 1e6, nm: '74HC74' };
     if (/^(?:CD)?74HC595(?!\d)/.test(z)) return { t: 'sr', pins: ['QB', 'QC', 'QD', 'QE', 'QF', 'QG', 'QH', 'GND', "QH'", 'SRCLR', 'SRCLK', 'RCLK', 'OE', 'SER', 'QA', 'VCC'], ser: 13, sck: 10, rck: 11, clr: 9, oe: 12, q: [14, 0, 1, 2, 3, 4, 5, 6], qh: 8, vp: 15, vn: 7, vmin: 2, vmax: 6, vburn: 7, ron: 60, omax: .07, rs: 1e6, nm: '74HC595' };
+    const HC = (o) => Object.assign({ vmin: 2, vmax: 6, vburn: 7, ron: 60, omax: .05, rs: 1e6 }, o);
+    if (/^(?:CD)?74HC164(?!\d)/.test(z)) return HC({ t: 'sipo', pins: ['DSA', 'DSB', 'Q0', 'Q1', 'Q2', 'Q3', 'GND', 'CP', 'MR', 'Q4', 'Q5', 'Q6', 'Q7', 'VCC'], a: 0, b: 1, clk: 7, clr: 8, q: [2, 3, 4, 5, 9, 10, 11, 12], vp: 13, vn: 6, nm: '74HC164' });
+    if (/^(?:CD)?74HC165(?!\d)/.test(z)) return HC({ t: 'piso', pins: ['PL', 'CP', 'D4', 'D5', 'D6', 'D7', 'Q7N', 'GND', 'Q7', 'DS', 'D0', 'D1', 'D2', 'D3', 'CE', 'VCC'], pl: 0, cp: 1, ce: 14, ds: 9, d: [10, 11, 12, 13, 2, 3, 4, 5], q7: 8, q7n: 6, vp: 15, vn: 7, nm: '74HC165' });
+    if (/^(?:CD)?74HC4017(?!\d)/.test(z)) return HC({ t: 'dc10', pins: ['Q5', 'Q1', 'Q0', 'Q2', 'Q6', 'Q7', 'Q3', 'GND', 'Q8', 'Q4', 'Q9', 'Q5-9', 'CP1', 'CP0', 'MR', 'VCC'], q: [2, 1, 3, 6, 9, 0, 4, 5, 8, 10], carry: 11, cp0: 13, cp1: 12, mr: 14, vp: 15, vn: 7, nm: '74HC4017' });
+    if (/^(?:CD)?74HC245(?!\d)/.test(z)) return HC({ t: 'xcv', pins: ['DIR', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'GND', 'B8', 'B7', 'B6', 'B5', 'B4', 'B3', 'B2', 'B1', 'OE', 'VCC'], dir: 0, oe: 18, a: [1, 2, 3, 4, 5, 6, 7, 8], b: [17, 16, 15, 14, 13, 12, 11, 10], vp: 19, vn: 9, nm: '74HC245' });
+    if (/^(?:CD)?74HC161(?!\d)/.test(z)) return HC({ t: 'cnt4', pins: ['MR', 'CP', 'D0', 'D1', 'D2', 'D3', 'CEP', 'GND', 'PE', 'CET', 'Q3', 'Q2', 'Q1', 'Q0', 'TC', 'VCC'], mr: 0, cp: 1, d: [2, 3, 4, 5], cep: 6, pe: 8, cet: 9, q: [13, 12, 11, 10], tc: 14, vp: 15, vn: 7, nm: '74HC161' });
+    if (/^(?:CD)?74HC139(?!\d)/.test(z)) return HC({ t: 'dec2', pins: ['1E', '1A0', '1A1', '1Y0', '1Y1', '1Y2', '1Y3', 'GND', '2Y3', '2Y2', '2Y1', '2Y0', '2A1', '2A0', '2E', 'VCC'], units: [{ e: 0, a: [1, 2], y: [3, 4, 5, 6] }, { e: 14, a: [13, 12], y: [11, 10, 9, 8] }], vp: 15, vn: 7, nm: '74HC139' });
+    if (/^(?:CD)?74HC37[34](?!\d)/.test(z)) { const lt = /373/.test(z); return HC({ t: 'lat8', lt, pins: ['OE', '1Q', '1D', '2D', '2Q', '3Q', '3D', '4D', '4Q', 'GND', lt ? 'LE' : 'CP', '5Q', '5D', '6D', '6Q', '7Q', '7D', '8D', '8Q', 'VCC'], oe: 0, clk: 10, d: [2, 3, 6, 7, 12, 13, 16, 17], q: [1, 4, 5, 8, 11, 14, 15, 18], vp: 19, vn: 9, nm: lt ? '74HC373' : '74HC374' }); }
+    if (/^(?:CD)?74HC4051(?!\d)/.test(z)) return HC({ t: 'mux8', pins: ['Y4', 'Y6', 'Z', 'Y7', 'Y5', 'E', 'VEE', 'GND', 'S2', 'S1', 'S0', 'Y3', 'Y0', 'Y1', 'Y2', 'VCC'], s: [10, 9, 8], e: 5, z: 2, y: [12, 13, 14, 11, 0, 4, 1, 3], vp: 15, vn: 7, vmax: 10, vburn: 11, nm: '74HC4051', ron: 80, rs: 1e6, approx: 1 });
+    if (/^LM741(?!\d)/.test(z)) return { t: 'oa', pins: ['OFFN1', 'IN−', 'IN+', 'V−', 'OFFN2', 'OUT', 'V+', 'NC'], amps: [{ o: 5, n: 1, p: 2 }], vp: 6, vn: 3, A: 2e4, ro: 75, vmin: 10, vmax: 36, vburn: 44, hd: 1.5, ld: 1.5, rs: 15000, nm: 'LM741' };
     if (/^(?:CD)?74HC138(?!\d)/.test(z)) return { t: 'dec', pins: ['A', 'B', 'C', 'G2A', 'G2B', 'G1', 'Y7', 'GND', 'Y6', 'Y5', 'Y4', 'Y3', 'Y2', 'Y1', 'Y0', 'VCC'], a: [0, 1, 2], g2a: 3, g2b: 4, g1: 5, y: [14, 13, 12, 11, 10, 9, 8, 6], vp: 15, vn: 7, vmin: 2, vmax: 6, vburn: 7, ron: 60, omax: .05, rs: 1e6, nm: '74HC138' };
     if (/^NE55[56](?!\d)/.test(z)) {
       const two = /^NE556/.test(z), U = (d, th, ct, rs, ou, tr) => ({ disch: d, thres: th, ctrl: ct, reset: rs, out: ou, trig: tr });
@@ -1245,6 +1256,7 @@ class Component extends DCLogic {
     if (/^LM339(?!\d)/.test(z)) return CM(['OUT2', 'OUT1', 'VCC', '1IN−', '1IN+', '2IN−', '2IN+', '3IN−', '3IN+', '4IN−', '4IN+', 'GND', 'OUT4', 'OUT3'], [{ o: 1, n: 3, p: 4 }, { o: 0, n: 5, p: 6 }, { o: 13, n: 7, p: 8 }, { o: 12, n: 9, p: 10 }], 2, 11, 'LM339', 6000);
     if (/^ULN2003A/.test(z)) return { t: 'uln', pins: ['1B', '2B', '3B', '4B', '5B', '6B', '7B', 'E', 'COM', '7C', '6C', '5C', '4C', '3C', '2C', '1C'], n: 7, e: 7, com: 8, b: [0, 1, 2, 3, 4, 5, 6], c: [15, 14, 13, 12, 11, 10, 9], vburn: 55, nm: 'ULN2003A' };
     if (/^ULN2803A/.test(z)) return { t: 'uln', pins: ['1B', '2B', '3B', '4B', '5B', '6B', '7B', '8B', 'E', 'COM', '8C', '7C', '6C', '5C', '4C', '3C', '2C', '1C'], n: 8, e: 8, com: 9, b: [0, 1, 2, 3, 4, 5, 6, 7], c: [17, 16, 15, 14, 13, 12, 11, 10], vburn: 55, nm: 'ULN2803A' };
+    if (/^橋式整流/.test(z)) return { t: 'brg', pins: ['AC1', 'AC2', '+', '−'], vf: .7, imax: 1, nm: '橋式整流器' };
     return null;
   }
   /* ---------- 把 IC 放進電路方程式 ---------- */
@@ -1261,11 +1273,16 @@ class Component extends DCLogic {
       }
       return;
     }
+    if (sp.t === 'brg') {
+      [[0, 2], [1, 2], [3, 0], [3, 1]].forEach(([a, b], i) => E.push({ t: 'D', a: P(a), b: P(b), vf: sp.vf, id: id + 'd' + i, nm: nm + ' 二極體' + (i + 1), o, imax: sp.imax }));
+      return;
+    }
     const rs = sp.rs, vp = sp.vp, vn = sp.vn;
     E.push({ t: 'R', a: P(vp), b: P(vn), r: rs, id: id + 's', nm, o, vmax: sp.vburn }); if (bnt || !sn || !sn.on) return;
     const out = (p, v, r) => E.push({ t: 'V', a: P(p), b: P(vn), v, r: r || sp.ron, id: id + 'o' + p, nm, o, omax: sp.omax });
-    if (sp.t === 'gate' || sp.t === 'ff' || sp.t === 'sr' || sp.t === 'dec') {
+    if (sp.t === 'gate' || sp.t === 'ff' || sp.t === 'sr' || sp.t === 'dec' || sp.t === 'sipo' || sp.t === 'piso' || sp.t === 'dc10' || sp.t === 'xcv' || sp.t === 'cnt4' || sp.t === 'dec2' || sp.t === 'lat8' || sp.t === 'mux8') {
       (sn.ins || []).forEach(i => { E.push({ t: 'R', a: P(i), b: P(vp), r: 2e7, id: id + 'u' + i, nm, o }); E.push({ t: 'R', a: P(i), b: P(vn), r: 2e7, id: id + 'w' + i, nm, o }); });
+      if (sp.t === 'mux8' && sn.sel != null) E.push({ t: 'R', a: P(sp.z), b: P(sp.y[sn.sel]), r: sp.ron, id: id + 'x', nm, o });
       const vc = sn.pw; Object.keys(sn.out || {}).forEach(k => { const v = sn.out[k]; if (v === 0 || v === 1) out(+k, v ? vc : 0); });
     } else if (sp.t === 'tim') {
       sp.units.forEach((u, ui) => {
@@ -1292,6 +1309,7 @@ class Component extends DCLogic {
       sn.onin = (i, v) => { sn.bits[i] = v; if (sn.on && sn.mot) sn.mot.upd(); };
       R.us.push(sn); return;
     }
+    if (sp.t === 'brg') { Object.assign(sn, { k: 'ic', on: true, o, ki }); R.us.push(sn); return; }
     const base = vOf(A(sp.vn)), pw = vOf(A(sp.vp)) - base, on = pw >= sp.vmin && !burnt['o' + o.id]; Object.assign(sn, { on, pw, ki, k: 'ic', o });
     if (sp.t === 'oa' || sp.t === 'cmp') { sn.vo = sp.amps.map(a => vOf(A(a.o)) - base); sn.vd = sp.amps.map(a => vOf(A(a.p)) - vOf(A(a.n))); sn.innets = []; sn.onin = null; R.us.push(sn); return; }
     if (!on) { sn.init = false; sn.out = {}; sn.q = null; sn.ins = []; sn.innets = []; sn.onin = null; R.us.push(sn); return; }
@@ -1300,6 +1318,14 @@ class Component extends DCLogic {
     else if (sp.t === 'ff') sp.units.forEach(u => ins.push(u.clr, u.d, u.clk, u.pre));
     else if (sp.t === 'sr') ins.push(sp.ser, sp.sck, sp.rck, sp.clr, sp.oe);
     else if (sp.t === 'dec') ins.push(...sp.a, sp.g2a, sp.g2b, sp.g1);
+    else if (sp.t === 'sipo') ins.push(sp.a, sp.b, sp.clk, sp.clr);
+    else if (sp.t === 'piso') ins.push(sp.pl, sp.cp, sp.ce, sp.ds, ...sp.d);
+    else if (sp.t === 'dc10') ins.push(sp.cp0, sp.cp1, sp.mr);
+    else if (sp.t === 'xcv') ins.push(sp.dir, sp.oe, ...sp.a, ...sp.b);
+    else if (sp.t === 'cnt4') ins.push(sp.mr, sp.cp, sp.cep, sp.cet, sp.pe, ...sp.d);
+    else if (sp.t === 'dec2') sp.units.forEach(u => ins.push(u.e, ...u.a));
+    else if (sp.t === 'lat8') ins.push(sp.oe, sp.clk, ...sp.d);
+    else if (sp.t === 'mux8') ins.push(...sp.s, sp.e);
     const hi = pw * (sp.sch ? .555 : .55), lo = pw * (sp.sch ? .355 : .45), vil = pw * .3, vih = pw * .7;
     if (sp.t === 'tim') {
       if (!sn.q) sn.q = sp.units.map(() => 0); sn.vc = [];
@@ -1310,13 +1336,21 @@ class Component extends DCLogic {
       sn.innets = []; sn.onin = null; R.us.push(sn); return;
     }
     sn.ins = ins; sn.mid = {}; sn.lv = sn.lv || {};
-    if (!sn.init) { sn.init = true; sn.lv = {}; sn.out = {}; sn.st = { sh: new Array(8).fill(0), lat: new Array(8).fill(0), q: sp.units ? sp.units.map(() => 0) : [] }; sn.first = true; }
+    if (!sn.init) { sn.init = true; sn.lv = {}; sn.out = {}; sn.st = { sh: new Array(8).fill(0), lat: new Array(8).fill(0), cnt: 0, q: sp.units ? sp.units.map(() => 0) : [] }; sn.first = true; }
     const lv = sn.lv, st = sn.st, g = (i) => lv[i] ? 1 : 0;
     const calc = () => {
       const out = {};
       if (sp.t === 'gate') sp.gates.forEach(q => { const x = q.in.map(g); let y; switch (sp.fn) { case 'not': y = x[0] ? 0 : 1; break; case 'and': y = x.every(v => v) ? 1 : 0; break; case 'nand': y = x.every(v => v) ? 0 : 1; break; case 'or': y = x.some(v => v) ? 1 : 0; break; case 'nor': y = x.some(v => v) ? 0 : 1; break; default: y = x.reduce((a, b) => a ^ b, 0); } out[q.out] = y; });
       else if (sp.t === 'ff') sp.units.forEach((u, k) => { const cl = !g(u.clr), pr = !g(u.pre); if (cl && pr) { out[u.q] = 1; out[u.qn] = 1; } else { if (cl) st.q[k] = 0; else if (pr) st.q[k] = 1; out[u.q] = st.q[k]; out[u.qn] = st.q[k] ? 0 : 1; } });
       else if (sp.t === 'sr') { if (!g(sp.clr)) st.sh.fill(0); if (!g(sp.oe)) sp.q.forEach((p, i) => { out[p] = st.lat[i]; }); out[sp.qh] = st.sh[7]; }
+      else if (sp.t === 'xcv') { if (!g(sp.oe)) { if (g(sp.dir)) sp.a.forEach((p, k) => { out[sp.b[k]] = g(p); }); else sp.b.forEach((p, k) => { out[sp.a[k]] = g(p); }); } }
+      else if (sp.t === 'cnt4') { sp.q.forEach((p, k) => { out[p] = (st.cnt >> k) & 1; }); out[sp.tc] = g(sp.cet) && st.cnt === 15 ? 1 : 0; }
+      else if (sp.t === 'dec2') sp.units.forEach(u => { const en = !g(u.e), ad = g(u.a[0]) + 2 * g(u.a[1]); u.y.forEach((p, k) => { out[p] = en && ad === k ? 0 : 1; }); });
+      else if (sp.t === 'lat8') { if (!g(sp.oe)) sp.q.forEach((p, k) => { out[p] = st.sh[k]; }); }
+      else if (sp.t === 'mux8') { sn.sel = g(sp.e) ? null : g(sp.s[0]) + 2 * g(sp.s[1]) + 4 * g(sp.s[2]); }
+      else if (sp.t === 'sipo') sp.q.forEach((p, k) => { out[p] = st.sh[k]; });
+      else if (sp.t === 'piso') { out[sp.q7] = st.sh[7]; out[sp.q7n] = st.sh[7] ? 0 : 1; }
+      else if (sp.t === 'dc10') { sp.q.forEach((p, k) => { out[p] = st.cnt === k ? 1 : 0; }); out[sp.carry] = st.cnt < 5 ? 1 : 0; }
       else if (sp.t === 'dec') { const en = g(sp.g1) && !g(sp.g2a) && !g(sp.g2b), ad = g(sp.a[0]) + 2 * g(sp.a[1]) + 4 * g(sp.a[2]); sp.y.forEach((p, k) => { out[p] = en && ad === k ? 0 : 1; }); }
       sn.out = out;
     };
@@ -1324,6 +1358,23 @@ class Component extends DCLogic {
       const old = lv[i]; if (old === v) return; lv[i] = v;
       if (sp.t === 'ff' && v === 1 && old !== 1) sp.units.forEach((u, k) => { if (u.clk === i && g(u.clr) && g(u.pre)) st.q[k] = g(u.d); });
       if (sp.t === 'sr') { if (i === sp.sck && v === 1 && old !== 1 && g(sp.clr)) { st.sh.unshift(g(sp.ser)); st.sh.length = 8; } if (i === sp.rck && v === 1 && old !== 1) st.lat = st.sh.slice(); }
+      if (sp.t === 'sipo') { if (i === sp.clk && v === 1 && old !== 1 && g(sp.clr)) { st.sh.unshift(g(sp.a) & g(sp.b)); st.sh.length = 8; } if (!g(sp.clr)) st.sh.fill(0); }
+      if (sp.t === 'piso') {
+        if (i === sp.cp && v === 1 && old !== 1 && g(sp.pl) && !g(sp.ce)) { st.sh.unshift(g(sp.ds)); st.sh.length = 8; }
+        if (!g(sp.pl)) st.sh = sp.d.map(g);
+      }
+      if (sp.t === 'cnt4') {
+        if (!g(sp.mr)) st.cnt = 0;
+        else if (i === sp.cp && v === 1 && old !== 1) { if (!g(sp.pe)) st.cnt = sp.d.reduce((a, p, k) => a | (g(p) << k), 0); else if (g(sp.cep) && g(sp.cet)) st.cnt = (st.cnt + 1) & 15; }
+      }
+      if (sp.t === 'lat8') {
+        if (!sp.lt && i === sp.clk && v === 1 && old !== 1) st.sh = sp.d.map(g);
+        if (sp.lt && g(sp.clk)) st.sh = sp.d.map(g);
+      }
+      if (sp.t === 'dc10') {
+        if (g(sp.mr)) st.cnt = 0;
+        else if ((i === sp.cp0 && v === 1 && old !== 1 && !g(sp.cp1)) || (i === sp.cp1 && v === 0 && old === 1 && g(sp.cp0))) st.cnt = (st.cnt + 1) % 10;
+      }
       calc();
     };
     sn.setLevel = set; sn.calc = calc;
@@ -1337,6 +1388,11 @@ class Component extends DCLogic {
       else { nv = lv[i]; if (v >= hi) nv = 1; else if (v <= lo) nv = 0; else if (nv === undefined) nv = 0; }
       if (lv[i] === undefined) lv[i] = nv; else set(i, nv);
     });
+    if (sp.t === 'piso' && !g(sp.pl)) st.sh = sp.d.map(g);
+    if (sp.t === 'sipo' && !g(sp.clr)) st.sh.fill(0);
+    if (sp.t === 'dc10' && g(sp.mr)) st.cnt = 0;
+    if (sp.t === 'cnt4' && !g(sp.mr)) st.cnt = 0;
+    if (sp.t === 'lat8' && sp.lt && g(sp.clk)) st.sh = sp.d.map(g);
     calc(); R.us.push(sn);
   }
   /* ---------- IC 的外觀：DIP 封裝、腳位名稱、輸出腳的高低 ---------- */
@@ -1354,7 +1410,7 @@ class Component extends DCLogic {
     o2 += '<rect x="' + bx + '" y="' + (by + 2) + '" width="' + bw + '" height="' + bh + '" rx="5" fill="#0C1219"/><rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="5" fill="#222B36"/>';
     o2 += '<path d="M ' + (bx - .5) + ' ' + (by + bh / 2 - 6) + ' a 6 6 0 0 1 0 12" fill="#0C1219"/><circle cx="' + (bx + 11) + '" cy="' + (by + bh - 10) + '" r="2.6" fill="#0C1219"/>';
     o2 += '<text x="' + (W / 2) + '" y="' + (by + 24) + '" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="700" font-size="' + (n > 8 ? 12 : 11) + '" fill="#E7ECF2">' + esc(sp.nm) + '</text>';
-    o2 += '<text x="' + (W / 2) + '" y="' + (by + 38) + '" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="6" fill="#8EA0B5">' + esc(({ gate: '邏輯閘', ff: 'D 正反器', sr: '移位暫存器', dec: '3 對 8 解碼', tim: '計時器', oa: '運算放大器', cmp: '比較器', uln: '達靈頓陣列' })[sp.t] || '') + '</text>';
+    o2 += '<text x="' + (W / 2) + '" y="' + (by + 38) + '" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="6" fill="#8EA0B5">' + esc(({ gate: '邏輯閘', ff: 'D 正反器', sr: '移位暫存器', dec: '3 對 8 解碼', sipo: '串入並出移位', piso: '並入串出移位', dc10: '十進位計數器', xcv: '匯流排收發器', cnt4: '4 位二進位計數', dec2: '雙 2 對 4 解碼', lat8: '八位鎖存／正反器', mux8: '類比多工器', brg: '橋式整流', tim: '計時器', oa: '運算放大器', cmp: '比較器', uln: '達靈頓陣列' })[sp.t] || '') + '</text>';
     sp.pins.forEach((nm, i) => {
       const px = (i + .5) / n * W, hot = outs[i] === 1, lowo = outs[i] === 0;
       o2 += '<rect x="' + (px - 2.2).toFixed(1) + '" y="' + (by + bh - 1) + '" width="4.4" height="12" rx="1.2" fill="' + (hot ? '#33D17A' : lowo ? '#7C8794' : 'url(#gd)') + '"/>';
@@ -1367,12 +1423,21 @@ class Component extends DCLogic {
     const sp = k.sp, sn = this._us && this._us[o.id]; if (!sn) return sp.nm;
     const nmv = (i) => sp.pins[i];
     if (sp.t === 'uln') { const E = A(sp.e); return '輸入 ' + sp.b.map((b, i) => (A(b) - E > 2.4 ? (i + 1) + ' ' : '')).join('').trim() + (sn.bits && sn.bits.some(v => v) ? ' 為高 → 對應的 C 腳拉到 GND' : '（輸入都是低，輸出關閉）') + ' · E 腳要接 GND，COM 接馬達／繼電器的電源（飛輪二極體）'; }
+    if (sp.t === 'brg') { const V = (i) => A(i); const d = V(2) - V(3), ac = V(0) - V(1); return '交流輸入 ' + ac.toFixed(2) + ' V · 直流輸出 + 對 − ' + d.toFixed(2) + ' V（每顆二極體壓降約 0.7 V，電流方向固定）'; }
     if (!sn.on) { const lo = sp.vmin, hi = sp.vmax; return '沒電：' + nmv(sp.vp) + ' 要 ' + lo + '～' + hi + ' V，' + nmv(sp.vn) + ' 接地（目前 ' + (sn.pw || 0).toFixed(1) + ' V）' + (sp.t === 'tim' ? ' · NE555 在 3.3 V 不能用' : ''); }
     const warn = sn.mid && Object.keys(sn.mid).length ? ' · 注意：' + Object.keys(sn.mid).map(i => nmv(+i)).join('、') + ' 腳電壓不在乾淨的高低電位內（浮接或 3.3 V 推 5 V 的 HC 都會這樣），輸出可能不穩' : '';
     if (sp.t === 'gate') return sp.gates.map((g) => nmv(g.out) + '=' + (sn.out && sn.out[g.out] ? '高' : '低')).join(' · ') + warn;
     if (sp.t === 'ff') return sp.units.map((u, i) => 'Q' + (i + 1) + '=' + (sn.out && sn.out[u.q] ? '高' : '低')).join(' · ') + ' · 時脈上升緣才會把 D 存進去' + warn;
     if (sp.t === 'sr') return (sn.out && sn.out[sp.q[0]] !== undefined ? 'QA～QH ' + sp.q.map(p => (sn.out[p] ? 1 : 0)).join('') : 'QA～QH 輸出關閉（OE 要接 GND）') + ' · 先 SRCLK 移位，再 RCLK 鎖存才會輸出' + warn;
     if (sp.t === 'dec') { const y = sp.y.findIndex(p => sn.out && sn.out[p] === 0); return (y >= 0 ? '選到 Y' + y + '（低電位）' : '沒有輸出被選到（G1 要高、G2A G2B 要低）') + warn; }
+    if (sp.t === 'xcv') return (sn.out && Object.keys(sn.out).length ? ((sn.lv[sp.dir] ? 'A → B' : 'B → A') + ' 傳送中') : '輸出關閉（OE 要接 GND）') + ' · DIR 高 = A→B，低 = B→A' + warn;
+    if (sp.t === 'cnt4') return '計數 ' + (sn.st ? sn.st.cnt : 0) + '（Q3Q2Q1Q0 = ' + (sn.st ? sn.st.cnt.toString(2).padStart(4, '0') : '0000') + '）· CP 上升緣：PE 低＝載入 D0～D3；CEP、CET 都高＝加一；MR 低＝清零' + warn;
+    if (sp.t === 'dec2') return sp.units.map((u, i) => (i + 1) + '：' + (u.y.findIndex(p => sn.out && sn.out[p] === 0) >= 0 ? '選到 Y' + u.y.findIndex(p => sn.out && sn.out[p] === 0) : '未啟用（E 要接低）')).join(' · ') + warn;
+    if (sp.t === 'lat8') return (sn.out && Object.keys(sn.out).length ? 'Q1～Q8 ' + sp.q.map(p => (sn.out[p] ? 1 : 0)).join('') : '輸出高阻（OE 要接 GND）') + (sp.lt ? ' · LE 高時 Q 跟著 D，LE 變低就鎖住' : ' · CP 上升緣把 D 存進去') + warn;
+    if (sp.t === 'mux8') return (sn.sel != null ? 'Z 接到 Y' + sn.sel : '全部斷開（E 要接低）') + ' · 導通電阻約 80 Ω（資料手冊典型值附近，非精確）· VEE 請接 GND' + warn;
+    if (sp.t === 'sipo') return 'Q0～Q7 ' + sp.q.map(p => (sn.out && sn.out[p] ? 1 : 0)).join('') + ' · CP 上升緣移入 DSA·DSB，MR 低電位清零' + warn;
+    if (sp.t === 'piso') return 'Q7=' + (sn.out && sn.out[sp.q7] ? '高' : '低') + ' · PL 低電位載入 D0～D7，PL 高、CE 低時 CP 上升緣往 Q7 移出' + warn;
+    if (sp.t === 'dc10') { const y = sp.q.findIndex(p => sn.out && sn.out[p] === 1); return '目前計到 ' + y + '（Q' + y + ' 為高）· CP0 上升緣加一（CP1 要接低），MR 高電位歸零' + warn; }
     if (sp.t === 'tim') return sp.units.map((u, i) => (sp.units.length > 1 ? '第 ' + (i + 1) + ' 組：' : '') + '輸出 ' + (sn.q && sn.q[i] ? '高' : '低') + '（閾值 ' + ((sn.vc && sn.vc[i]) || 0).toFixed(2) + ' V）').join(' · ') + ' · 週期短於約 0.2 秒時模擬會不準';
     if (sp.t === 'oa') return sp.amps.map((a, i) => (sp.amps.length > 1 ? (i + 1) + '：' : '') + '差動 ' + ((sn.vd && sn.vd[i]) || 0).toFixed(3) + ' V → 輸出 ' + ((sn.vo && sn.vo[i]) || 0).toFixed(2) + ' V').join(' · ');
     if (sp.t === 'cmp') return sp.amps.map((a, i) => (sp.amps.length > 1 ? (i + 1) + '：' : '') + (((sn.vd && sn.vd[i]) || 0) < 0 ? '輸出拉低' : '輸出高阻（要外加上拉電阻）')).join(' · ');
