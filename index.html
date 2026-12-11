@@ -1243,6 +1243,12 @@ class Component extends DCLogic {
     if (/^(?:CD)?74HC161(?!\d)/.test(z)) return HC({ t: 'cnt4', pins: ['MR', 'CP', 'D0', 'D1', 'D2', 'D3', 'CEP', 'GND', 'PE', 'CET', 'Q3', 'Q2', 'Q1', 'Q0', 'TC', 'VCC'], mr: 0, cp: 1, d: [2, 3, 4, 5], cep: 6, pe: 8, cet: 9, q: [13, 12, 11, 10], tc: 14, vp: 15, vn: 7, nm: '74HC161' });
     if (/^(?:CD)?74HC139(?!\d)/.test(z)) return HC({ t: 'dec2', pins: ['1E', '1A0', '1A1', '1Y0', '1Y1', '1Y2', '1Y3', 'GND', '2Y3', '2Y2', '2Y1', '2Y0', '2A1', '2A0', '2E', 'VCC'], units: [{ e: 0, a: [1, 2], y: [3, 4, 5, 6] }, { e: 14, a: [13, 12], y: [11, 10, 9, 8] }], vp: 15, vn: 7, nm: '74HC139' });
     if (/^(?:CD)?74HC37[34](?!\d)/.test(z)) { const lt = /373/.test(z); return HC({ t: 'lat8', lt, pins: ['OE', '1Q', '1D', '2D', '2Q', '3Q', '3D', '4D', '4Q', 'GND', lt ? 'LE' : 'CP', '5Q', '5D', '6D', '6Q', '7Q', '7D', '8D', '8Q', 'VCC'], oe: 0, clk: 10, d: [2, 3, 6, 7, 12, 13, 16, 17], q: [1, 4, 5, 8, 11, 14, 15, 18], vp: 19, vn: 9, nm: lt ? '74HC373' : '74HC374' }); }
+    if (/^(?:CD)?74HC151(?!\d)/.test(z)) return HC({ t: 'dmux8', pins: ['D3', 'D2', 'D1', 'D0', 'Y', 'W', 'G', 'GND', 'C', 'B', 'A', 'D7', 'D6', 'D5', 'D4', 'VCC'], d: [3, 2, 1, 0, 14, 13, 12, 11], s: [10, 9, 8], g: 6, y: 4, w: 5, vp: 15, vn: 7, nm: '74HC151' });
+    if (/^(?:CD)?74HC157(?!\d)/.test(z)) return HC({ t: 'dmux2', pins: ['A/B', '1A', '1B', '1Y', '2A', '2B', '2Y', 'GND', '3Y', '3B', '3A', '4Y', '4B', '4A', 'G', 'VCC'], sel: 0, g: 14, units: [{ a: 1, b: 2, y: 3 }, { a: 4, b: 5, y: 6 }, { a: 10, b: 9, y: 8 }, { a: 13, b: 12, y: 11 }], vp: 15, vn: 7, nm: '74HC157' });
+    if (/^(?:CD)?74HC174(?!\d)/.test(z)) return HC({ t: 'hff', pins: ['MR', 'Q0', 'D0', 'D1', 'Q1', 'D2', 'Q2', 'GND', 'CP', 'Q3', 'D3', 'Q4', 'D4', 'D5', 'Q5', 'VCC'], mr: 0, clk: 8, d: [2, 3, 5, 10, 12, 13], q: [1, 4, 6, 9, 11, 14], vp: 15, vn: 7, nm: '74HC174' });
+    if (/^(?:CD)?74HC163(?!\d)/.test(z)) return HC({ t: 'cnt4', sync: 1, pins: ['CLR', 'CLK', 'A', 'B', 'C', 'D', 'ENP', 'GND', 'LOAD', 'ENT', 'QD', 'QC', 'QB', 'QA', 'RCO', 'VCC'], mr: 0, cp: 1, d: [2, 3, 4, 5], cep: 6, pe: 8, cet: 9, q: [13, 12, 11, 10], tc: 14, vp: 15, vn: 7, nm: '74HC163' });
+    if (/^(?:CD)?74HC153(?!\d)/.test(z)) return HC({ t: 'dmux4', pins: ['1G', 'B', '1C3', '1C2', '1C1', '1C0', '1Y', 'GND', '2Y', '2C0', '2C1', '2C2', '2C3', 'A', '2G', 'VCC'], a: 13, b: 1, units: [{ g: 0, c: [5, 4, 3, 2], y: 6 }, { g: 14, c: [9, 10, 11, 12], y: 8 }], vp: 15, vn: 7, nm: '74HC153' });
+    if (/^(?:CD)?74HC24[04](?!\d)/.test(z)) { const inv = /240/.test(z); return HC({ t: 'buf', inv, pins: ['1OE', '1A1', '2Y4', '1A2', '2Y3', '1A3', '2Y2', '1A4', '2Y1', 'GND', '2A1', '1Y4', '2A2', '1Y3', '2A3', '1Y2', '2A4', '1Y1', '2OE', 'VCC'], units: [{ oe: 0, a: [1, 3, 5, 7], y: [17, 15, 13, 11] }, { oe: 18, a: [10, 12, 14, 16], y: [8, 6, 4, 2] }], vp: 19, vn: 9, ron: 50, nm: inv ? '74HC240' : '74HC244' }); }
     if (/^(?:CD)?74HC4051(?!\d)/.test(z)) return HC({ t: 'mux8', pins: ['Y4', 'Y6', 'Z', 'Y7', 'Y5', 'E', 'VEE', 'GND', 'S2', 'S1', 'S0', 'Y3', 'Y0', 'Y1', 'Y2', 'VCC'], s: [10, 9, 8], e: 5, z: 2, y: [12, 13, 14, 11, 0, 4, 1, 3], vp: 15, vn: 7, vmax: 10, vburn: 11, nm: '74HC4051', ron: 80, rs: 1e6, approx: 1 });
     if (/^LM741(?!\d)/.test(z)) return { t: 'oa', pins: ['OFFN1', 'IN−', 'IN+', 'V−', 'OFFN2', 'OUT', 'V+', 'NC'], amps: [{ o: 5, n: 1, p: 2 }], vp: 6, vn: 3, A: 2e4, ro: 75, vmin: 10, vmax: 36, vburn: 44, hd: 1.5, ld: 1.5, rs: 15000, nm: 'LM741' };
     if (/^(?:CD)?74HC138(?!\d)/.test(z)) return { t: 'dec', pins: ['A', 'B', 'C', 'G2A', 'G2B', 'G1', 'Y7', 'GND', 'Y6', 'Y5', 'Y4', 'Y3', 'Y2', 'Y1', 'Y0', 'VCC'], a: [0, 1, 2], g2a: 3, g2b: 4, g1: 5, y: [14, 13, 12, 11, 10, 9, 8, 6], vp: 15, vn: 7, vmin: 2, vmax: 6, vburn: 7, ron: 60, omax: .05, rs: 1e6, nm: '74HC138' };
@@ -1290,7 +1296,7 @@ class Component extends DCLogic {
     const rs = sp.rs, vp = sp.vp, vn = sp.vn;
     E.push({ t: 'R', a: P(vp), b: P(vn), r: rs, id: id + 's', nm, o, vmax: sp.vburn }); if (bnt || !sn || !sn.on) return;
     const out = (p, v, r) => E.push({ t: 'V', a: P(p), b: P(vn), v, r: r || sp.ron, id: id + 'o' + p, nm, o, omax: sp.omax });
-    if (sp.t === 'gate' || sp.t === 'ff' || sp.t === 'sr' || sp.t === 'dec' || sp.t === 'sipo' || sp.t === 'piso' || sp.t === 'dc10' || sp.t === 'xcv' || sp.t === 'cnt4' || sp.t === 'dec2' || sp.t === 'lat8' || sp.t === 'mux8' || sp.t === 'bcd') {
+    if (sp.t === 'gate' || sp.t === 'ff' || sp.t === 'sr' || sp.t === 'dec' || sp.t === 'sipo' || sp.t === 'piso' || sp.t === 'dc10' || sp.t === 'xcv' || sp.t === 'cnt4' || sp.t === 'dec2' || sp.t === 'lat8' || sp.t === 'mux8' || sp.t === 'bcd' || sp.t === 'dmux8' || sp.t === 'dmux2' || sp.t === 'hff' || sp.t === 'dmux4' || sp.t === 'buf') {
       (sn.ins || []).forEach(i => { E.push({ t: 'R', a: P(i), b: P(vp), r: 2e7, id: id + 'u' + i, nm, o }); E.push({ t: 'R', a: P(i), b: P(vn), r: 2e7, id: id + 'w' + i, nm, o }); });
       if (sp.t === 'mux8' && sn.sel != null) E.push({ t: 'R', a: P(sp.z), b: P(sp.y[sn.sel]), r: sp.ron, id: id + 'x', nm, o });
       const vc = sn.pw; Object.keys(sn.out || {}).forEach(k => { const v = sn.out[k]; if (v === 0 || v === 1) out(+k, v ? vc - (sp.voh || 0) : 0); });
@@ -1336,6 +1342,11 @@ class Component extends DCLogic {
     else if (sp.t === 'dec2') sp.units.forEach(u => ins.push(u.e, ...u.a));
     else if (sp.t === 'lat8') ins.push(sp.oe, sp.clk, ...sp.d);
     else if (sp.t === 'mux8') ins.push(...sp.s, sp.e);
+    else if (sp.t === 'dmux8') ins.push(...sp.d, ...sp.s, sp.g);
+    else if (sp.t === 'dmux2') ins.push(sp.sel, sp.g, ...sp.units.flatMap(u => [u.a, u.b]));
+    else if (sp.t === 'dmux4') ins.push(sp.a, sp.b, ...sp.units.flatMap(u => [u.g, ...u.c]));
+    else if (sp.t === 'buf') ins.push(...sp.units.flatMap(u => [u.oe, ...u.a]));
+    else if (sp.t === 'hff') ins.push(sp.mr, sp.clk, ...sp.d);
     else if (sp.t === 'bcd') ins.push(...sp.a, sp.lt, sp.bi, sp.le);
     const hi = pw * (sp.sch ? .555 : .55), lo = pw * (sp.sch ? .355 : .45), vil = pw * .3, vih = pw * .7;
     if (sp.t === 'tim') {
@@ -1359,6 +1370,11 @@ class Component extends DCLogic {
       else if (sp.t === 'dec2') sp.units.forEach(u => { const en = !g(u.e), ad = g(u.a[0]) + 2 * g(u.a[1]); u.y.forEach((p, k) => { out[p] = en && ad === k ? 0 : 1; }); });
       else if (sp.t === 'lat8') { if (!g(sp.oe)) sp.q.forEach((p, k) => { out[p] = st.sh[k]; }); }
       else if (sp.t === 'mux8') { sn.sel = g(sp.e) ? null : g(sp.s[0]) + 2 * g(sp.s[1]) + 4 * g(sp.s[2]); }
+      else if (sp.t === 'dmux8') { const y = g(sp.g) ? 0 : g(sp.d[g(sp.s[0]) + 2 * g(sp.s[1]) + 4 * g(sp.s[2])]); out[sp.y] = y; out[sp.w] = y ? 0 : 1; }
+      else if (sp.t === 'dmux2') sp.units.forEach(u => { out[u.y] = g(sp.g) ? 0 : g(g(sp.sel) ? u.b : u.a); });
+      else if (sp.t === 'dmux4') sp.units.forEach(u => { out[u.y] = g(u.g) ? 0 : g(u.c[g(sp.a) + 2 * g(sp.b)]); });
+      else if (sp.t === 'buf') sp.units.forEach(u => { if (!g(u.oe)) u.a.forEach((p, k) => { out[u.y[k]] = sp.inv ? (g(p) ? 0 : 1) : g(p); }); });
+      else if (sp.t === 'hff') sp.q.forEach((p, k) => { out[p] = st.sh[k] ? 1 : 0; });
       else if (sp.t === 'bcd') {
         const SEG = ['1111110', '0110000', '1101101', '1111001', '0110011', '1011011', '0011111', '1110000', '1111111', '1110011'], code = sp.a.reduce((x, p, k) => x | (g(p) << k), 0);
         if (!g(sp.le) || st.code === undefined) st.code = code;
@@ -1381,8 +1397,12 @@ class Component extends DCLogic {
         if (!g(sp.pl)) st.sh = sp.d.map(g);
       }
       if (sp.t === 'cnt4') {
-        if (!g(sp.mr)) st.cnt = 0;
-        else if (i === sp.cp && v === 1 && old !== 1) { if (!g(sp.pe)) st.cnt = sp.d.reduce((a, p, k) => a | (g(p) << k), 0); else if (g(sp.cep) && g(sp.cet)) st.cnt = (st.cnt + 1) & 15; }
+        if (!sp.sync && !g(sp.mr)) st.cnt = 0;
+        else if (i === sp.cp && v === 1 && old !== 1) { if (sp.sync && !g(sp.mr)) st.cnt = 0; else if (!g(sp.pe)) st.cnt = sp.d.reduce((a, p, k) => a | (g(p) << k), 0); else if (g(sp.cep) && g(sp.cet)) st.cnt = (st.cnt + 1) & 15; }
+      }
+      if (sp.t === 'hff') {
+        if (!g(sp.mr)) st.sh.fill(0);
+        else if (i === sp.clk && v === 1 && old !== 1) sp.d.forEach((p, k) => { st.sh[k] = g(p); });
       }
       if (sp.t === 'lat8') {
         if (!sp.lt && i === sp.clk && v === 1 && old !== 1) st.sh = sp.d.map(g);
@@ -1408,7 +1428,7 @@ class Component extends DCLogic {
     if (sp.t === 'piso' && !g(sp.pl)) st.sh = sp.d.map(g);
     if (sp.t === 'sipo' && !g(sp.clr)) st.sh.fill(0);
     if (sp.t === 'dc10' && g(sp.mr)) st.cnt = 0;
-    if (sp.t === 'cnt4' && !g(sp.mr)) st.cnt = 0;
+    if (sp.t === 'cnt4' && !sp.sync && !g(sp.mr)) st.cnt = 0;
     if (sp.t === 'lat8' && sp.lt && g(sp.clk)) st.sh = sp.d.map(g);
     calc(); R.us.push(sn);
   }
@@ -1448,9 +1468,14 @@ class Component extends DCLogic {
     if (sp.t === 'sr') return (sn.out && sn.out[sp.q[0]] !== undefined ? 'QA～QH ' + sp.q.map(p => (sn.out[p] ? 1 : 0)).join('') : 'QA～QH 輸出關閉（OE 要接 GND）') + ' · 先 SRCLK 移位，再 RCLK 鎖存才會輸出' + warn;
     if (sp.t === 'dec') { const y = sp.y.findIndex(p => sn.out && sn.out[p] === 0); return (y >= 0 ? '選到 Y' + y + '（低電位）' : '沒有輸出被選到（G1 要高、G2A G2B 要低）') + warn; }
     if (sp.t === 'xcv') return (sn.out && Object.keys(sn.out).length ? ((sn.lv[sp.dir] ? 'A → B' : 'B → A') + ' 傳送中') : '輸出關閉（OE 要接 GND）') + ' · DIR 高 = A→B，低 = B→A' + warn;
-    if (sp.t === 'cnt4') return '計數 ' + (sn.st ? sn.st.cnt : 0) + '（Q3Q2Q1Q0 = ' + (sn.st ? sn.st.cnt.toString(2).padStart(4, '0') : '0000') + '）· CP 上升緣：PE 低＝載入 D0～D3；CEP、CET 都高＝加一；MR 低＝清零' + warn;
+    if (sp.t === 'cnt4') return '計數 ' + (sn.st ? sn.st.cnt : 0) + '（Q3Q2Q1Q0 = ' + (sn.st ? sn.st.cnt.toString(2).padStart(4, '0') : '0000') + '）· CP 上升緣：PE 低＝載入 D0～D3；CEP、CET 都高＝加一；' + (sp.sync ? 'CLR 低＝在下一個 CLK 上升緣才清零（同步）' : 'MR 低＝立刻清零') + warn;
     if (sp.t === 'dec2') return sp.units.map((u, i) => (i + 1) + '：' + (u.y.findIndex(p => sn.out && sn.out[p] === 0) >= 0 ? '選到 Y' + u.y.findIndex(p => sn.out && sn.out[p] === 0) : '未啟用（E 要接低）')).join(' · ') + warn;
     if (sp.t === 'lat8') return (sn.out && Object.keys(sn.out).length ? 'Q1～Q8 ' + sp.q.map(p => (sn.out[p] ? 1 : 0)).join('') : '輸出高阻（OE 要接 GND）') + (sp.lt ? ' · LE 高時 Q 跟著 D，LE 變低就鎖住' : ' · CP 上升緣把 D 存進去') + warn;
+    if (sp.t === 'dmux4') return '選 C' + ((sn.lv && sn.lv[sp.a] ? 1 : 0) + 2 * (sn.lv && sn.lv[sp.b] ? 1 : 0)) + ' · 1Y = ' + (sn.out && sn.out[sp.units[0].y] ? '高' : '低') + '、2Y = ' + (sn.out && sn.out[sp.units[1].y] ? '高' : '低') + ' · 1G、2G 要接低才會輸出（高時該組輸出低）' + warn;
+    if (sp.t === 'buf') return (sp.inv ? '反相' : '同相') + '緩衝器 · ' + sp.units.map((u, i) => 'OE' + (i + 1) + (sn.out && Object.keys(sn.out).some(k => u.y.includes(+k)) ? ' 已啟用（輸出 ' + u.y.map(p => (sn.out[p] ? 1 : 0)).join('') + '）' : ' 為高 → 輸出高阻')).join('、') + ' · OE 低電位才會輸出，不用的輸入要接高或低' + warn;
+    if (sp.t === 'dmux8') return '選到 D' + (sn.ins && sn.lv ? ((sn.lv[sp.s[0]] ? 1 : 0) + 2 * (sn.lv[sp.s[1]] ? 1 : 0) + 4 * (sn.lv[sp.s[2]] ? 1 : 0)) : 0) + ' · Y = ' + (sn.out && sn.out[sp.y] ? '高' : '低') + '，W = 反相 · G 要接低才會輸出（G 高時 Y 低、W 高）' + warn;
+    if (sp.t === 'dmux2') return '選 ' + (sn.lv && sn.lv[sp.sel] ? 'B' : 'A') + ' 組 · 四個輸出 1Y～4Y = ' + sp.units.map(u => (sn.out && sn.out[u.y] ? 1 : 0)).join('') + ' · G 要接低才會輸出（G 高時全部為低）' + warn;
+    if (sp.t === 'hff') return 'Q0～Q5 = ' + sp.q.map(p => (sn.out && sn.out[p] ? 1 : 0)).join('') + ' · CP 上升緣把 D 存進 Q · MR 低電位全部歸零（不用時接高電位）· 模擬剛通電時 Q 先當作 0（真實晶片通電時不確定）' + warn;
     if (sp.t === 'mux8') return (sn.sel != null ? 'Z 接到 Y' + sn.sel : '全部斷開（E 要接低）') + ' · 導通電阻約 80 Ω（資料手冊典型值附近，非精確）· VEE 請接 GND' + warn;
     if (sp.t === 'sipo') return 'Q0～Q7 ' + sp.q.map(p => (sn.out && sn.out[p] ? 1 : 0)).join('') + ' · CP 上升緣移入 DSA·DSB，MR 低電位清零' + warn;
     if (sp.t === 'piso') return 'Q7=' + (sn.out && sn.out[sp.q7] ? '高' : '低') + ' · PL 低電位載入 D0～D7，PL 高、CE 低時 CP 上升緣往 Q7 移出' + warn;
