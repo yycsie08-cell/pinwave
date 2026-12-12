@@ -597,6 +597,10 @@ class Component extends DCLogic {
   /* 由名稱判斷元件種類。回傳 null 代表目前沒有電路行為 */
   partKind(o, it, z, cat) {
     const has = (re) => re.test(z);
+    // ---- 紅外線接收頭（VS1838B／TSOP4838：1=OUT 2=GND 3=VCC，面對圓頂由左到右；KY-022：S／+／−）與遙控器 ----
+    if (/^(IR 接收 VS1838B|IR 接收 TSOP4838)$/.test(z)) return { kind: 'IRRX', pins: ['OUT', 'GND', 'VCC'], ix: { out: 0, gnd: 1, vcc: 2 } };
+    if (/^(IR 接收模組 KY-022|紅外線接收模組)$/.test(z)) return { kind: 'IRRX', pins: ['S', '+', '−'], ix: { out: 0, vcc: 1, gnd: 2 } };
+    if (/^IR 遙控器/.test(z)) { const n44 = /44/.test(z); return { kind: 'IRTX', pins: [], n44, lv: { lab: '按鍵（0 = 沒按）', min: 0, max: n44 ? 44 : 21, def: 0, unit: ' 號' } }; }
     // ---- 電阻類 ----
     if (cat === '電阻、電容、電感') {
       if (has(/^(電阻 1\/4W|金屬膜電阻|大功率電阻)$/)) return { kind: 'R', pins: ['1', '2'] };
@@ -768,6 +772,7 @@ class Component extends DCLogic {
     const vcc = (i, g) => (mv[o.id] || 0);
     const K = ki.kind;
     if (K === 'R') E.push({ t: 'R', a: P(0), b: P(1), r: Math.max(.01, o.val || 1000), id, nm, o });
+    else if (K === 'IRRX') { const ix = ki.ix; E.push({ t: 'R', a: P(ix.out), b: P(ix.vcc), r: 30000, id: id + 'u', nm, o }); E.push({ t: 'R', a: P(ix.vcc), b: P(ix.gnd), r: 12500, id: id + 's', nm, o }); }
     else if (K === 'POT') { const R = Math.max(1, o.val || 10000), p = this.partLv(o, ki) / 100; E.push({ t: 'R', a: P(0), b: P(1), r: Math.max(.5, R * p), id: id + 'a', nm, o }); E.push({ t: 'R', a: P(1), b: P(2), r: Math.max(.5, R * (1 - p)), id: id + 'b', nm, o }); }
     else if (K === 'SENR') { const l = this.partLv(o, ki); const R = ki.sens === 'ldr' ? 1e6 * Math.pow(1e-3, l / 100) : 10000 * Math.exp(3950 * (1 / (l + 273.15) - 1 / 298.15)); E.push({ t: 'R', a: P(0), b: P(1), r: Math.max(1, R), id, nm, o }); }
     else if (K === 'KPAD') { [this.partLv(o, ki), this.partLv2(o, ki)].forEach((n, qi) => { const kk = ki.keys[n - 1]; if (kk) E.push({ t: 'R', a: P(kk[0]), b: P(kk[1]), r: .05, id: id + 'k' + qi, nm, o }); }); }
@@ -929,6 +934,15 @@ class Component extends DCLogic {
   }
 
   /* 超音波／DHT：把「這個元件的訊號腳在哪條線上」登記給 MCU 模擬（R.us），MCU 的 digitalWrite / pulseIn / DHT 函式庫就能找到它 */
+  /* 21 鍵 Arduino 套件遙控器（NEC，位址 0x00）：按鍵順序＝實體排列由上到下、由左到右 */
+  irKeyName(n, n44) {
+    if (n44) return '第 ' + n + ' 鍵';
+    return ['CH−', 'CH', 'CH+', '|◀◀', '▶▶|', '▶❙❙', 'VOL−', 'VOL+', 'EQ', '0', '100+', '200+', '1', '2', '3', '4', '5', '6', '7', '8', '9'][n - 1] || ('第 ' + n + ' 鍵');
+  }
+  irCode(n, n44) {
+    const T = [0x45, 0x46, 0x47, 0x44, 0x40, 0x43, 0x07, 0x15, 0x09, 0x16, 0x19, 0x0D, 0x0C, 0x18, 0x5E, 0x08, 0x1C, 0x5A, 0x42, 0x52, 0x4A];
+    return { addr: 0, cmd: n44 ? (n - 1) & 255 : (T[n - 1] === undefined ? 0 : T[n - 1]) };
+  }
   partSense(o, ki, s, f, vOf, A, burnt) {
     const R = this._mr && this._mr.base; if (!R) return;
     const U = (this._us || (this._us = {})), sn = U[o.id] || (U[o.id] = { tHigh: null, fire: null });
@@ -940,6 +954,11 @@ class Component extends DCLogic {
       const r = ki.r, pw = vOf(A(r.vcc)) - vOf(A(r.gnd)), on = pw >= ki.vmin && pw <= ki.vmax && !burnt['o' + o.id];
       Object.assign(sn, { k: 'np', on, o, ki, dnet: f(A(r.din)), onet: r.dout >= 0 ? f(A(r.dout)) : null, pw });
       const px = this.npData(sn, R); sn.cur = 0; if (on && px) { let I = 0; for (let i = 0; i < px.n; i++) { const c = px.buf[i]; I += (((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255)) / 255 * .02 + .001; } sn.cur = Math.max(.0005, I); }
+    } else if (ki.kind === 'IRRX') {
+      const pw = vOf(A(ki.ix.vcc)) - vOf(A(ki.ix.gnd));
+      Object.assign(sn, { k: 'irrx', o, on: pw >= 2.5 && pw <= 5.5 && !burnt['o' + o.id], onet: f(A(ki.ix.out)), pw });
+    } else if (ki.kind === 'IRTX') {
+      Object.assign(sn, { k: 'irtx', o, on: true, key: this.partLv(o, ki), n44: ki.n44 });
     } else if (ki.kind === 'KPAD') {
       const dn = [this.partLv(o, ki), this.partLv2(o, ki)].filter((n) => n > 0 && ki.keys[n - 1]);
       Object.assign(sn, { k: 'kpad', on: !burnt['o' + o.id], nets: ki.pins.map((x, i) => f(A(i))), down: dn.map((n) => ({ n, a: f(A(ki.keys[n - 1][0])), b: f(A(ki.keys[n - 1][1])), ch: ki.labels[n - 1] })) });
@@ -1053,6 +1072,8 @@ class Component extends DCLogic {
     if (SIM.burnt[id]) return '燒掉了';
     const lv = k.lv ? this.partLv(o, k) : 0, ls = k.lv ? (k.lv.lab + ' ' + lv + k.lv.unit) : '';
     switch (k.kind) {
+      case 'IRTX': { const kn = this.partLv(o, k); return kn > 0 ? '按下：' + this.irKeyName(kn, k.n44) + (k.n44 ? '（模擬器自訂編碼，不是實體 44 鍵遙控器的真實碼）' : '（NEC 位址 0x00，指令 0x' + this.irCode(kn, k.n44).cmd.toString(16).toUpperCase().padStart(2, '0') + '）') : '沒有按鍵被按下（拉滑桿選按鍵；要再按同一鍵，先拉回 0）'; }
+      case 'IRRX': { const pw = A(k.ix.vcc) - A(k.ix.gnd); return pw < 2.5 ? '沒電（VCC 要 2.5–5.5 V）' : pw > 5.5 ? '電壓太高（超過 5.5 V）' : '有電，等待遙控器訊號 · 輸出 ' + (A(k.ix.out) - A(k.ix.gnd)).toFixed(2) + ' V（平常是高電位）'; }
       case 'KPAD': { const dn = [this.partLv(o, k), this.partLv2(o, k)].filter((n) => n > 0); return dn.length ? '按下：' + dn.map((n) => '「' + k.labels[n - 1] + '」').join(' + ') : '沒有按鍵被按下 · ' + k.rows + ' 列 × ' + k.cols + ' 行 · 建議用 Keypad 函式庫；自己掃描時換列後要等 50 ms 以上（電路每 40 ms 更新一次）'; }
       case 'POT': return ls + ' · 1→W ' + (A(0) - A(1)).toFixed(2) + ' V · W→2 ' + (A(1) - A(2)).toFixed(2) + ' V';
       case 'SENR': { const R = (SIM.cur[id] ? Math.abs(d / SIM.cur[id]) : 0); return ls + (R ? ' · 電阻約 ' + this.fmtOhm(Math.round(R)) : ''); }
@@ -2618,7 +2639,7 @@ class Component extends DCLogic {
         if (ki.kind === 'AMOD' || ki.kind === 'JOY' || ki.kind === 'AACC' || ki.kind === 'SHARP') this._mv[o.id] = vOf(A(ki.r.vcc)) - vOf(A(ki.r.gnd));
         else if (ki.kind === 'TSENS') this._mv[o.id] = vOf(A(0)) - vOf(A(2));
         else if (ki.kind === 'DSP' || ki.kind === 'IC' || ki.kind === 'SEN') this.partSense(o, ki, s, f, vOf, A, burnt);
-        else if (ki.kind === 'ULTRA' || ki.kind === 'DHT' || ki.kind === 'NEOP' || ki.kind === 'ULNB' || ki.kind === 'HBR' || ki.kind === 'STEPD' || ki.kind === 'STEPM' || ki.kind === 'STEPB' || ki.kind === 'KPAD') this.partSense(o, ki, s, f, vOf, A, burnt);
+        else if (ki.kind === 'ULTRA' || ki.kind === 'DHT' || ki.kind === 'NEOP' || ki.kind === 'ULNB' || ki.kind === 'HBR' || ki.kind === 'STEPD' || ki.kind === 'STEPM' || ki.kind === 'STEPB' || ki.kind === 'KPAD' || ki.kind === 'IRRX' || ki.kind === 'IRTX') this.partSense(o, ki, s, f, vOf, A, burnt);
         else if (ki.kind === 'CAP') { const v = vOf(A(0)) - vOf(A(1)); this._cv[o.id] = burnt['o' + o.id] ? 0 : v; }
         else if (ki.kind === 'SERVO') { const pin = this.partMcuPin(s, f, A(2)); let an = 90; if (pin) { if (pin.servo != null) an = pin.servo; else if (pin.pwm != null) an = Math.max(0, Math.min(180, (pin.pwm * 20000 - 500) / 1900 * 180)); } partSt[o.id] = { ang: an, drv: !!pin }; }
         else if (ki.kind === 'BUZ') partSt[o.id] = { snd: (vOf(A(0)) - vOf(A(1))) > 2.5 && !burnt['o' + o.id] };
@@ -3922,6 +3943,45 @@ class Component extends DCLogic {
     this.senLibs({ R, P, pe, RE, libs, dconsts, wbus, wbegin, wfind });
     objs.SPI = { self: { __lib: 'SPI' }, r: { transfer: 'byte' }, m: { begin: () => { }, end: () => { }, beginTransaction: () => { }, endTransaction: () => { }, setBitOrder: () => { }, setDataMode: () => { }, setClockDivider: () => { }, transfer: (s, a) => 0 } };
     const nt = this.mcuNet(id, R, ctx, P, pe, RE); Object.assign(libs, nt.libs); Object.assign(objs, nt.objs); ctx.netConsts = nt.consts;
+    /* ---------- 紅外線 IR：IRremoteESP8266（IRrecv／decode_results／IRsend）與 Arduino-IRremote 4.x（IrReceiver／IrSender）。只支援 NEC 接收 ---------- */
+    R.irRx = []; R.irSeen = {};
+    const rev8 = (x) => { let r = 0; for (let i = 0; i < 8; i++) if (x & (1 << i)) r |= 1 << (7 - i); return r; };
+    const necVal = (ad, cm) => (((rev8(ad & 255) << 24) | (rev8(~ad & 255) << 16) | (rev8(cm & 255) << 8) | rev8(~cm & 255)) >>> 0);
+    const necRaw = (ad, cm) => ((((~cm & 255) << 24) | ((cm & 255) << 16) | ((~ad & 255) << 8) | (ad & 255)) >>> 0);
+    R.irTick = () => {
+      if (!R.irRx.length) return; const us = R.us || [];
+      us.filter((u) => u.k === 'irtx' && u.on).forEach((u) => {
+        const key = u.key | 0, prev = R.irSeen[u.o.id]; R.irSeen[u.o.id] = key;
+        if (prev === undefined || !key || key === prev) return;
+        const c = D.irCode(key, u.n44);
+        R.irRx.forEach((r) => { if (!r.en) return; const nn = nOf(r.pin); if (nn === null || nn === undefined) return; if (us.find((x) => x.k === 'irrx' && x.on && x.onet === nn)) r.q.push({ ad: c.addr, cm: c.cmd }); });
+      });
+    };
+    const irReg = (s, pin, ln) => { if (pin !== undefined && pin !== null && pin >= 0) { pe(pin, ln); s.pin = pin; } s.en = 1; if (!R.irRx.includes(s)) R.irRx.push(s); };
+    libs.IRrecv = { ctor: (a, rt, ln) => { const pin = a[0] | 0; pe(pin, ln); return { __lib: 'IRrecv', pin, en: 0, q: [] }; }, m: {
+      enableIRIn: (s, a, t, ln) => { irReg(s, s.pin, ln); }, disableIRIn: (s) => { s.en = 0; }, resume: () => { }, setTolerance: () => { }, setUnknownThreshold: () => { },
+      decode: (s, a, t, ln) => {
+        if (!s.en) return 0; if (!s.q.length) return 0; const e = s.q.shift(); const st = a[0] && a[0].a ? a[0].a[a[0].i] : null;
+        if (!st) throw RE('decode(&results)：括號裡要放 &results（decode_results 變數的位址）', ln);
+        st.decode_type = 3; st.value = necVal(e.ad, e.cm); st.bits = 32; st.address = e.ad; st.command = e.cm; st.repeat = 0; st.overflow = 0; return 1;
+      } }, r: { enableIRIn: 'void', disableIRIn: 'void', resume: 'void', decode: 'bool', setTolerance: 'void', setUnknownThreshold: 'void' } };
+    const irTx = { begin: () => { }, enableIROut: () => { }, space: () => { }, mark: () => { } };
+    ['sendNEC', 'sendSony', 'sendRC5', 'sendRC6', 'sendSamsung', 'sendLG', 'sendJVC', 'sendPanasonic', 'sendRaw', 'sendWhynter', 'sendNikai', 'sendCOOLIX', 'sendDaikin', 'sendGree'].forEach((n) => { irTx[n] = () => 0; });
+    libs.IRsend = { ctor: (a, rt, ln) => { const pin = a[0] | 0; if (a.length) pe(pin, ln); return { __lib: 'IRsend', pin }; }, m: irTx, r: Object.keys(irTx).reduce((o, k) => { o[k] = 'void'; return o; }, {}) };
+    const irLast = { v: null };
+    const irHex = (x) => '0x' + (x >>> 0).toString(16).toUpperCase();
+    const irRecvObj = { __lib: 'IrReceiver', pin: -1, en: 0, q: [] };
+    objs.IrReceiver = { self: irRecvObj, r: { begin: 'void', decode: 'bool', resume: 'void', start: 'void', stop: 'void', restartAfterSend: 'void', isIdle: 'bool', printIRResultShort: 'void', printIRSendUsage: 'void', enableIRIn: 'void' }, m: {
+      begin: (s, a, t, ln) => { irReg(s, a.length ? a[0] | 0 : -1, ln); }, enableIRIn: (s, a, t, ln) => { irReg(s, a.length ? a[0] | 0 : -1, ln); },
+      decode: (s) => { if (!s.en || !s.q.length) return 0; irLast.v = s.q.shift(); return 1; },
+      resume: () => { }, start: (s) => { s.en = 1; }, stop: (s) => { s.en = 0; }, restartAfterSend: () => { }, isIdle: () => 1,
+      printIRResultShort: () => { const e = irLast.v; if (e) { R.ser.out += 'Protocol=NEC Address=' + irHex(e.ad) + ' Command=' + irHex(e.cm) + ' Raw-Data=' + irHex(necRaw(e.ad, e.cm)) + ' 32 bits LSB first\n'; R.dirty = 1; } },
+      printIRSendUsage: () => { const e = irLast.v; if (e) { R.ser.out += 'Send with: IrSender.sendNEC(' + irHex(e.ad) + ', ' + irHex(e.cm) + ', <numberOfRepeats>);\n'; R.dirty = 1; } } } };
+    objs.IrSender = { self: { __lib: 'IrSender' }, r: { begin: 'void', sendNEC: 'void', sendRaw: 'void', sendSony: 'void', sendSamsung: 'void', sendRC5: 'void', sendRC6: 'void', sendLG: 'void', sendJVC: 'void', sendPanasonic: 'void', setSendPin: 'void', enableIROut: 'void' }, m: { begin: () => { }, sendNEC: () => 0, sendRaw: () => 0, sendSony: () => 0, sendSamsung: () => 0, sendRC5: () => 0, sendRC6: () => 0, sendLG: () => 0, sendJVC: () => 0, sendPanasonic: () => 0, setSendPin: () => { }, enableIROut: () => { } } };
+    /* IrReceiver.decodedIRData.xxx 會在編譯前被改寫成 __ir.get("xxx") */
+    objs.__ir = { self: { __lib: '__ir' }, r: { get: 'ulong' }, m: { get: (s, a) => { const e = irLast.v; if (!e) return 0; switch (String(a[0])) { case 'command': return e.cm; case 'address': return e.ad; case 'decodedRawData': return necRaw(e.ad, e.cm); case 'protocol': return 8; case 'flags': return 0; case 'numberOfBits': return 32; default: return 0; } } } };
+    Object.assign(dconsts, { ENABLE_LED_FEEDBACK: 1, DISABLE_LED_FEEDBACK: 0, USE_DEFAULT_FEEDBACK_LED_PIN: 0, IRDATA_FLAGS_IS_REPEAT: 1, kRecvPin: undefined });
+    delete dconsts.kRecvPin;
     return { libs, objs, dconsts };
   }
   /* ---- 啟動／停止 ---- */
@@ -3970,6 +4030,7 @@ class Component extends DCLogic {
       });
       if (!R.alive) return;
       try {
+        if (R.irTick) R.irTick();
         if (R.en && R.en.q.length && R.prog && !R.vm) {
           const due = R.en.q.filter((e) => e.t <= R.vt); R.en.q = R.en.q.filter((e) => e.t > R.vt);
           const bytes = (str) => str.split(':').map((h) => parseInt(h, 16));
@@ -5210,6 +5271,22 @@ class Component extends DCLogic {
         const pre = lex('struct sensors_vec_t { float x; float y; float z; int status; }; struct sensors_event_t { int version; int sensor_id; int type; int timestamp; sensors_vec_t acceleration; sensors_vec_t magnetic; sensors_vec_t orientation; sensors_vec_t gyro; float temperature; float relative_humidity; float pressure; float light; float distance; float current; float voltage; float altitude; };', 0).filter(t => t.t !== 'eof');
         toks = pre.concat(toks);
       }
+      /* 紅外線：IrReceiver.decodedIRData.xxx → __ir.get("xxx")；printIRxxx(&Serial) → printIRxxx()；補 decode_results；NEC／UNKNOWN 常數隨函式庫版本不同 */
+      if (/\bIrReceiver\b|\bIrSender\b|\bdecode_results\b|\bIRrecv\b|\bIRsend\b/.test(src)) {
+        const espStyle = /\bdecode_results\b|IRremoteESP8266/.test(src);
+        if (host.consts) { host.consts.NEC = espStyle ? 3 : 8; host.consts.UNKNOWN = espStyle ? -1 : 0; }
+        const out = [];
+        for (let i = 0; i < toks.length; i++) {
+          const t = toks[i], g = (k) => toks[i + k];
+          if (t.t === 'id' && t.v === 'IrReceiver' && g(1) && g(1).v === '.' && g(2) && g(2).v === 'decodedIRData' && g(3) && g(3).v === '.' && g(4) && g(4).t === 'id') {
+            out.push({ t: 'id', v: '__ir', ln: t.ln }, { t: 'op', v: '.', ln: t.ln }, { t: 'id', v: 'get', ln: t.ln }, { t: 'op', v: '(', ln: t.ln }, { t: 'str', v: g(4).v, ln: t.ln }, { t: 'op', v: ')', ln: t.ln }); i += 4; continue;
+          }
+          if (t.t === 'id' && /^printIR/.test(t.v) && g(1) && g(1).v === '(' && g(2) && g(2).v === '&' && g(3) && g(3).t === 'id' && g(4) && g(4).v === ')') { out.push(t, g(1), g(4)); i += 4; continue; }
+          out.push(t);
+        }
+        toks = out;
+        if (/\bdecode_results\b/.test(src) && !/\b(struct|class|typedef)\s+decode_results\b/.test(src)) toks = lex('struct decode_results { int decode_type; unsigned long long value; uint16_t bits; uint16_t address; uint16_t command; bool repeat; bool overflow; };', 0).filter(t => t.t !== 'eof').concat(toks);
+      }
       /* time.h 的 struct tm：程式沒自己定義時補一個內建的 */
       if (/\btm\b/.test(src) && !/\b(struct|class)\s+tm\s*\{/.test(src)) { toks = lex('struct tm { int tm_sec; int tm_min; int tm_hour; int tm_mday; int tm_mon; int tm_year; int tm_wday; int tm_yday; int tm_isdst; };', 0).concat(toks); }
       if (/\besp_now_/.test(src)) { const defs = ['esp_now_peer_info_t { uint8_t peer_addr[6]; uint8_t lmk[16]; uint8_t channel; int ifidx; bool encrypt; int priv; };', 'esp_now_recv_info_t { uint8_t* src_addr; uint8_t* des_addr; int rx_ctrl; };', 'wifi_tx_info_t { uint8_t* des_addr; uint8_t* src_addr; };'].filter((d) => !new RegExp('\\b(struct|class|typedef)\\s+' + d.split(' ')[0] + '\\b').test(src)); if (defs.length) toks = lex(defs.map((d) => 'struct ' + d).join(' '), 0).concat(toks); }
@@ -5753,6 +5830,9 @@ class Component extends DCLogic {
       }
       ['strcpy', 'strlen', 'strcmp', 'strncpy', 'strcat', 'strncmp', 'strstr', 'strchr', 'strcasecmp', 'strncat', 'sprintf', 'snprintf', 'printf'].forEach((nm) => { if (BF[nm] && !BF[nm + '_P']) BF[nm + '_P'] = BF[nm]; });
       def('temperatureRead', 'float', () => 42.8);
+      def('serialPrintUint64', 'void', (a, t, ln) => { const ob = objs.Serial; ob.m.print(ob.self, [Math.floor(Number(a[0])).toString(a.length > 1 ? a[1] : 10).toUpperCase()], [STR], ln); return 0; });
+      def('uint64ToString', 'str', (a) => Math.floor(Number(a[0])).toString(a.length > 1 ? a[1] : 10).toUpperCase());
+      def('typeToString', 'str', (a) => (a[0] === 3 ? 'NEC' : 'UNKNOWN'));
       def('to_string', 'str', (a, t) => (t[0] && t[0].k === 'float' ? Number(a[0]).toFixed(6) : toS(a[0], t[0])));
       def('stoi stol stoll', 'long', (a, t) => { const x = parseInt(typeof a[0] === 'string' ? a[0] : toS(a[0], t[0]), 10); if (isNaN(x)) throw RE('stoi：這個字串不是數字（C++ 會丟出 invalid_argument）', 0); return x; });
       def('stof stod', 'double', (a, t) => { const x = parseFloat(typeof a[0] === 'string' ? a[0] : toS(a[0], t[0])); if (isNaN(x)) throw RE('stof：這個字串不是數字', 0); return x; });
