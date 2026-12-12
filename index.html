@@ -629,6 +629,18 @@ class Component extends DCLogic {
       if (has(/^LED 模組 2 腳/)) return { kind: 'LEDM', pins: ['+', '−'], ci: 0, two: 1 };
       if (!/^(WS2812|NeoPixel|SK6812|WS2813|WS2815|TM1637 四位顯示|點矩陣 MAX7219)/.test(z)) return null;
     }
+    // ---- 矩陣／薄膜鍵盤（行列掃描；用滑桿指定按下哪個鍵）----
+    { const kp = /^(矩陣鍵盤|薄膜鍵盤) (\d)×(\d)$/.exec(z); if (kp) {
+      const T = { '矩陣鍵盤 3×4': [4, 3], '矩陣鍵盤 4×4': [4, 4], '矩陣鍵盤 2×2': [2, 2], '薄膜鍵盤 4×4': [4, 4], '薄膜鍵盤 3×4': [4, 3], '薄膜鍵盤 1×4': [1, 4] }[z];
+      if (T) {
+        const rows = T[0], cols = T[1], nk = rows * cols;
+        const LB = rows === 4 && cols === 4 ? '123A456B789C*0#D' : rows === 4 && cols === 3 ? '123456789*0#' : '123456789ABCDEFG'.slice(0, nk).replace(/./g, (c, i) => String(i + 1));
+        const lv = { lab: '按下的按鍵（0 = 沒按；由左到右、由上到下數）', min: 0, max: nk, def: 0, unit: ' 號' }, lv2 = { lab: '同時按下的第二個鍵（0 = 沒有）', min: 0, max: nk, def: 0, unit: ' 號' };
+        if (rows === 1) return { kind: 'KPAD', pins: ['1（接按鍵 2）', '2（接按鍵 1）', '3（接按鍵 4）', '4（接按鍵 3）', '5 共同腳'], keys: [[1, 4], [0, 4], [3, 4], [2, 4]], labels: '1234', rows: 1, cols: 4, lv, lv2 };
+        const pins = []; for (let i = 1; i <= rows; i++) pins.push('R' + i); for (let i = 1; i <= cols; i++) pins.push('C' + i);
+        const keys = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) keys.push([r, rows + c]);
+        return { kind: 'KPAD', pins, keys, labels: LB, rows, cols, lv, lv2 };
+      } } }
     // ---- 馬達、風扇、電磁 ----
     if (/PCA9685/.test(z)) { const pn1 = (it.pins && it.pins.length) ? it.pins : (it.p || []); const sen = this.senSpec(z, pn1); if (sen) return { kind: 'SEN', pins: sen.pins, sp: sen }; }
     if (cat === '馬達、驅動與繼電器') {
@@ -737,6 +749,7 @@ class Component extends DCLogic {
     if (K === 'R') E.push({ t: 'R', a: P(0), b: P(1), r: Math.max(.01, o.val || 1000), id, nm, o });
     else if (K === 'POT') { const R = Math.max(1, o.val || 10000), p = this.partLv(o, ki) / 100; E.push({ t: 'R', a: P(0), b: P(1), r: Math.max(.5, R * p), id: id + 'a', nm, o }); E.push({ t: 'R', a: P(1), b: P(2), r: Math.max(.5, R * (1 - p)), id: id + 'b', nm, o }); }
     else if (K === 'SENR') { const l = this.partLv(o, ki); const R = ki.sens === 'ldr' ? 1e6 * Math.pow(1e-3, l / 100) : 10000 * Math.exp(3950 * (1 / (l + 273.15) - 1 / 298.15)); E.push({ t: 'R', a: P(0), b: P(1), r: Math.max(1, R), id, nm, o }); }
+    else if (K === 'KPAD') { [this.partLv(o, ki), this.partLv2(o, ki)].forEach((n, qi) => { const kk = ki.keys[n - 1]; if (kk) E.push({ t: 'R', a: P(kk[0]), b: P(kk[1]), r: .05, id: id + 'k' + qi, nm, o }); }); }
     else if (K === 'IND') E.push({ t: 'R', a: P(0), b: P(1), r: .5, id, nm, o });
     else if (K === 'FUSE') E.push({ t: 'R', a: P(0), b: P(1), r: .1, id, nm, o, imax: 1, fuse: 1 });
     else if (K === 'CAP') { if (!run) return; const C = Math.max(1e-12, o.cap || 1e-7), dt = ctx.dt, vc = (this._cv || {})[o.id] || 0; E.push({ t: 'C', a: P(0), b: P(1), g: C / dt, vc, id, nm, o, C }); }
@@ -906,6 +919,9 @@ class Component extends DCLogic {
       const r = ki.r, pw = vOf(A(r.vcc)) - vOf(A(r.gnd)), on = pw >= ki.vmin && pw <= ki.vmax && !burnt['o' + o.id];
       Object.assign(sn, { k: 'np', on, o, ki, dnet: f(A(r.din)), onet: r.dout >= 0 ? f(A(r.dout)) : null, pw });
       const px = this.npData(sn, R); sn.cur = 0; if (on && px) { let I = 0; for (let i = 0; i < px.n; i++) { const c = px.buf[i]; I += (((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255)) / 255 * .02 + .001; } sn.cur = Math.max(.0005, I); }
+    } else if (ki.kind === 'KPAD') {
+      const dn = [this.partLv(o, ki), this.partLv2(o, ki)].filter((n) => n > 0 && ki.keys[n - 1]);
+      Object.assign(sn, { k: 'kpad', on: !burnt['o' + o.id], nets: ki.pins.map((x, i) => f(A(i))), down: dn.map((n) => ({ n, a: f(A(ki.keys[n - 1][0])), b: f(A(ki.keys[n - 1][1])), ch: ki.labels[n - 1] })) });
     } else if (ki.kind === 'ULTRA') {
       const pw = vOf(A(0)) - vOf(A(3)), d = this.partLv(o, ki);
       Object.assign(sn, { k: 'us', on: pw >= ki.vmin && !burnt['o' + o.id], dist: d >= ki.dmin && d <= ki.dmax ? d : 9999, tnet: f(A(1)), enet: f(A(2)) });
@@ -1016,6 +1032,7 @@ class Component extends DCLogic {
     if (SIM.burnt[id]) return '燒掉了';
     const lv = k.lv ? this.partLv(o, k) : 0, ls = k.lv ? (k.lv.lab + ' ' + lv + k.lv.unit) : '';
     switch (k.kind) {
+      case 'KPAD': { const dn = [this.partLv(o, k), this.partLv2(o, k)].filter((n) => n > 0); return dn.length ? '按下：' + dn.map((n) => '「' + k.labels[n - 1] + '」').join(' + ') : '沒有按鍵被按下 · ' + k.rows + ' 列 × ' + k.cols + ' 行 · 建議用 Keypad 函式庫；自己掃描時換列後要等 50 ms 以上（電路每 40 ms 更新一次）'; }
       case 'POT': return ls + ' · 1→W ' + (A(0) - A(1)).toFixed(2) + ' V · W→2 ' + (A(1) - A(2)).toFixed(2) + ' V';
       case 'SENR': { const R = (SIM.cur[id] ? Math.abs(d / SIM.cur[id]) : 0); return ls + (R ? ' · 電阻約 ' + this.fmtOhm(Math.round(R)) : ''); }
       case 'CAP': return '電容 ' + this.fmtCap(o.cap || 1e-7) + ' · 目前跨壓 ' + (((this._cv || {})[o.id]) || 0).toFixed(2) + ' V' + (SIM.burnt[id] ? '' : '');
@@ -2580,7 +2597,7 @@ class Component extends DCLogic {
         if (ki.kind === 'AMOD' || ki.kind === 'JOY' || ki.kind === 'AACC' || ki.kind === 'SHARP') this._mv[o.id] = vOf(A(ki.r.vcc)) - vOf(A(ki.r.gnd));
         else if (ki.kind === 'TSENS') this._mv[o.id] = vOf(A(0)) - vOf(A(2));
         else if (ki.kind === 'DSP' || ki.kind === 'IC' || ki.kind === 'SEN') this.partSense(o, ki, s, f, vOf, A, burnt);
-        else if (ki.kind === 'ULTRA' || ki.kind === 'DHT' || ki.kind === 'NEOP' || ki.kind === 'ULNB' || ki.kind === 'HBR' || ki.kind === 'STEPD' || ki.kind === 'STEPM' || ki.kind === 'STEPB') this.partSense(o, ki, s, f, vOf, A, burnt);
+        else if (ki.kind === 'ULTRA' || ki.kind === 'DHT' || ki.kind === 'NEOP' || ki.kind === 'ULNB' || ki.kind === 'HBR' || ki.kind === 'STEPD' || ki.kind === 'STEPM' || ki.kind === 'STEPB' || ki.kind === 'KPAD') this.partSense(o, ki, s, f, vOf, A, burnt);
         else if (ki.kind === 'CAP') { const v = vOf(A(0)) - vOf(A(1)); this._cv[o.id] = burnt['o' + o.id] ? 0 : v; }
         else if (ki.kind === 'SERVO') { const pin = this.partMcuPin(s, f, A(2)); let an = 90; if (pin) { if (pin.servo != null) an = pin.servo; else if (pin.pwm != null) an = Math.max(0, Math.min(180, (pin.pwm * 20000 - 500) / 1900 * 180)); } partSt[o.id] = { ang: an, drv: !!pin }; }
         else if (ki.kind === 'BUZ') partSt[o.id] = { snd: (vOf(A(0)) - vOf(A(1))) > 2.5 && !burnt['o' + o.id] };
@@ -3574,12 +3591,16 @@ class Component extends DCLogic {
       ledcDetach: (x) => { const c = R.lc.api3 && R.lc.pin && x in R.lc.pin ? R.lc.ch[R.lc.pin[x]] : R.lc.ch[x]; if (c && c.pin !== undefined) { const p = P(c.pin); p.pwm = null; p.tone = 0; p.v = 0; R.dirty = 1; } },
       dacWrite: (n, v, ln) => { pe(n, ln); const p = P(n); p.m = 'o'; p.dac = Math.max(0, Math.min(255, v)) / 255 * fam.vcc; R.dirty = 1; },
       touchRead: () => 60,
+      tmrAdd: (o) => { R.timers = R.timers || []; o.id = (R.tid = (R.tid || 0) + 1); o.on = !!o.on; R.timers.push(o); return o; },
+      tmrGet: (id) => (R.timers || []).find((x) => x.id === id) || null,
+      tmrNow: () => R.vt,
+      deepSleep: (ms, ln) => { R.ser.out += '（進入深度睡眠' + (ms ? '，設定 ' + ms + ' ms 後喚醒' : '') + '；模擬器直接停止程式）\n'; R.alive = false; R.dirty = 1; throw { __restart: 2 }; },
       cpuMhz: () => (fam.fam === 'esp8266' ? 80 : fam.fam === 'rp' ? 125 : 240),
       cfg: (k, a) => { if (k === 'analogReadResolution' || k === 'analogSetWidth') R.adcRes = a[0]; else if (k === 'analogWriteResolution') R.wres = a[0]; },
       attachInterrupt: (n, fn, mode, ln) => { const pn = fam.fam === 'avr' && n < 2 ? n + 2 : n; pe(pn, ln); R.irq[pn] = { fn, mode, last: rd(pn) }; },
       detachInterrupt: (n) => { delete R.irq[n]; delete R.irq[n + 2]; }
     };
-    const consts = { HIGH: 1, LOW: 0, INPUT: 0, OUTPUT: 1, INPUT_PULLUP: 2, INPUT_PULLDOWN: 3, HEX: 16, DEC: 10, BIN: 2, OCT: 8, PI: { v: Math.PI, t: 'double' }, NAN: { v: NaN, t: 'double' }, M_PI: { v: Math.PI, t: 'double' }, M_E: { v: Math.E, t: 'double' }, M_PI_2: { v: Math.PI / 2, t: 'double' }, M_PI_4: { v: Math.PI / 4, t: 'double' }, M_1_PI: { v: 1 / Math.PI, t: 'double' }, M_2_PI: { v: 2 / Math.PI, t: 'double' }, M_SQRT2: { v: Math.SQRT2, t: 'double' }, M_SQRT1_2: { v: Math.SQRT1_2, t: 'double' }, M_LN2: { v: Math.LN2, t: 'double' }, M_LN10: { v: Math.LN10, t: 'double' }, M_LOG2E: { v: Math.LOG2E, t: 'double' }, M_LOG10E: { v: Math.LOG10E, t: 'double' }, pdTRUE: 1, pdFALSE: 0, pdPASS: 1, pdFAIL: 0, portMAX_DELAY: { v: 4294967295, t: 'ulong' }, portTICK_PERIOD_MS: 1, tskIDLE_PRIORITY: 0, ARDUINO_RUNNING_CORE: 1, configTICK_RATE_HZ: 1000, INFINITY: { v: Infinity, t: 'double' }, LSBFIRST: 0, MSBFIRST: 1, CHANGE: 1, RISING: 3, FALLING: 2, ONLOW: 4, ONHIGH: 5, DEFAULT: 0, EXTERNAL: 1, INTERNAL: 2, NUM_DIGITAL_PINS: 40, TWO_PI: { v: Math.PI * 2, t: 'double' }, HALF_PI: { v: Math.PI / 2, t: 'double' }, DEG_TO_RAD: { v: Math.PI / 180, t: 'double' }, RAD_TO_DEG: { v: 180 / Math.PI, t: 'double' } };
+    const consts = { HIGH: 1, LOW: 0, INPUT: 0, OUTPUT: 1, INPUT_PULLUP: 2, INPUT_PULLDOWN: 3, HEX: 16, DEC: 10, BIN: 2, OCT: 8, PI: { v: Math.PI, t: 'double' }, NAN: { v: NaN, t: 'double' }, ADC_0db: 0, ADC_2_5db: 1, ADC_6db: 2, ADC_11db: 3, ADC_ATTEN_DB_0: 0, ADC_ATTEN_DB_2_5: 1, ADC_ATTEN_DB_6: 2, ADC_ATTEN_DB_11: 3, ADC_ATTEN_DB_12: 3, ESP_OK: 0, ESP_FAIL: -1, ESP_SLEEP_WAKEUP_UNDEFINED: 0, ESP_SLEEP_WAKEUP_EXT0: 2, ESP_SLEEP_WAKEUP_TIMER: 4, M_PI: { v: Math.PI, t: 'double' }, M_E: { v: Math.E, t: 'double' }, M_PI_2: { v: Math.PI / 2, t: 'double' }, M_PI_4: { v: Math.PI / 4, t: 'double' }, M_1_PI: { v: 1 / Math.PI, t: 'double' }, M_2_PI: { v: 2 / Math.PI, t: 'double' }, M_SQRT2: { v: Math.SQRT2, t: 'double' }, M_SQRT1_2: { v: Math.SQRT1_2, t: 'double' }, M_LN2: { v: Math.LN2, t: 'double' }, M_LN10: { v: Math.LN10, t: 'double' }, M_LOG2E: { v: Math.LOG2E, t: 'double' }, M_LOG10E: { v: Math.LOG10E, t: 'double' }, pdTRUE: 1, pdFALSE: 0, pdPASS: 1, pdFAIL: 0, portMAX_DELAY: { v: 4294967295, t: 'ulong' }, portTICK_PERIOD_MS: 1, tskIDLE_PRIORITY: 0, ARDUINO_RUNNING_CORE: 1, configTICK_RATE_HZ: 1000, INFINITY: { v: Infinity, t: 'double' }, LSBFIRST: 0, MSBFIRST: 1, CHANGE: 1, RISING: 3, FALLING: 2, ONLOW: 4, ONHIGH: 5, DEFAULT: 0, EXTERNAL: 1, INTERNAL: 2, NUM_DIGITAL_PINS: 40, TWO_PI: { v: Math.PI * 2, t: 'double' }, HALF_PI: { v: Math.PI / 2, t: 'double' }, DEG_TO_RAD: { v: Math.PI / 180, t: 'double' }, RAD_TO_DEG: { v: 180 / Math.PI, t: 'double' } };
     if (fam.i2c) { consts.SDA = fam.i2c[0]; consts.SCL = fam.i2c[1]; }
     if (fam.led !== null && fam.led !== undefined) consts.LED_BUILTIN = fam.led;
     if (fam.pm) { Object.keys(fam.pm.m).forEach(k => { if (/^A\d+$/.test(k)) consts[k] = fam.pm.m[k]; }); }
@@ -3645,6 +3666,80 @@ class Component extends DCLogic {
       }, version: () => 5
     }, g: { step: 1 }, r: { version: 'int' } };
 
+    /* ---------- AccelStepper（Mike McCauley）：加減速步進，演算法照原函式庫（David Austin 公式）---------- */
+    const apin = (pn, v) => { if (pn === undefined || pn === null || pn < 0) return; const q = P(pn); q.m = 'o'; R.inHook(pn, v, q); q.v = v; q.pwm = null; q.tone = 0; R.dirty = 1; };
+    const asetOut = (s, mask) => { for (let i = 0; i < s.pins.length; i++) apin(s.pins[i], (mask >> i) & 1 ^ (s.inv[i] ? 1 : 0)); };
+    const astep = (s, pos) => {
+      const i = s.itf;
+      if (i === 1) { asetOut(s, s.dir ? 2 : 0); asetOut(s, s.dir ? 3 : 1); asetOut(s, s.dir ? 2 : 0); }
+      else if (i === 2) asetOut(s, [2, 3, 1, 0][pos & 3]);
+      else if (i === 4) asetOut(s, [10, 6, 5, 9][pos & 3]);
+      else if (i === 8) asetOut(s, [1, 5, 4, 6, 2, 10, 8, 9][pos & 7]);
+      else if (i === 3) asetOut(s, [4, 6, 2, 3, 1, 5][pos % 6 < 0 ? pos % 6 + 6 : pos % 6] || 0);
+      else if (i === 6) asetOut(s, [4, 6, 2, 3, 1, 5][pos % 6 < 0 ? pos % 6 + 6 : pos % 6] || 0);
+    };
+    const anow = (s) => Math.floor(s.rt.clk * 1000);
+    const adist = (s) => s.tgt - s.pos;
+    const acomp = (s) => {
+      const dt = adist(s), stop = Math.trunc((s.spd * s.spd) / (2 * s.acc));
+      if (dt === 0 && stop <= 1) { s.si = 0; s.spd = 0; s.n = 0; return s.si; }
+      if (dt > 0) { if (s.n > 0) { if (stop >= dt || s.dir === 0) s.n = -stop; } else if (s.n < 0) { if (stop < dt && s.dir === 1) s.n = -s.n; } }
+      else if (dt < 0) { if (s.n > 0) { if (stop >= -dt || s.dir === 1) s.n = -stop; } else if (s.n < 0) { if (stop < -dt && s.dir === 0) s.n = -s.n; } }
+      if (s.n === 0) { s.cn = s.c0; s.dir = dt > 0 ? 1 : 0; } else { s.cn = s.cn - (2 * s.cn) / (4 * s.n + 1); s.cn = Math.max(s.cn, s.cmin); }
+      s.n++; s.si = s.cn; s.spd = 1000000 / s.cn; if (s.dir === 0) s.spd = -s.spd; return s.si;
+    };
+    const arunSpeed = (s) => { if (!s.si) return 0; const t = anow(s); if (t - s.last >= s.si) { if (s.dir === 1) s.pos++; else s.pos--; astep(s, s.pos); s.last = t; return 1; } return 0; };
+    const arun = (s) => { if (arunSpeed(s)) acomp(s); return s.spd !== 0 || adist(s) !== 0 ? 1 : 0; };
+    const asetAcc = (s, a) => { if (a === 0) return; if (a < 0) a = -a; if (s.acc !== a) { s.n = s.n * (s.acc / a); s.c0 = 0.676 * Math.sqrt(2 / a) * 1000000; s.acc = a; acomp(s); } };
+    const asetMax = (s, v) => { if (v < 0) v = -v; if (s.max !== v) { s.max = v; s.cmin = 1000000 / v; if (s.n > 0) { s.n = Math.trunc((s.spd * s.spd) / (2 * s.acc)); acomp(s); } } };
+    const aWait = function* (s) { const w = Math.max(0, (s.last + s.si - anow(s)) / 1000); const adv = w > 0 ? w : 0.02; s.rt.clk += adv; yield { sleep: adv }; };
+    libs.AccelStepper = { ctor: (a, rt, ln) => {
+      const itf = a[0]; if (itf === 0 || itf === undefined || (a[0] && a[0].__fn)) throw RE('AccelStepper：模擬器只支援 DRIVER、FULL2WIRE、FULL3WIRE、FULL4WIRE、HALF3WIRE、HALF4WIRE，不支援自訂 forward／backward 函式', ln);
+      const np = itf === 1 || itf === 2 ? 2 : itf === 3 || itf === 6 ? 3 : 4; const pins = []; for (let i = 0; i < np; i++) { const v = a[i + 1] === undefined ? (i === 2 ? 3 : i === 3 ? 4 : undefined) : a[i + 1]; if (v === undefined) throw RE('AccelStepper：這個模式需要 ' + np + ' 個腳位', ln); pe(v, ln); pins.push(v); }
+      const s = { __lib: 'AccelStepper', rt, itf, pins, inv: [], pos: 0, tgt: 0, spd: 0, max: 0, acc: 0, si: 0, last: 0, n: 0, c0: 0, cn: 0, cmin: 1, dir: 0, en: -1, enInv: 0 };
+      pins.forEach((x) => { const q = P(x); q.m = 'o'; });
+      asetAcc(s, 1); asetMax(s, 1); return s;
+    }, m: {
+      moveTo: (s, a) => { if (s.tgt !== a[0]) { s.tgt = a[0] | 0; acomp(s); } }, move: (s, a) => { const t = s.pos + (a[0] | 0); if (s.tgt !== t) { s.tgt = t; acomp(s); } },
+      run: (s) => arun(s), runSpeed: (s) => arunSpeed(s),
+      runSpeedToPosition: (s) => { if (s.tgt === s.pos) return 0; s.dir = s.tgt > s.pos ? 1 : 0; return arunSpeed(s); },
+      setMaxSpeed: (s, a) => asetMax(s, a[0]), setAcceleration: (s, a) => asetAcc(s, a[0]),
+      setSpeed: (s, a) => { let v = a[0]; if (v === s.spd) return; v = Math.max(-s.max, Math.min(s.max, v)); if (v === 0) s.si = 0; else { s.si = Math.abs(1000000 / v); s.dir = v > 0 ? 1 : 0; } s.spd = v; },
+      speed: (s) => s.spd, maxSpeed: (s) => s.max, distanceToGo: (s) => adist(s), targetPosition: (s) => s.tgt, currentPosition: (s) => s.pos,
+      setCurrentPosition: (s, a) => { s.pos = s.tgt = a[0] | 0; s.n = 0; s.si = 0; s.spd = 0; },
+      isRunning: (s) => (!(s.spd === 0 && s.tgt === s.pos) ? 1 : 0),
+      stop: (s) => { if (s.spd !== 0) { const n = Math.trunc((s.spd * s.spd) / (2 * s.acc)) + 1; const t = s.pos + (s.spd > 0 ? n : -n); if (s.tgt !== t) { s.tgt = t; acomp(s); } } },
+      enableOutputs: (s) => { s.pins.forEach((x) => { P(x).m = 'o'; }); }, disableOutputs: (s) => { if (s.itf !== 1) asetOut(s, 0); else { apin(s.pins[0], 0 ^ (s.inv[0] ? 1 : 0)); } },
+      setPinsInverted: (s, a) => { if (s.itf === 1 && a.length >= 3) { s.inv = [a[1] ? 1 : 0, a[0] ? 1 : 0]; } else if (a.length >= 5) { s.inv = [a[0], a[1], a[2], a[3]].map((x) => (x ? 1 : 0)); } },
+      setEnablePin: (s, a) => { s.en = a[0]; if (a[0] >= 0) { pe(a[0]); P(a[0]).m = 'o'; apin(a[0], 1); } }, setMinPulseWidth: () => { },
+      runToPosition: function* (s) { while (arun(s)) yield* aWait(s); },
+      runToNewPosition: function* (s, a) { if (s.tgt !== a[0]) { s.tgt = a[0] | 0; acomp(s); } while (arun(s)) yield* aWait(s); }
+    }, g: { runToPosition: 1, runToNewPosition: 1 }, r: { run: 'bool', runSpeed: 'bool', runSpeedToPosition: 'bool', speed: 'float', maxSpeed: 'float', distanceToGo: 'long', targetPosition: 'long', currentPosition: 'long', isRunning: 'bool' } };
+    /* ---------- Keypad（Mark Stanley / Alexander Brevig）：行列掃描，靠「按下的鍵連到哪兩條線」判斷 ---------- */
+    const kpArr = (x) => (Array.isArray(x) ? x : x && x.a ? x.a.slice(x.i || 0) : []);
+    libs.Keypad = { ctor: (a, rt, ln) => {
+      const map = kpArr(a[0]).map(kpArr), rows = kpArr(a[1]), cols = kpArr(a[2]), nr = a[3] | 0, nc = a[4] | 0;
+      if (!nr || !nc || rows.length < nr || cols.length < nc) throw RE('Keypad(makeKeymap(按鍵表), 列腳位陣列, 行腳位陣列, 列數, 行數)：列數／行數要和陣列大小一致', ln);
+      rows.slice(0, nr).concat(cols.slice(0, nc)).forEach((x) => pe(x, ln));
+      return { __lib: 'Keypad', rt, map, rows: rows.slice(0, nr), cols: cols.slice(0, nc), keys: {}, hold: 1000, lis: null, cur: 0 };
+    }, m: {
+      setDebounceTime: () => { }, setHoldTime: (s, a) => { s.hold = a[0] | 0; }, begin: () => { }, addEventListener: (s, a) => { s.lis = a[0]; },
+      getKey: (s) => { const e = kpScan(s); return e.pressed; },
+      getKeys: (s) => { kpScan(s); return Object.keys(s.keys).length ? 1 : 0; },
+      getState: (s) => { kpScan(s, 1); const ks = Object.keys(s.keys); return ks.length ? s.keys[ks[0]].st : 0; },
+      isPressed: (s, a) => { kpScan(s, 1); return Object.keys(s.keys).some((k) => s.keys[k].ch === (a[0] & 255) && (s.keys[k].st === 1 || s.keys[k].st === 2)) ? 1 : 0; },
+      keyStateChanged: (s) => (s.chg ? 1 : 0),
+      waitForKey: function* (s) { for (;;) { const e = kpScan(s); if (e.pressed) return e.pressed; s.rt.clk += 5; yield { sleep: 5 }; } }
+    }, g: { waitForKey: 1 }, r: { getKey: 'char', getKeys: 'bool', getState: 'int', isPressed: 'bool', keyStateChanged: 'bool', waitForKey: 'char' } };
+    const kpScan = (s, quiet) => {
+      const down = {}; (R.us || []).forEach((u) => { if (u.k !== 'kpad' || !u.on) return; u.down.forEach((d) => { s.rows.forEach((rp, i) => s.cols.forEach((cp, j) => { const A = nOf(rp), B = nOf(cp); if (A !== null && B !== null && ((d.a === A && d.b === B) || (d.a === B && d.b === A))) down[i * 100 + j] = 1; })); }); });
+      const now = s.rt.clk; let pressed = 0; s.chg = 0;
+      Object.keys(s.keys).forEach((k) => { const e = s.keys[k]; if (e.st === 3) { delete s.keys[k]; } });
+      Object.keys(down).forEach((k) => { if (!s.keys[k]) { const i = Math.floor(k / 100), j = k % 100; s.keys[k] = { st: 1, t: now, ch: ((s.map[i] || [])[j]) | 0 }; s.chg = 1; if (!pressed) pressed = s.keys[k].ch; kpFire(s, s.keys[k]); } else if (s.keys[k].st === 1 && now - s.keys[k].t >= s.hold) { s.keys[k].st = 2; s.chg = 1; kpFire(s, s.keys[k]); } });
+      Object.keys(s.keys).forEach((k) => { if (!down[k] && s.keys[k].st !== 3) { s.keys[k].st = 3; s.chg = 1; kpFire(s, s.keys[k]); } });
+      return { pressed: quiet ? 0 : pressed };
+    };
+    const kpFire = (s, e) => { if (s.lis && s.lis.__fn && R.prog) R.prog.callSync(s.lis, [e.ch]); };
     /* ---------- 螢幕函式庫：LiquidCrystal（並列）、LiquidCrystal_I2C、Adafruit_SSD1306／SH1106＋GFX 繪圖 ---------- */
     const D = this, nOf = (p) => (R.netOf ? R.netOf(p) : null);
     const strOf = (s, a, t) => String(s.rt.pr1(a, t));
@@ -3759,6 +3854,8 @@ class Component extends DCLogic {
       setChar: (s, a) => mxDo(s, a, (v) => { const dg = a[1] | 0, ch = String.fromCharCode(a[2] & 255); if (dg < 0 || dg > 7) return; const m = { '0': 0x7e, '1': 0x30, '2': 0x6d, '3': 0x79, '4': 0x33, '5': 0x5b, '6': 0x5f, '7': 0x70, '8': 0x7f, '9': 0x7b, 'A': 0x77, 'b': 0x1f, 'C': 0x4e, 'c': 0x0d, 'd': 0x3d, 'E': 0x4f, 'F': 0x47, 'H': 0x37, 'L': 0x0e, 'P': 0x67, '-': 0x01, '_': 0x08, ' ': 0 }; v.rows[dg] = (m[ch] || 0) | (a[3] ? 0x80 : 0); }),
       spiTransfer: () => { }
     }, r: { getDeviceCount: 'int' } };
+    Object.assign(dconsts, { NO_KEY: 0, IDLE: 0, PRESSED: 1, HOLD: 2, RELEASED: 3 });
+    Object.assign(dconsts, { 'AccelStepper::DRIVER': 1, 'AccelStepper::FULL2WIRE': 2, 'AccelStepper::FULL3WIRE': 3, 'AccelStepper::FULL4WIRE': 4, 'AccelStepper::HALF3WIRE': 6, 'AccelStepper::HALF4WIRE': 8, 'AccelStepper::FUNCTION': 0 });
     Object.assign(dconsts, { SEG_A: 1, SEG_B: 2, SEG_C: 4, SEG_D: 8, SEG_E: 16, SEG_F: 32, SEG_G: 64, SEG_DP: 128 });
     const eeSz = (ty, ln) => { if (ty.k === 'float') return 4; if (ty.k === 'double') return 8; if (ty.k === 'int') return Math.max(1, ty.bits >> 3); if (ty.k === 'bool') return 1; throw RE('EEPROM.put／get 目前只支援數字、bool（要存陣列或 struct 請用 EEPROM.write 一個一個寫）', ln); };
     const eeSet = (dv, ty, v) => { if (ty.k === 'float') dv.setFloat32(0, v, true); else if (ty.k === 'double') dv.setFloat64(0, v, true); else { const n = ty.k === 'bool' ? 8 : ty.bits; v = Number(v) | 0; if (n === 8) dv.setUint8(0, v & 255); else if (n === 16) dv.setUint16(0, v & 65535, true); else dv.setUint32(0, v >>> 0, true); } };
@@ -3797,7 +3894,7 @@ class Component extends DCLogic {
     return '模擬器內部錯誤：' + (e && e.message);
   }
   mcuStop(id, quiet) {
-    const R = this.mr(id); R.alive = false; R.prog = null; R.gen = null; R.vm = null; R.P = {}; R.irq = {}; R.tone = {}; R.dirty = 1;
+    const R = this.mr(id); R.alive = false; R.prog = null; R.gen = null; R.vm = null; R.P = {}; R.irq = {}; R.timers = []; R.tone = {}; R.dirty = 1;
   }
   mcuStart(id) {
     const R = this.mr(id), s = this.S(), o = id === 'base' ? null : s.placed.find(q => q.id === id);
@@ -3836,6 +3933,10 @@ class Component extends DCLogic {
       });
       if (!R.alive) return;
       try {
+        if (R.timers && R.timers.length && R.prog && !R.vm) {
+          let g = 0; R.timers.slice().forEach((t) => { while (t.on && R.vt >= t.next && ++g < 400) { if (t.fn) R.prog.callSync(t.fn, t.arg !== undefined ? [t.arg] : []); t.n = (t.n || 0) + 1; if (t.once || !t.per) { t.on = false; break; } t.next += t.per; } });
+          R.timers = R.timers.filter((t) => t.on || t.hw);
+        }
         if (R.vm) { /* MicroPython */
           vmr.vt += dt; let guard = 0;
           while (R.vm && !vmr.done && vmr.wake <= vmr.vt && performance.now() - t0 < 14 && ++guard < 2e5) {
@@ -4224,6 +4325,12 @@ class Component extends DCLogic {
       putString: pput, putInt: pput, putUInt: pput, putLong: pput, putULong: pput, putFloat: pput, putDouble: pput, putBool: (s, a) => pput(s, [a[0], a[1] ? 1 : 0]), putShort: pput, putUChar: pput,
       getString: pget(''), getInt: pget(0), getUInt: pget(0), getLong: pget(0), getULong: pget(0), getFloat: pget(0), getDouble: pget(0), getBool: pget(0), getShort: pget(0), getUChar: pget(0)
     } };
+    /* ----- Ticker（定時呼叫函式）----- */
+    const tkSet = (s, ms, a, once) => { const fn = a[1]; if (!fn || !fn.__fn) throw RE('Ticker：第二個參數要放函式的名字，例如 t.attach(0.5, myFunc)', 0); if (s.t) s.t.on = false; const o = { fn, arg: a.length > 2 ? a[2] : undefined, per: once ? 0 : ms, once, next: R.vt + ms, on: true }; R.timers = R.timers || []; o.id = (R.tid = (R.tid || 0) + 1); R.timers.push(o); s.t = o; };
+    L.Ticker = { ctor: () => ({ __lib: 'Ticker', t: null }), r: { active: 'bool' }, m: {
+      attach: (s, a) => tkSet(s, a[0] * 1000, a, false), attach_ms: (s, a) => tkSet(s, a[0], a, false), once: (s, a) => tkSet(s, a[0] * 1000, a, true), once_ms: (s, a) => tkSet(s, a[0], a, true),
+      detach: (s) => { if (s.t) s.t.on = false; }, active: (s) => (s.t && s.t.on ? 1 : 0)
+    } };
     /* ----- ESP / 系統 ----- */
     const chip = fam.fam === 'esp8266' ? 'ESP8266EX' : fam.fam === 'esp32' ? 'ESP32-D0WDQ6' : fam.fam === 'rp' ? 'RP2040' : 'MCU';
     O.ESP = { self: { __lib: 'ESP' }, r: { getFreeHeap: 'ulong', getHeapSize: 'ulong', getMinFreeHeap: 'ulong', getMaxAllocHeap: 'ulong', getChipModel: 'str', getChipRevision: 'int', getCpuFreqMHz: 'int', getSketchSize: 'ulong', getFreeSketchSpace: 'ulong', getFlashChipSize: 'ulong', getEfuseMac: 'ulong', getChipId: 'ulong', getSdkVersion: 'str', getCoreVersion: 'str', getResetReason: 'str', getFreePsram: 'ulong', getPsramSize: 'ulong' }, m: {
@@ -4477,13 +4584,13 @@ class Component extends DCLogic {
   CPPPARSE() {
     if (Component._cppparse) return Component._cppparse;
     const { CE } = this.CPPLEX();
-    const TYW = new Set(['void', 'bool', 'boolean', 'char', 'short', 'int', 'long', 'float', 'double', 'byte', 'word', 'unsigned', 'signed', 'size_t', 'int8_t', 'int16_t', 'int32_t', 'int64_t', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'String', 'IPAddress', 'auto', 'intptr_t', 'uintptr_t', 'ptrdiff_t', 'uint_fast8_t', 'uint_fast16_t', 'uint_fast32_t', 'int_fast8_t', 'int_fast16_t', 'int_fast32_t', 'time_t', 'wchar_t', 'char16_t', 'TaskHandle_t', 'QueueHandle_t', 'SemaphoreHandle_t', 'TimerHandle_t', 'TickType_t', 'BaseType_t', 'UBaseType_t']);
+    const TYW = new Set(['void', 'bool', 'boolean', 'char', 'short', 'int', 'long', 'float', 'double', 'byte', 'word', 'unsigned', 'signed', 'size_t', 'int8_t', 'int16_t', 'int32_t', 'int64_t', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'String', 'IPAddress', 'auto', 'intptr_t', 'uintptr_t', 'ptrdiff_t', 'uint_fast8_t', 'uint_fast16_t', 'uint_fast32_t', 'int_fast8_t', 'int_fast16_t', 'int_fast32_t', 'time_t', 'wchar_t', 'char16_t', 'TaskHandle_t', 'hw_timer_t', 'QueueHandle_t', 'SemaphoreHandle_t', 'TimerHandle_t', 'TickType_t', 'BaseType_t', 'UBaseType_t']);
     const QUAL = new Set(['const', 'volatile', 'static', 'extern', 'inline', 'register', 'constexpr', 'IRAM_ATTR', 'ICACHE_RAM_ATTR', 'RAM_ATTR', 'DRAM_ATTR', 'RTC_DATA_ATTR', 'typename', 'mutable', 'unsigned_', 'PROGMEM', 'virtual', 'explicit']);
     function parse(T, opt) {
       const IB = opt.intBits || 16, D64 = !!opt.dbl64, libs = opt.libClasses || {};
       let p = 0; const types = {}, classes = {}, enums = {}, items = [];
       const mkI = (bits, u, ch) => ({ k: 'int', bits, u: !!u, ch: !!ch });
-      const BASE = { size_t: mkI(IB, true), intptr_t: mkI(IB), uintptr_t: mkI(IB, true), ptrdiff_t: mkI(IB), byte: mkI(8, true), word: mkI(16, true), int8_t: mkI(8), int16_t: mkI(16), int32_t: mkI(32), int64_t: mkI(64), uint8_t: mkI(8, true), uint16_t: mkI(16, true), uint32_t: mkI(32, true), uint64_t: mkI(64, true), uint_fast8_t: mkI(8, true), uint_fast16_t: mkI(16, true), uint_fast32_t: mkI(32, true), int_fast8_t: mkI(8), int_fast16_t: mkI(16), int_fast32_t: mkI(32), time_t: mkI(32), TaskHandle_t: mkI(32, true), QueueHandle_t: mkI(32, true), SemaphoreHandle_t: mkI(32, true), TimerHandle_t: mkI(32, true), TickType_t: mkI(32, true), BaseType_t: mkI(32), UBaseType_t: mkI(32, true), wchar_t: mkI(16), char16_t: mkI(16, true), bool: { k: 'bool' }, boolean: { k: 'bool' }, void: { k: 'void' }, String: { k: 'str' }, IPAddress: { k: 'str' }, auto: { k: 'auto' } };
+      const BASE = { size_t: mkI(IB, true), intptr_t: mkI(IB), uintptr_t: mkI(IB, true), ptrdiff_t: mkI(IB), byte: mkI(8, true), word: mkI(16, true), int8_t: mkI(8), int16_t: mkI(16), int32_t: mkI(32), int64_t: mkI(64), uint8_t: mkI(8, true), uint16_t: mkI(16, true), uint32_t: mkI(32, true), uint64_t: mkI(64, true), uint_fast8_t: mkI(8, true), uint_fast16_t: mkI(16, true), uint_fast32_t: mkI(32, true), int_fast8_t: mkI(8), int_fast16_t: mkI(16), int_fast32_t: mkI(32), time_t: mkI(32), TaskHandle_t: mkI(32, true), hw_timer_t: mkI(32, true), QueueHandle_t: mkI(32, true), SemaphoreHandle_t: mkI(32, true), TimerHandle_t: mkI(32, true), TickType_t: mkI(32, true), BaseType_t: mkI(32), UBaseType_t: mkI(32, true), wchar_t: mkI(16), char16_t: mkI(16, true), bool: { k: 'bool' }, boolean: { k: 'bool' }, void: { k: 'void' }, String: { k: 'str' }, IPAddress: { k: 'str' }, auto: { k: 'auto' } };
       const pk = () => T[p], nx = () => T[p++];
       const isOp = (v) => T[p].t === 'op' && T[p].v === v;
       const isId = (v) => T[p].t === 'id' && T[p].v === v;
@@ -4712,7 +4819,7 @@ class Component extends DCLogic {
         const pre = p; const ps0 = ptrs(sp.ty);
         // 函式？
         let fname = null;
-        if (T[p].t === 'id') { let nm = T[p].v; if (T[p + 1].v === '::' && T[p + 2].t === 'id') { fname = { cls: nm, name: T[p + 2].v }; if (T[p + 3].v === '(') p += 3; else fname = null; } else if (T[p + 1].v === '(' ) { const q = T[p + 2]; const looksParams = (q.t === 'op' && q.v === ')') || (q.t === 'id' && (isTypeName(q.v) || QUAL.has(q.v))); if (looksParams || !(ps0.ty.k === 'lib' || ps0.ty.k === 'struct' || ps0.ty.k === 'str')) { fname = { name: nm }; p += 1; } } }
+        if (T[p].t === 'id') { let nm = T[p].v; if (T[p + 1].v === '::' && T[p + 2].t === 'id') { fname = { cls: nm, name: T[p + 2].v }; if (T[p + 3].v === '(') p += 3; else fname = null; } else if (T[p + 1].v === '(' ) { const q = T[p + 2]; const looksParams = (q.t === 'op' && q.v === ')') || (q.t === 'id' && (isTypeName(q.v) || QUAL.has(q.v)) && !(T[p + 3] && T[p + 3].v === '::')); if (looksParams || !(ps0.ty.k === 'lib' || ps0.ty.k === 'struct' || ps0.ty.k === 'str')) { fname = { name: nm }; p += 1; } } }
         if (fname) {
           const ps = params(); while (isId('const')) p++;
           if (isOp('{')) { const body = block(); items.push({ t: 'func', name: fname.name, cls: fname.cls || null, ret: ps0.ty, params: ps, body, ln, st: sp.st }); return; }
@@ -4815,6 +4922,8 @@ class Component extends DCLogic {
         const pre = lex('struct sensors_vec_t { float x; float y; float z; int status; }; struct sensors_event_t { int version; int sensor_id; int type; int timestamp; sensors_vec_t acceleration; sensors_vec_t magnetic; sensors_vec_t orientation; sensors_vec_t gyro; float temperature; float relative_humidity; float pressure; float light; float distance; float current; float voltage; float altitude; };', 0).filter(t => t.t !== 'eof');
         toks = pre.concat(toks);
       }
+      /* time.h 的 struct tm：程式沒自己定義時補一個內建的 */
+      if (/\btm\b/.test(src) && !/\b(struct|class)\s+tm\s*\{/.test(src)) { toks = lex('struct tm { int tm_sec; int tm_min; int tm_hour; int tm_mday; int tm_mon; int tm_year; int tm_wday; int tm_yday; int tm_isdst; };', 0).concat(toks); }
       const ast = parse(toks, { intBits: IB, dbl64: !!host.dbl64, libClasses: libCls });
       const rt = { clk: 0, n: 0, rv: undefined, host, notes, util: { toS, fmtPrintf, cstrOf, fix } };
       const hc = host.consts || {}, H = host.hw || {};
@@ -4921,7 +5030,7 @@ class Component extends DCLogic {
       }
       function ceUn(n, fx) {
         const op = n.op;
-        if (op === '&') return addrOf(n.e, fx, n.ln);
+        if (op === '&') { if (n.e.t === 'id' && funcs[n.e.n] && !look(n.e.n, fx)) return { f: () => ({ __fn: funcs[n.e.n][0] }), g: false, ty: { k: 'fnptr' } }; return addrOf(n.e, fx, n.ln); }
         const c = ce(n.e, fx);
         if (op === '!') return mk([c], (v) => (v ? 0 : 1), BOOL);
         if (op === '*') { const t = c.ty; const ty = t.k === 'ptr' ? t.to : t.k === 'cstr' ? mkI(8, false, true) : t.k === 'arr' ? t.of : null; if (!ty) throw CE('* 只能用在指標上', n.ln); const ln = n.ln; return mk([c], (p) => deref(p, ln), ty); }
@@ -5087,6 +5196,26 @@ class Component extends DCLogic {
       def('xQueueSendFromISR', 'int', (a, t, ln) => { const q = rtos.q[a[0]]; if (!q || q.items.length >= q.len) return 0; const p = a[1]; q.items.push(qcopy(p.a[p.i])); return 1; });
       def('xQueueReceive', 'int', function* (a, t, ln) { const q = rtos.q[a[0]]; if (!q) throw RE('xQueueReceive：這個佇列還沒用 xQueueCreate 建立', ln); const p = a[1]; if (!p || p.a === undefined) throw RE('xQueueReceive 第二個參數要放接收用的變數位址，例如 &value', ln); const to = a[2] >>> 0, t0 = rt.clk; while (!q.items.length) { if (to !== 4294967295 && rt.clk - t0 >= to) return 0; rt.clk += 1; yield SLEEP(1); } const it = q.items.shift(); const cur = p.a[p.i]; if (it && typeof it === 'object' && cur && typeof cur === 'object' && !Array.isArray(it)) Object.assign(cur, it); else p.a[p.i] = it; return 1; }, true);
       def('uxQueueMessagesWaiting', 'ulong', (a) => { const q = rtos.q[a[0]]; return q ? q.items.length : 0; });
+      /* ---- 硬體計時器（ESP32 core 2.x：timerBegin(編號,分頻,向上) / core 3.x：timerBegin(頻率)）---- */
+      const tmH = (ln) => needH('tmrAdd', ln);
+      const tmT = (id, ln) => { const t = needH('tmrGet', ln)(id); if (!t) throw RE('這個計時器還沒用 timerBegin() 建立（或是 NULL）', ln); return t; };
+      const tmArm = (t, ticks, rep) => { t.per = rep ? ticks * 1000 / t.freq : 0; t.once = !rep; t.next = needH('tmrNow', 0)() + ticks * 1000 / t.freq; t.on = true; };
+      def('timerBegin', 'int', (a, t, ln) => { const o = { hw: 1, freq: a.length >= 2 ? 80e6 / Math.max(1, a[1]) : (a[0] || 1000000), fn: null }; return tmH(ln)(o).id; });
+      def('timerAttachInterrupt', 'void', (a, t, ln) => { const o = tmT(a[0], ln); if (!a[1] || !a[1].__fn) throw RE('timerAttachInterrupt：要放中斷函式的名字', ln); o.fn = a[1]; });
+      def('timerAlarmWrite', 'void', (a, t, ln) => { const o = tmT(a[0], ln); o.ticks = a[1]; o.rep = !!a[2]; });
+      def('timerAlarmEnable', 'void', (a, t, ln) => { const o = tmT(a[0], ln); if (o.ticks === undefined) throw RE('timerAlarmEnable：要先用 timerAlarmWrite() 設定時間', ln); tmArm(o, o.ticks, o.rep); });
+      def('timerAlarm', 'void', (a, t, ln) => { const o = tmT(a[0], ln); o.ticks = a[1]; o.rep = !!a[2]; tmArm(o, a[1], !!a[2]); });
+      def('timerAlarmDisable timerStop timerDetachInterrupt', 'void', (a, t, ln) => { const o = tmT(a[0], ln); o.on = false; });
+      def('timerEnd', 'void', (a, t, ln) => { const o = needH('tmrGet', ln)(a[0]); if (o) { o.on = false; o.hw = 0; } });
+      def('timerStart', 'void', (a, t, ln) => { const o = tmT(a[0], ln); if (o.ticks !== undefined) tmArm(o, o.ticks, o.rep); });
+      def('timerRead timerReadMicros', 'ulong', (a, t, ln) => Math.floor(needH('tmrNow', ln)() * 1000));
+      def('timerAlarmEnabled', 'bool', (a, t, ln) => (tmT(a[0], ln).on ? 1 : 0));
+      def('esp_sleep_enable_timer_wakeup', 'int', (a, t, ln) => { rt.wakeUs = a[0]; return 0; });
+      def('esp_sleep_enable_ext0_wakeup esp_sleep_enable_ext1_wakeup esp_sleep_enable_touchpad_wakeup', 'int', () => 0);
+      def('esp_sleep_get_wakeup_cause', 'int', () => 0);
+      def('esp_deep_sleep_start', 'void', (a, t, ln) => needH('deepSleep', ln)(rt.wakeUs ? Math.round(rt.wakeUs / 1000) : 0, ln));
+      def('esp_deep_sleep', 'void', (a, t, ln) => needH('deepSleep', ln)(Math.round(a[0] / 1000), ln));
+      def('makeKeymap', 'int', (a) => a[0]);
       def('esp_random', 'ulong', () => Math.floor(rnd() * 4294967296) >>> 0);
       def('randomSeed srand', 'void', (a) => { seed = (a[0] | 0) || 1; });
       def('rand', 'int', () => Math.floor(rnd() * 32768));
@@ -5142,14 +5271,29 @@ class Component extends DCLogic {
       def('exit abort', 'void', () => { const e = new Error('程式呼叫 exit()，已結束'); e.cppExit = true; throw e; });
       /* Serial 與主機物件 */
       const baseFmt = (v, b) => { v = v | 0; if (b === 10) return String(v); const u = v < 0 ? v >>> 0 : v; return u.toString(b).toUpperCase(); };
+      /* ---- 時間（time.h／NTP）：用電腦的真實時間；configTime() 之後、WiFi 連上才取得得到時間 ---- */
+      const TZ = () => rt.tz || 0, EPOCH = () => Math.floor(Date.now() / 1000);
+      const DN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const fillTm = (o, sec) => { const d = new Date((sec + TZ()) * 1000); o.tm_sec = d.getUTCSeconds(); o.tm_min = d.getUTCMinutes(); o.tm_hour = d.getUTCHours(); o.tm_mday = d.getUTCDate(); o.tm_mon = d.getUTCMonth(); o.tm_year = d.getUTCFullYear() - 1900; o.tm_wday = d.getUTCDay(); o.tm_yday = Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000); o.tm_isdst = 0; };
+      const p2 = (n) => String(n).padStart(2, '0');
+      const fmtTm = (o, f) => String(f).replace(/%([a-zA-Z%])/g, (m, c) => { switch (c) { case 'Y': return String(o.tm_year + 1900); case 'y': return p2((o.tm_year + 1900) % 100); case 'm': return p2(o.tm_mon + 1); case 'd': return p2(o.tm_mday); case 'e': return String(o.tm_mday).padStart(2, ' '); case 'H': return p2(o.tm_hour); case 'I': return p2(o.tm_hour % 12 || 12); case 'M': return p2(o.tm_min); case 'S': return p2(o.tm_sec); case 'p': return o.tm_hour < 12 ? 'AM' : 'PM'; case 'A': return DN[o.tm_wday]; case 'a': return DN[o.tm_wday].slice(0, 3); case 'B': return MN[o.tm_mon]; case 'b': case 'h': return MN[o.tm_mon].slice(0, 3); case 'j': return String(o.tm_yday + 1).padStart(3, '0'); case 'F': return (o.tm_year + 1900) + '-' + p2(o.tm_mon + 1) + '-' + p2(o.tm_mday); case 'T': return p2(o.tm_hour) + ':' + p2(o.tm_min) + ':' + p2(o.tm_sec); case 'R': return p2(o.tm_hour) + ':' + p2(o.tm_min); case 'D': return p2(o.tm_mon + 1) + '/' + p2(o.tm_mday) + '/' + p2((o.tm_year + 1900) % 100); case 'u': return String(o.tm_wday || 7); case 'w': return String(o.tm_wday); case '%': return '%'; default: return m; } });
+      const tmOf = (p, ln, nm) => { const o = p && p.a !== undefined ? p.a[p.i] : null; if (!o || o.tm_hour === undefined) throw RE(nm + '：要放 struct tm 變數的位址，例如 &timeinfo', ln); return o; };
+      const wifiOn = () => { const w = host.objs && host.objs.WiFi; try { return w && w.m && w.m.status ? w.m.status(w.self, [], [], 0) === 3 : true; } catch (e) { return true; } };
+      def('configTime configTzTime', 'void', (a) => { if (typeof a[0] === 'number') rt.tz = (a[0] | 0) + (a[1] | 0); rt.ntp = true; });
+      def('getLocalTime', 'bool', (a, t, ln) => { const o = tmOf(a[0], ln, 'getLocalTime'); if (!rt.ntp || !wifiOn()) return 0; fillTm(o, EPOCH()); return 1; });
+      def('time', 'long', (a) => { const sec = rt.ntp && wifiOn() ? EPOCH() : Math.floor(rt.clk / 1000); if (a[0] && a[0].a !== undefined) a[0].a[a[0].i] = sec; return sec; });
+      def('localtime_r gmtime_r', 'int', (a, t, ln) => { const sec = a[0] && a[0].a !== undefined ? a[0].a[a[0].i] : 0; fillTm(tmOf(a[1], ln, 'localtime_r'), sec); return a[1]; });
+      def('strftime', 'uint', (a, t, ln) => { const s = fmtTm(tmOf(a[3], ln, 'strftime'), cstrOf(a[2])); if (s.length >= a[1]) return 0; putStr(a[0], s, ln, a[1]); return s.length; });
+      def('mktime', 'long', (a, t, ln) => { const o = tmOf(a[0], ln, 'mktime'); return Math.floor(Date.UTC(o.tm_year + 1900, o.tm_mon, o.tm_mday, o.tm_hour, o.tm_min, o.tm_sec) / 1000) - TZ(); });
       const pr1 = (a, t) => { const ty = t[0]; if (a.length > 1 && ty && ty.k === 'int') return baseFmt(a[0], a[1]); if (a.length > 1 && ty && ty.k === 'float') return fix(a[0], a[1]); return toS(a[0], ty); };
       rt.pr1 = pr1;
+      const tmP = (a) => { const q = a[0]; if (a.length >= 1 && q && q.a !== undefined && q.a[q.i] && q.a[q.i].tm_hour !== undefined) return fmtTm(q.a[q.i], a.length > 1 ? cstrOf(a[1]) : '%A, %B %d %Y %H:%M:%S'); return null; };
       const SER = (port) => {
         const sh = host.serial || {};
         return { self: { __lib: 'Serial', port }, g: { readString: 1, readStringUntil: 1, parseInt: 1, parseFloat: 1 }, r: { print: 'uint', println: 'uint', write: 'uint', printf: 'int', available: 'int', read: 'int', peek: 'int', readString: 'str', readStringUntil: 'str', parseInt: 'long', parseFloat: 'float', availableForWrite: 'int', find: 'bool' }, m: {
           begin: (s, a) => { if (sh.begin) sh.begin(port, a[0]); }, end: () => { }, flush: () => { }, setTimeout: () => { }, setRxBufferSize: () => { }, setDebugOutput: () => { }, setPins: () => { },
-          print: (s, a, t) => { const x = pr1(a, t); if (sh.write) sh.write(port, x); return x.length; },
-          println: (s, a, t) => { const x = a.length ? pr1(a, t) : ''; if (sh.write) sh.write(port, x + '\n'); return x.length + 2; },
+          print: (s, a, t) => { const x = tmP(a) || pr1(a, t); if (sh.write) sh.write(port, x); return x.length; },
+          println: (s, a, t) => { const x = a.length ? (tmP(a) || pr1(a, t)) : ''; if (sh.write) sh.write(port, x + '\n'); return x.length + 2; },
           write: (s, a, t) => { let x; if (t[0] && (t[0].k === 'cstr' || t[0].k === 'str')) x = cstrOf(a[0]); else if (Array.isArray(a[0]) || (a[0] && a[0].a)) { const arr = Array.isArray(a[0]) ? a[0] : a[0].a; const n = a.length > 1 ? a[1] : arr.length; x = ''; for (let i = 0; i < n; i++) x += String.fromCharCode(arr[i]); } else x = String.fromCharCode(a[0] & 255); if (sh.write) sh.write(port, x); return x.length; },
           printf: (s, a, t, ln) => { const x = fmtPrintf(a[0], a.slice(1), t.slice(1), ln); if (sh.write) sh.write(port, x); return x.length; },
           available: () => (sh.available ? sh.available(port) : 0), availableForWrite: () => 63, read: () => (sh.read ? sh.read(port) : -1), peek: () => (sh.peek ? sh.peek(port) : -1),
@@ -5487,7 +5631,7 @@ class Component extends DCLogic {
             }
           })();
         },
-        callSync(ref) { if (!ref || !ref.__fn) return; const g = runFn(ref.__fn, []); let guard = 0; for (;;) { const r = g.next(); if (r.done || ++guard > 20000) break; } },
+        callSync(ref, args) { if (!ref || !ref.__fn) return; const g = runFn(ref.__fn, args || []); let guard = 0; for (;;) { const r = g.next(); if (r.done || ++guard > 20000) break; } },
         names: { funcs: Object.keys(funcs), globals: Object.keys(gvars) }
       };
       return prog;
