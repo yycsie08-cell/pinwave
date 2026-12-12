@@ -3574,11 +3574,12 @@ class Component extends DCLogic {
       ledcDetach: (x) => { const c = R.lc.api3 && R.lc.pin && x in R.lc.pin ? R.lc.ch[R.lc.pin[x]] : R.lc.ch[x]; if (c && c.pin !== undefined) { const p = P(c.pin); p.pwm = null; p.tone = 0; p.v = 0; R.dirty = 1; } },
       dacWrite: (n, v, ln) => { pe(n, ln); const p = P(n); p.m = 'o'; p.dac = Math.max(0, Math.min(255, v)) / 255 * fam.vcc; R.dirty = 1; },
       touchRead: () => 60,
+      cpuMhz: () => (fam.fam === 'esp8266' ? 80 : fam.fam === 'rp' ? 125 : 240),
       cfg: (k, a) => { if (k === 'analogReadResolution' || k === 'analogSetWidth') R.adcRes = a[0]; else if (k === 'analogWriteResolution') R.wres = a[0]; },
       attachInterrupt: (n, fn, mode, ln) => { const pn = fam.fam === 'avr' && n < 2 ? n + 2 : n; pe(pn, ln); R.irq[pn] = { fn, mode, last: rd(pn) }; },
       detachInterrupt: (n) => { delete R.irq[n]; delete R.irq[n + 2]; }
     };
-    const consts = { HIGH: 1, LOW: 0, INPUT: 0, OUTPUT: 1, INPUT_PULLUP: 2, INPUT_PULLDOWN: 3, HEX: 16, DEC: 10, BIN: 2, OCT: 8, PI: { v: Math.PI, t: 'double' }, LSBFIRST: 0, MSBFIRST: 1, CHANGE: 1, RISING: 3, FALLING: 2, ONLOW: 4, ONHIGH: 5, DEFAULT: 0, EXTERNAL: 1, INTERNAL: 2, NUM_DIGITAL_PINS: 40, TWO_PI: { v: Math.PI * 2, t: 'double' }, HALF_PI: { v: Math.PI / 2, t: 'double' }, DEG_TO_RAD: { v: Math.PI / 180, t: 'double' }, RAD_TO_DEG: { v: 180 / Math.PI, t: 'double' } };
+    const consts = { HIGH: 1, LOW: 0, INPUT: 0, OUTPUT: 1, INPUT_PULLUP: 2, INPUT_PULLDOWN: 3, HEX: 16, DEC: 10, BIN: 2, OCT: 8, PI: { v: Math.PI, t: 'double' }, NAN: { v: NaN, t: 'double' }, M_PI: { v: Math.PI, t: 'double' }, M_E: { v: Math.E, t: 'double' }, M_PI_2: { v: Math.PI / 2, t: 'double' }, M_PI_4: { v: Math.PI / 4, t: 'double' }, M_1_PI: { v: 1 / Math.PI, t: 'double' }, M_2_PI: { v: 2 / Math.PI, t: 'double' }, M_SQRT2: { v: Math.SQRT2, t: 'double' }, M_SQRT1_2: { v: Math.SQRT1_2, t: 'double' }, M_LN2: { v: Math.LN2, t: 'double' }, M_LN10: { v: Math.LN10, t: 'double' }, M_LOG2E: { v: Math.LOG2E, t: 'double' }, M_LOG10E: { v: Math.LOG10E, t: 'double' }, pdTRUE: 1, pdFALSE: 0, pdPASS: 1, pdFAIL: 0, portMAX_DELAY: { v: 4294967295, t: 'ulong' }, portTICK_PERIOD_MS: 1, tskIDLE_PRIORITY: 0, ARDUINO_RUNNING_CORE: 1, configTICK_RATE_HZ: 1000, INFINITY: { v: Infinity, t: 'double' }, LSBFIRST: 0, MSBFIRST: 1, CHANGE: 1, RISING: 3, FALLING: 2, ONLOW: 4, ONHIGH: 5, DEFAULT: 0, EXTERNAL: 1, INTERNAL: 2, NUM_DIGITAL_PINS: 40, TWO_PI: { v: Math.PI * 2, t: 'double' }, HALF_PI: { v: Math.PI / 2, t: 'double' }, DEG_TO_RAD: { v: Math.PI / 180, t: 'double' }, RAD_TO_DEG: { v: 180 / Math.PI, t: 'double' } };
     if (fam.i2c) { consts.SDA = fam.i2c[0]; consts.SCL = fam.i2c[1]; }
     if (fam.led !== null && fam.led !== undefined) consts.LED_BUILTIN = fam.led;
     if (fam.pm) { Object.keys(fam.pm.m).forEach(k => { if (/^A\d+$/.test(k)) consts[k] = fam.pm.m[k]; }); }
@@ -3759,11 +3760,16 @@ class Component extends DCLogic {
       spiTransfer: () => { }
     }, r: { getDeviceCount: 'int' } };
     Object.assign(dconsts, { SEG_A: 1, SEG_B: 2, SEG_C: 4, SEG_D: 8, SEG_E: 16, SEG_F: 32, SEG_G: 64, SEG_DP: 128 });
+    const eeSz = (ty, ln) => { if (ty.k === 'float') return 4; if (ty.k === 'double') return 8; if (ty.k === 'int') return Math.max(1, ty.bits >> 3); if (ty.k === 'bool') return 1; throw RE('EEPROM.put／get 目前只支援數字、bool（要存陣列或 struct 請用 EEPROM.write 一個一個寫）', ln); };
+    const eeSet = (dv, ty, v) => { if (ty.k === 'float') dv.setFloat32(0, v, true); else if (ty.k === 'double') dv.setFloat64(0, v, true); else { const n = ty.k === 'bool' ? 8 : ty.bits; v = Number(v) | 0; if (n === 8) dv.setUint8(0, v & 255); else if (n === 16) dv.setUint16(0, v & 65535, true); else dv.setUint32(0, v >>> 0, true); } };
+    const eeGet = (dv, ty) => { if (ty.k === 'float') return dv.getFloat32(0, true); if (ty.k === 'double') return dv.getFloat64(0, true); if (ty.k === 'bool') return dv.getUint8(0) ? 1 : 0; const n = ty.bits; if (n === 8) return ty.u ? dv.getUint8(0) : dv.getInt8(0); if (n === 16) return ty.u ? dv.getUint16(0, true) : dv.getInt16(0, true); return ty.u ? dv.getUint32(0, true) : dv.getInt32(0, true); };
     objs.EEPROM = { self: { __lib: 'EEPROM' }, r: { read: 'byte', length: 'int', commit: 'bool', get: 'int', put: 'int' }, m: {
       begin: () => 1, end: () => { }, commit: () => 1, length: () => R.eeprom.length,
       read: (s, a, t, ln) => { if (a[0] < 0 || a[0] >= R.eeprom.length) throw RE('EEPROM 位置 ' + a[0] + ' 超出範圍（0～' + (R.eeprom.length - 1) + '）', ln); return R.eeprom[a[0]]; },
       write: (s, a, t, ln) => { if (a[0] < 0 || a[0] >= R.eeprom.length) throw RE('EEPROM 位置 ' + a[0] + ' 超出範圍', ln); R.eeprom[a[0]] = a[1] & 255; R.dirty = 1; },
-      update: (s, a) => { R.eeprom[a[0]] = a[1] & 255; }
+      update: (s, a) => { R.eeprom[a[0]] = a[1] & 255; },
+      put: (s, a, t, ln) => { const ty = t[1] || {}; const n = eeSz(ty, ln); const ad = a[0]; if (ad < 0 || ad + n > R.eeprom.length) throw RE('EEPROM.put：位置 ' + ad + ' 起的 ' + n + ' 個位元組超出範圍（0～' + (R.eeprom.length - 1) + '）', ln); const dv = new DataView(new ArrayBuffer(8)); eeSet(dv, ty, a[1]); for (let i = 0; i < n; i++) R.eeprom[ad + i] = dv.getUint8(i); R.dirty = 1; return a[1]; },
+      get: (s, a, t, ln) => { const ty = t[1] || {}; const n = eeSz(ty, ln); const ad = a[0]; if (ad < 0 || ad + n > R.eeprom.length) throw RE('EEPROM.get：位置 ' + ad + ' 起的 ' + n + ' 個位元組超出範圍（0～' + (R.eeprom.length - 1) + '）', ln); const dv = new DataView(new ArrayBuffer(8)); for (let i = 0; i < n; i++) dv.setUint8(i, R.eeprom[ad + i]); return eeGet(dv, ty); }
     } };
     /* I2C：用 Wire 的腳位接到哪條線，就找得到接在同一條線上、位址對的螢幕 */
     const wbus = { sda: fam.i2c ? fam.i2c[0] : -1, scl: fam.i2c ? fam.i2c[1] : -1, addr: 0, tx: [], begun: 0 };
@@ -4471,13 +4477,13 @@ class Component extends DCLogic {
   CPPPARSE() {
     if (Component._cppparse) return Component._cppparse;
     const { CE } = this.CPPLEX();
-    const TYW = new Set(['void', 'bool', 'boolean', 'char', 'short', 'int', 'long', 'float', 'double', 'byte', 'word', 'unsigned', 'signed', 'size_t', 'int8_t', 'int16_t', 'int32_t', 'int64_t', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'String', 'IPAddress', 'auto', 'intptr_t', 'uintptr_t', 'ptrdiff_t', 'uint_fast8_t', 'uint_fast16_t', 'uint_fast32_t', 'int_fast8_t', 'int_fast16_t', 'int_fast32_t', 'time_t', 'wchar_t', 'char16_t']);
+    const TYW = new Set(['void', 'bool', 'boolean', 'char', 'short', 'int', 'long', 'float', 'double', 'byte', 'word', 'unsigned', 'signed', 'size_t', 'int8_t', 'int16_t', 'int32_t', 'int64_t', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'String', 'IPAddress', 'auto', 'intptr_t', 'uintptr_t', 'ptrdiff_t', 'uint_fast8_t', 'uint_fast16_t', 'uint_fast32_t', 'int_fast8_t', 'int_fast16_t', 'int_fast32_t', 'time_t', 'wchar_t', 'char16_t', 'TaskHandle_t', 'QueueHandle_t', 'SemaphoreHandle_t', 'TimerHandle_t', 'TickType_t', 'BaseType_t', 'UBaseType_t']);
     const QUAL = new Set(['const', 'volatile', 'static', 'extern', 'inline', 'register', 'constexpr', 'IRAM_ATTR', 'ICACHE_RAM_ATTR', 'RAM_ATTR', 'DRAM_ATTR', 'RTC_DATA_ATTR', 'typename', 'mutable', 'unsigned_', 'PROGMEM', 'virtual', 'explicit']);
     function parse(T, opt) {
       const IB = opt.intBits || 16, D64 = !!opt.dbl64, libs = opt.libClasses || {};
       let p = 0; const types = {}, classes = {}, enums = {}, items = [];
       const mkI = (bits, u, ch) => ({ k: 'int', bits, u: !!u, ch: !!ch });
-      const BASE = { size_t: mkI(IB, true), intptr_t: mkI(IB), uintptr_t: mkI(IB, true), ptrdiff_t: mkI(IB), byte: mkI(8, true), word: mkI(16, true), int8_t: mkI(8), int16_t: mkI(16), int32_t: mkI(32), int64_t: mkI(64), uint8_t: mkI(8, true), uint16_t: mkI(16, true), uint32_t: mkI(32, true), uint64_t: mkI(64, true), uint_fast8_t: mkI(8, true), uint_fast16_t: mkI(16, true), uint_fast32_t: mkI(32, true), int_fast8_t: mkI(8), int_fast16_t: mkI(16), int_fast32_t: mkI(32), time_t: mkI(32), wchar_t: mkI(16), char16_t: mkI(16, true), bool: { k: 'bool' }, boolean: { k: 'bool' }, void: { k: 'void' }, String: { k: 'str' }, IPAddress: { k: 'str' }, auto: { k: 'auto' } };
+      const BASE = { size_t: mkI(IB, true), intptr_t: mkI(IB), uintptr_t: mkI(IB, true), ptrdiff_t: mkI(IB), byte: mkI(8, true), word: mkI(16, true), int8_t: mkI(8), int16_t: mkI(16), int32_t: mkI(32), int64_t: mkI(64), uint8_t: mkI(8, true), uint16_t: mkI(16, true), uint32_t: mkI(32, true), uint64_t: mkI(64, true), uint_fast8_t: mkI(8, true), uint_fast16_t: mkI(16, true), uint_fast32_t: mkI(32, true), int_fast8_t: mkI(8), int_fast16_t: mkI(16), int_fast32_t: mkI(32), time_t: mkI(32), TaskHandle_t: mkI(32, true), QueueHandle_t: mkI(32, true), SemaphoreHandle_t: mkI(32, true), TimerHandle_t: mkI(32, true), TickType_t: mkI(32, true), BaseType_t: mkI(32), UBaseType_t: mkI(32, true), wchar_t: mkI(16), char16_t: mkI(16, true), bool: { k: 'bool' }, boolean: { k: 'bool' }, void: { k: 'void' }, String: { k: 'str' }, IPAddress: { k: 'str' }, auto: { k: 'auto' } };
       const pk = () => T[p], nx = () => T[p++];
       const isOp = (v) => T[p].t === 'op' && T[p].v === v;
       const isId = (v) => T[p].t === 'id' && T[p].v === v;
@@ -5053,6 +5059,7 @@ class Component extends DCLogic {
       def('ledcWriteTone', 'double', (a, t, ln) => needH('ledcWriteTone', ln)(a[0], a[1], ln));
       def('ledcDetachPin ledcDetach', 'void', (a, t, ln) => { if (H.ledcDetach) H.ledcDetach(a[0], ln); });
       def('dacWrite', 'void', (a, t, ln) => needH('dacWrite', ln)(a[0], a[1], ln));
+      def('getCpuFrequencyMhz', 'ulong', (a, t, ln) => needH('cpuMhz', ln)());
       def('touchRead', 'int', (a, t, ln) => needH('touchRead', ln)(a[0], ln));
       def('delay', 'void', function* (a, t, ln) { if (a[0] < 0) a[0] = 0; rt.clk += a[0]; yield SLEEP(a[0]); }, true);
       def('delayMicroseconds', 'void', function* (a, t, ln) { rt.clk += a[0] / 1000; if (a[0] >= 1000) yield SLEEP(a[0] / 1000); }, true);
@@ -5060,6 +5067,26 @@ class Component extends DCLogic {
       def('millis', 'ulong', () => Math.floor(rt.clk) >>> 0);
       def('micros', 'ulong', () => Math.floor(rt.clk * 1000) >>> 0);
       def('random', 'long', (a, t, ln) => { if (a.length === 1) { return a[0] > 0 ? Math.floor(rnd() * a[0]) : 0; } return a[0] >= a[1] ? a[0] : a[0] + Math.floor(rnd() * (a[1] - a[0])); });
+      /* ---- FreeRTOS（合作式排程：每個任務有自己的時鐘，delay／vTaskDelay 時換下一個）---- */
+      const rtos = { sem: {}, q: {}, n: 0 };
+      def('xTaskCreate xTaskCreatePinnedToCore xTaskCreateUniversal', 'int', (a, t, ln) => { if (!a[0] || !a[0].__fn) throw RE('xTaskCreate：第一個參數要放任務函式的名字（例如 xTaskCreate(myTask, "名字", 2048, NULL, 1, NULL)）', ln); if (!rt.spawn) throw RE('這塊板子不支援 FreeRTOS 任務', ln); const id = rt.spawn(a[0].__fn, a[1], a[3], a.length >= 7 ? a[6] : 1); const h = a[5]; if (h && h.a !== undefined && h.i !== undefined) h.a[h.i] = id; return 1; });
+      def('vTaskDelete', 'void', (a, t, ln) => { if (!a[0] || (rt.cur && a[0] === rt.cur.id)) throw { __taskEnd: 1 }; if (rt.killTask) rt.killTask(a[0]); });
+      def('vTaskDelay', 'void', function* (a) { const ms = Math.max(0, a[0]); rt.clk += ms; yield SLEEP(ms); }, true);
+      def('taskYIELD', 'void', function* () { yield BUSY; }, true);
+      def('xTaskGetTickCount', 'ulong', () => Math.floor(rt.clk) >>> 0);
+      def('xPortGetCoreID', 'int', () => (rt.cur && rt.cur.core !== undefined ? rt.cur.core : 1));
+      def('pdMS_TO_TICKS', 'ulong', (a) => a[0]);
+      def('xSemaphoreCreateMutex xSemaphoreCreateRecursiveMutex', 'int', () => { const id = ++rtos.n; rtos.sem[id] = { c: 1, max: 1 }; return id; });
+      def('xSemaphoreCreateBinary', 'int', () => { const id = ++rtos.n; rtos.sem[id] = { c: 0, max: 1 }; return id; });
+      def('xSemaphoreCreateCounting', 'int', (a) => { const id = ++rtos.n; rtos.sem[id] = { c: a[1] | 0, max: a[0] | 0 }; return id; });
+      def('xSemaphoreTake xSemaphoreTakeRecursive', 'int', function* (a, t, ln) { const s = rtos.sem[a[0]]; if (!s) throw RE('xSemaphoreTake：這個號誌還沒用 xSemaphoreCreate... 建立', ln); const to = a[1] >>> 0, t0 = rt.clk; while (s.c <= 0) { if (to !== 4294967295 && rt.clk - t0 >= to) return 0; rt.clk += 1; yield SLEEP(1); } s.c--; return 1; }, true);
+      def('xSemaphoreGive xSemaphoreGiveFromISR xSemaphoreGiveRecursive', 'int', (a, t, ln) => { const s = rtos.sem[a[0]]; if (!s) throw RE('xSemaphoreGive：這個號誌還沒建立', ln); if (s.c >= s.max) return 0; s.c++; return 1; });
+      def('xQueueCreate', 'int', (a) => { const id = ++rtos.n; rtos.q[id] = { len: Math.max(1, a[0] | 0), items: [] }; return id; });
+      const qcopy = (v) => (v && typeof v === 'object' ? (Array.isArray(v) ? v.slice() : Object.assign({}, v)) : v);
+      def('xQueueSend xQueueSendToBack', 'int', function* (a, t, ln) { const q = rtos.q[a[0]]; if (!q) throw RE('xQueueSend：這個佇列還沒用 xQueueCreate 建立', ln); const p = a[1]; if (!p || p.a === undefined) throw RE('xQueueSend 第二個參數要放要送的變數位址，例如 &value', ln); const to = a[2] >>> 0, t0 = rt.clk; while (q.items.length >= q.len) { if (to !== 4294967295 && rt.clk - t0 >= to) return 0; rt.clk += 1; yield SLEEP(1); } q.items.push(qcopy(p.a[p.i])); return 1; }, true);
+      def('xQueueSendFromISR', 'int', (a, t, ln) => { const q = rtos.q[a[0]]; if (!q || q.items.length >= q.len) return 0; const p = a[1]; q.items.push(qcopy(p.a[p.i])); return 1; });
+      def('xQueueReceive', 'int', function* (a, t, ln) { const q = rtos.q[a[0]]; if (!q) throw RE('xQueueReceive：這個佇列還沒用 xQueueCreate 建立', ln); const p = a[1]; if (!p || p.a === undefined) throw RE('xQueueReceive 第二個參數要放接收用的變數位址，例如 &value', ln); const to = a[2] >>> 0, t0 = rt.clk; while (!q.items.length) { if (to !== 4294967295 && rt.clk - t0 >= to) return 0; rt.clk += 1; yield SLEEP(1); } const it = q.items.shift(); const cur = p.a[p.i]; if (it && typeof it === 'object' && cur && typeof cur === 'object' && !Array.isArray(it)) Object.assign(cur, it); else p.a[p.i] = it; return 1; }, true);
+      def('uxQueueMessagesWaiting', 'ulong', (a) => { const q = rtos.q[a[0]]; return q ? q.items.length : 0; });
       def('esp_random', 'ulong', () => Math.floor(rnd() * 4294967296) >>> 0);
       def('randomSeed srand', 'void', (a) => { seed = (a[0] | 0) || 1; });
       def('rand', 'int', () => Math.floor(rnd() * 32768));
@@ -5217,6 +5244,7 @@ class Component extends DCLogic {
       function hostCall(L, self, lname, mname, n, fx, recv) {
         const ln = n.ln; if (!L || !L.m || !L.m[mname]) throw CE(lname + ' 沒有 ' + mname + '() 這個函式（模擬器還沒支援，或名字拼錯了）', ln);
         const raw = argsOf(n, fx), tys = raw.map((c) => c.ty), isG = !!(L.g && L.g[mname]); const fn = L.m[mname]; const rty = tyOf((L.r && L.r[mname]) || 'void');
+        if (lname === 'EEPROM' && mname === 'get' && n.args.length === 2) { const lv = lvalue(n.args[1], fx); const val = mk([raw[0]], (ad) => fn(self, [ad], [raw[0].ty, lv.ty], ln), lv.ty); const w = writeLv(lv, val, ln); return { f: w.f, g: w.g, ty: VOID }; }
         const cs = (recv ? [recv] : []).concat(raw);
         const off = recv ? 1 : 0;
         if (!cs.some((c) => c.g) && !isG) { return mk(cs, function () { const a = Array.prototype.slice.call(arguments); const sf = recv ? a[0] : self; return fn(sf, a.slice(off), tys, ln); }, rty); }
@@ -5232,6 +5260,7 @@ class Component extends DCLogic {
       function callName(name, n, fx) {
         const ln = n.ln, args = n.args;
         // 巨集式函式：需要改寫
+        if (name === '_BV' && args.length === 1) { const c = ce({ t: 'bin', op: '<<', l: { t: 'num', v: 1, u: true, l: 1, ln }, r: args[0], ln }, fx); return { f: c.f, g: c.g, ty: c.ty }; }
         if (name === 'bitSet' || name === 'bitClear' || name === 'bitWrite') {
           const one = { t: 'num', v: 1, u: true, l: 1, ln }, sh = { t: 'bin', op: '<<', l: one, r: args[1], ln };
           let rhs; if (name === 'bitSet') rhs = { t: 'asg', op: '|=', l: args[0], r: sh, ln }; else if (name === 'bitClear') rhs = { t: 'asg', op: '&=', l: args[0], r: { t: 'un', op: '~', e: sh, ln }, ln }; else rhs = { t: 'cond', c: args[2], a: { t: 'asg', op: '|=', l: args[0], r: sh, ln }, b: { t: 'asg', op: '&=', l: args[0], r: { t: 'un', op: '~', e: sh, ln }, ln }, ln };
@@ -5439,7 +5468,25 @@ class Component extends DCLogic {
       rt.depth = 0;
       const prog = {
         rt, notes,
-        start() { return (function* () { rt.depth = 0; for (const gi of ginit) { if (gi.g) yield* gi.f(null); else gi.f(null); } yield* runFn(funcs.setup[0], []); for (;;) { yield* runFn(funcs.loop[0], []); rt.clk += 0.02; yield BUSY; } })(); },
+        start() {
+          const main = (function* () { rt.depth = 0; for (const gi of ginit) { if (gi.g) yield* gi.f(null); else gi.f(null); } yield* runFn(funcs.setup[0], []); for (;;) { yield* runFn(funcs.loop[0], []); rt.clk += 0.02; yield BUSY; } })();
+          const cos = [{ g: main, clk: 0, main: true, last: 0, id: 0, core: 1 }]; let tid = 0, seq = 0, lastMin = 0; rt.cur = cos[0];
+          rt.spawn = (e, name, param, core) => { const id = ++tid; cos.push({ g: runFn(e, [param]), clk: rt.clk, last: 0, id, name, core: core === undefined ? 0 : core }); return id; };
+          rt.killTask = (id) => { const i = cos.findIndex((x) => x.id === id && !x.main); if (i >= 0) cos.splice(i, 1); };
+          return (function* () {
+            for (;;) {
+              if (cos.length === 1) { const c = cos[0]; rt.cur = c; const r = main.next(); c.clk = lastMin = rt.clk; if (r.done) return; yield r.value; continue; }
+              if (rt.clk > lastMin + 1e-9) { const d = rt.clk - lastMin; cos.forEach((x) => { x.clk += d; }); }
+              let c = cos[0]; for (const x of cos) if (x.clk < c.clk - 1e-9 || (Math.abs(x.clk - c.clk) <= 1e-9 && x.last < c.last)) c = x;
+              rt.cur = c; rt.clk = c.clk; c.last = ++seq; let r;
+              try { r = c.g.next(); } catch (e) { if (e && e.__taskEnd) { r = { done: true, taskEnd: true }; } else throw e; }
+              c.clk = rt.clk;
+              if (r.done) { if (c.main && !r.taskEnd) return; const i = cos.indexOf(c); if (i >= 0 && (!c.main)) cos.splice(i, 1); else if (c.main) { c.clk = 1e15; } }
+              let mn = Infinity; for (const x of cos) if (x.clk < mn) mn = x.clk; rt.clk = lastMin = mn;
+              yield r.value;
+            }
+          })();
+        },
         callSync(ref) { if (!ref || !ref.__fn) return; const g = runFn(ref.__fn, []); let guard = 0; for (;;) { const r = g.next(); if (r.done || ++guard > 20000) break; } },
         names: { funcs: Object.keys(funcs), globals: Object.keys(gvars) }
       };
