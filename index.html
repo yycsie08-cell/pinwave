@@ -3982,6 +3982,19 @@ class Component extends DCLogic {
     objs.__ir = { self: { __lib: '__ir' }, r: { get: 'ulong' }, m: { get: (s, a) => { const e = irLast.v; if (!e) return 0; switch (String(a[0])) { case 'command': return e.cm; case 'address': return e.ad; case 'decodedRawData': return necRaw(e.ad, e.cm); case 'protocol': return 8; case 'flags': return 0; case 'numberOfBits': return 32; default: return 0; } } } };
     Object.assign(dconsts, { ENABLE_LED_FEEDBACK: 1, DISABLE_LED_FEEDBACK: 0, USE_DEFAULT_FEEDBACK_LED_PIN: 0, IRDATA_FLAGS_IS_REPEAT: 1, kRecvPin: undefined });
     delete dconsts.kRecvPin;
+    /* ---------- FastLED：單線燈條（WS2812 類），用和 Adafruit_NeoPixel 相同的畫面資料 ---------- */
+    const flS = { strands: [], br: 255 };
+    const flArr = (x) => (Array.isArray(x) ? [x, 0] : x && x.a ? [x.a, x.i || 0] : [null, 0]);
+    const flScale = (v, sc) => ((v * (1 + sc)) >> 8) & 255;
+    const flShow = (s) => { s.strands.forEach((st) => { const buf = new Array(st.n); for (let i = 0; i < st.n; i++) { const e = st.arr ? st.arr[st.off + i] : null; let r = e ? e.r & 255 : 0, g = e ? e.g & 255 : 0, b = e ? e.b & 255 : 0; if (s.br !== 255) { r = flScale(r, s.br); g = flScale(g, s.br); b = flScale(b, s.br); } buf[i] = (r << 16) | (g << 8) | b; } npub({ pin: st.pin, n: st.n, buf, ty: st.ty }); }); };
+    const flNop = () => { };
+    objs.FastLED = { self: flS, r: { addLeds: 'void', show: 'void', clear: 'void', clearData: 'void', setBrightness: 'void', getBrightness: 'int', setMaxPowerInVoltsAndMilliamps: 'void', setMaxPowerInMilliWatts: 'void', setCorrection: 'void', setTemperature: 'void', setDither: 'void', countFPS: 'void', getFPS: 'int' }, m: {
+      addLeds: (s, a, t, ln) => { const pin = a[0] | 0; pe(pin, ln); const [arr, off] = flArr(a[2]); const n = Math.max(0, Math.min(2048, a[3] | 0)); if (!arr) throw RE('FastLED.addLeds：第三個引數要是 CRGB 陣列', ln); s.strands.push({ pin, ty: a[1] | 0, arr, off, n }); const p = P(pin); p.m = 'o'; p.v = 0; },
+      show: (s) => { flShow(s); },
+      clear: (s, a) => { s.strands.forEach((st) => { for (let i = 0; i < st.n; i++) { const e = st.arr[st.off + i]; if (e) { e.r = 0; e.g = 0; e.b = 0; } } }); if (a && a[0]) flShow(s); },
+      clearData: (s) => { s.strands.forEach((st) => { for (let i = 0; i < st.n; i++) { const e = st.arr[st.off + i]; if (e) { e.r = 0; e.g = 0; e.b = 0; } } }); },
+      setBrightness: (s, a) => { s.br = a[0] & 255; }, getBrightness: (s) => s.br,
+      setMaxPowerInVoltsAndMilliamps: flNop, setMaxPowerInMilliWatts: flNop, setCorrection: flNop, setTemperature: flNop, setDither: flNop, countFPS: flNop, getFPS: () => 0 } };
     return { libs, objs, dconsts };
   }
   /* ---- 啟動／停止 ---- */
@@ -5257,6 +5270,38 @@ class Component extends DCLogic {
       return { sh: VEC_SH, is: isV, cvt, zero, mk: mk0, clone, get, set, install(libs) { libs.vector = { ctor: () => mk0({ k: 'int', bits: 16 }), r, m }; } };
     })();
 
+    /* ================= FastLED 顏色運算（CRGB／CHSV）=================
+       hsv2rgb_rainbow 照 FastLED 的演算法（Y1 黃色加亮、K171／K170／K85 的分段）；scale8 用 (i*(1+scale))>>8 */
+    const FL = (() => {
+      const scale8 = (i, sc) => ((i * (1 + sc)) >> 8) & 255;
+      const scale8v = (i, sc) => ((((i * sc) >> 8) + (i && sc ? 1 : 0)) & 255);
+      const hsv = (hue, sat, val) => {
+        hue &= 255; sat &= 255; val &= 255;
+        const offset = hue & 0x1F, offset8 = (offset << 3) & 255, third = scale8(offset8, (256 / 3) | 0);
+        let r, g, b;
+        if (!(hue & 0x80)) {
+          if (!(hue & 0x40)) {
+            if (!(hue & 0x20)) { r = 255 - third; g = third; b = 0; } else { r = 171; g = 85 + third; b = 0; }
+          } else if (!(hue & 0x20)) { const tt = scale8(offset8, ((256 * 2) / 3) | 0); r = 171 - tt; g = 171 + third; b = 0; } else { r = 0; g = 255 - third; b = third; }
+        } else if (!(hue & 0x40)) {
+          if (!(hue & 0x20)) { const tt = scale8(offset8, ((256 * 2) / 3) | 0); r = 0; g = 171 - tt; b = 85 + tt; } else { r = third; g = 0; b = 255 - third; }
+        } else if (!(hue & 0x20)) { r = 85 + third; g = 0; b = 171 - third; } else { r = 170 + third; g = 0; b = 85 - third; }
+        if (sat !== 255) {
+          if (sat === 0) { r = 255; g = 255; b = 255; } else {
+            let desat = 255 - sat; desat = scale8v(desat, desat); const satscale = 255 - desat;
+            r = (scale8(r, satscale) + desat) & 255; g = (scale8(g, satscale) + desat) & 255; b = (scale8(b, satscale) + desat) & 255;
+          }
+        }
+        if (val !== 255) {
+          val = scale8v(val, val);
+          if (val === 0) { r = 0; g = 0; b = 0; } else { r = scale8(r, val); g = scale8(g, val); b = scale8(b, val); }
+        }
+        return ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+      };
+      const COL = { Black: 0x000000, White: 0xFFFFFF, Red: 0xFF0000, Green: 0x008000, Blue: 0x0000FF, Yellow: 0xFFFF00, Cyan: 0x00FFFF, Aqua: 0x00FFFF, Magenta: 0xFF00FF, Fuchsia: 0xFF00FF, Orange: 0xFFA500, Purple: 0x800080, Pink: 0xFFC0CB, Gold: 0xFFD700, Lime: 0x00FF00, Violet: 0xEE82EE, Indigo: 0x4B0082, Teal: 0x008080, Navy: 0x000080, Brown: 0xA52A2A, Gray: 0x808080, Grey: 0x808080, Silver: 0xC0C0C0, Maroon: 0x800000, Olive: 0x808000, HotPink: 0xFF69B4, DeepPink: 0xFF1493, Coral: 0xFF7F50, Crimson: 0xDC143C, Turquoise: 0x40E0D0, SkyBlue: 0x87CEEB, DodgerBlue: 0x1E90FF, Chartreuse: 0x7FFF00, SpringGreen: 0x00FF7F, DarkGreen: 0x006400, ForestGreen: 0x228B22, DarkBlue: 0x00008B, DarkRed: 0x8B0000, Salmon: 0xFA8072, Tomato: 0xFF6347, OrangeRed: 0xFF4500, GreenYellow: 0xADFF2F, Lavender: 0xE6E6FA, Plum: 0xDDA0DD, Orchid: 0xDA70D6, Khaki: 0xF0E68C, Beige: 0xF5F5DC, Ivory: 0xFFFFF0, Snow: 0xFFFAFA, MidnightBlue: 0x191970, RoyalBlue: 0x4169E1, SteelBlue: 0x4682B4, DarkOrange: 0xFF8C00, LimeGreen: 0x32CD32, Chocolate: 0xD2691E, Tan: 0xD2B48C, Gainsboro: 0xDCDCDC, LightBlue: 0xADD8E6, LightGreen: 0x90EE90, DarkViolet: 0x9400D3, BlueViolet: 0x8A2BE2, AliceBlue: 0xF0F8FF };
+      return { scale8, scale8v, hsv, COL };
+    })();
+
     function compile(src, host) {
       const RT = mkRt(host), IB = RT.IB, arith = RT.arith, promote = RT.promote;
       const notes = { inc: [] };
@@ -5290,7 +5335,55 @@ class Component extends DCLogic {
       /* time.h 的 struct tm：程式沒自己定義時補一個內建的 */
       if (/\btm\b/.test(src) && !/\b(struct|class)\s+tm\s*\{/.test(src)) { toks = lex('struct tm { int tm_sec; int tm_min; int tm_hour; int tm_mday; int tm_mon; int tm_year; int tm_wday; int tm_yday; int tm_isdst; };', 0).concat(toks); }
       if (/\besp_now_/.test(src)) { const defs = ['esp_now_peer_info_t { uint8_t peer_addr[6]; uint8_t lmk[16]; uint8_t channel; int ifidx; bool encrypt; int priv; };', 'esp_now_recv_info_t { uint8_t* src_addr; uint8_t* des_addr; int rx_ctrl; };', 'wifi_tx_info_t { uint8_t* des_addr; uint8_t* src_addr; };'].filter((d) => !new RegExp('\\b(struct|class|typedef)\\s+' + d.split(' ')[0] + '\\b').test(src)); if (defs.length) toks = lex(defs.map((d) => 'struct ' + d).join(' '), 0).concat(toks); }
+      /* FastLED：addLeds<…>() 的樣板參數改成一般引數、EVERY_N_xxx 巨集展開、補 CRGB／CHSV */
+      let flEnums = null;
+      if (/\bFastLED\b|\bCRGB\b|\bCHSV\b/.test(src)) {
+        const ORD = (nm) => { const o = String(nm || 'GRB').toUpperCase(); const ix = (c) => { const k = o.indexOf(c); return k < 0 ? 0 : k; }; return (3 << 6) | (ix('R') << 4) | (ix('G') << 2) | ix('B'); };
+        const dflt = (chip) => (/^(WS2812|WS2812B|NEOPIXEL|SK6812|WS2813|WS2815)$/.test(chip) ? 'GRB' : 'RGB');
+        const out = []; let en = 0; const tk = toks;
+        const matchEnd = (i, open, close) => { let d = 0; for (let j = i; j < tk.length; j++) { if (tk[j].t === 'op' && tk[j].v === open) d++; else if (tk[j].t === 'op' && tk[j].v === close) { d--; if (d === 0) return j; } } return -1; };
+        for (let i = 0; i < tk.length; i++) {
+          const t = tk[i];
+          if (t.t === 'id' && t.v === 'FastLED' && tk[i + 1] && tk[i + 1].v === '.' && tk[i + 2] && tk[i + 2].v === 'addLeds' && tk[i + 3] && tk[i + 3].v === '<') {
+            const e = (() => { let d = 0; for (let j = i + 3; j < tk.length; j++) { if (tk[j].v === '<') d++; else if (tk[j].v === '>') { d--; if (d === 0) return j; } } return -1; })();
+            if (e < 0) throw CE('FastLED.addLeds<…> 的 < > 沒有成對', t.ln);
+            const parts = []; let cur = []; for (let j = i + 4; j < e; j++) { if (tk[j].t === 'op' && tk[j].v === ',') { parts.push(cur); cur = []; } else cur.push(tk[j]); } parts.push(cur);
+            const chip = parts[0] && parts[0][0] ? parts[0][0].v : 'NEOPIXEL';
+            const clk = /^(APA102|SK9822|DOTSTAR|WS2801|LPD8806|P9813|SM16716)$/.test(chip);
+            if (clk) throw CE('模擬器目前只支援單線的燈條（WS2812／WS2812B／NEOPIXEL／SK6812…），' + chip + ' 要時脈線，還不支援', t.ln);
+            const pinToks = parts[1] || [], ordTok = parts[2] && parts[2][0] ? parts[2][0].v : dflt(chip);
+            if (!pinToks.length) throw CE('FastLED.addLeds<晶片, 資料腳[, 顏色順序]> 少了資料腳位', t.ln);
+            out.push(t, tk[i + 1], tk[i + 2], { t: 'op', v: '(', ln: t.ln }); pinToks.forEach((x) => out.push(x)); out.push({ t: 'op', v: ',', ln: t.ln }, { t: 'num', v: ORD(ordTok), fl: false, f: false, u: false, l: 0, hex: false, ln: t.ln }, { t: 'op', v: ',', ln: t.ln });
+            const close = matchEnd(e + 1, '(', ')'); if (close < 0) throw CE('FastLED.addLeds(…) 少了右括號', t.ln);
+            for (let j = e + 2; j <= close; j++) out.push(tk[j]);
+            i = close;
+            while (tk[i + 1] && tk[i + 1].v === '.' && tk[i + 2] && /^(setCorrection|setTemperature|setDither)$/.test(tk[i + 2].v) && tk[i + 3] && tk[i + 3].v === '(') { const c2 = matchEnd(i + 3, '(', ')'); if (c2 < 0) break; i = c2; }
+            continue;
+          }
+          if (t.t === 'id' && t.v === 'FastLED' && tk[i + 1] && tk[i + 1].v === '.' && tk[i + 2] && tk[i + 2].v === 'delay') { i += 2; out.push({ t: 'id', v: 'delay', ln: t.ln }); continue; }
+          if (t.t === 'id' && /^EVERY_N_(MILLISECONDS|SECONDS)$/.test(t.v) && tk[i + 1] && tk[i + 1].v === '(') {
+            const c1 = matchEnd(i + 1, '(', ')'); const bo = c1 + 1; if (c1 < 0 || !tk[bo] || tk[bo].v !== '{') throw CE(t.v + '(時間) { … } 後面要接大括號區塊', t.ln);
+            const bc = matchEnd(bo, '{', '}'); if (bc < 0) throw CE(t.v + ' 的大括號沒有成對', t.ln);
+            const k = ++en, mul = /SECONDS/.test(t.v) ? ' * 1000UL' : '', L = t.ln;
+            const mkT = (str) => lex(str, L).filter((x) => x.t !== 'eof');
+            mkT('{ static unsigned long __enT' + k + ' = 0; static bool __enI' + k + ' = false; if (!__enI' + k + ') { __enI' + k + ' = true; __enT' + k + ' = millis(); } if (millis() - __enT' + k + ' >= (').forEach((x) => out.push(x));
+            for (let j = i + 2; j < c1; j++) out.push(tk[j]);
+            mkT(')' + mul + ') { __enT' + k + ' = millis();').forEach((x) => out.push(x));
+            for (let j = bo + 1; j < bc; j++) out.push(tk[j]);
+            mkT('} }').forEach((x) => out.push(x));
+            i = bc; continue;
+          }
+          out.push(t);
+        }
+        toks = out;
+        const defs = [];
+        if (!/\b(struct|class|typedef)\s+CRGB\b/.test(src)) defs.push('struct CRGB { uint8_t r; uint8_t g; uint8_t b; void setRGB(uint8_t nr, uint8_t ng, uint8_t nb) { r = nr; g = ng; b = nb; } void setHSV(uint8_t hh, uint8_t ss, uint8_t vv) { uint32_t c = __hsvpack(hh, ss, vv); r = (c >> 16) & 255; g = (c >> 8) & 255; b = c & 255; } void nscale8(uint8_t sc) { r = ((int)r * ((int)sc + 1)) >> 8; g = ((int)g * ((int)sc + 1)) >> 8; b = ((int)b * ((int)sc + 1)) >> 8; } void fadeToBlackBy(uint8_t f) { nscale8(255 - f); } void fadeLightBy(uint8_t f) { nscale8(255 - f); } };');
+        if (!/\b(struct|class|typedef)\s+CHSV\b/.test(src)) defs.push('struct CHSV { uint8_t hue; uint8_t sat; uint8_t val; };');
+        if (defs.length) toks = lex(defs.join(' '), 0).filter((x) => x.t !== 'eof').concat(toks);
+        flEnums = FL.COL;
+      }
       const ast = parse(toks, { intBits: IB, dbl64: !!host.dbl64, libClasses: libCls });
+      if (flEnums) Object.keys(flEnums).forEach((k) => { ast.enums['CRGB::' + k] = flEnums[k]; });
       const rt = { clk: 0, n: 0, rv: undefined, host, notes, util: { toS, fmtPrintf, cstrOf, fix } };
       const hc = host.consts || {}, H = host.hw || {};
       const G = [], gvars = {}, funcs = {}, classes = ast.classes, enums = ast.enums;
@@ -5341,6 +5434,15 @@ class Component extends DCLogic {
         if (c.ty && c.ty.k === 'lib' && PJ.isJ(c.ty.name) && ty.k !== 'lib') { const cf = PJ.convTo(ty); const base = mk([c], cf, ty); return f && (sk === 'int' || sk === 'float') ? mk([base], f, ty) : base; }
         if (sk === 'str' && c.ty && c.ty.k !== 'str') { if (c.ty.k === 'cstr') return mk([c], (v) => cstrOf(v), STR); if (isN(c.ty)) return c; return c; }
         if (sk === 'int' || sk === 'bool' || sk === 'float') { if (c.ty && (c.ty.k === 'str')) throw CE('不能把 String 直接放進數字變數；要用 .toInt() 或 .toFloat()', ln); if (!f) return c; if (c.ty && c.ty.k === ty.k && c.ty.bits === ty.bits && c.ty.u === ty.u && c.ty.d === ty.d && ty.k !== 'bool') return c; return mk([c], f, ty); }
+        if (sk === 'struct' && ty.name === 'CRGB' && c.ty && classes.CRGB) {
+          const mkC = (v) => { const o = classes.CRGB.newObj(); o.r = (v >> 16) & 255; o.g = (v >> 8) & 255; o.b = v & 255; return o; };
+          if (c.ty.k === 'int') return mk([c], (v) => mkC(v >>> 0), ty);
+          if (c.ty.k === 'struct' && c.ty.name === 'CHSV') return mk([c], (q) => mkC(FL.hsv(q.hue, q.sat, q.val)), ty);
+        }
+        if (sk === 'struct' && c.ty && (c.ty.k === 'int' || c.ty.k === 'float' || c.ty.k === 'bool') && classes[ty.name] && classes[ty.name].ctors.some((k) => k.params.length === 1)) {
+          const cl = classes[ty.name];
+          return { g: true, ty, f: function* (fr) { const v = c.g ? yield* c.f(fr) : c.f(fr); return yield* construct(cl, [v], ln); } };
+        }
         if (sk === 'struct' && c.ty && c.ty.k === 'struct') return mk([c], cloneV, ty);
         return c;
       }
@@ -5833,12 +5935,33 @@ class Component extends DCLogic {
       def('serialPrintUint64', 'void', (a, t, ln) => { const ob = objs.Serial; ob.m.print(ob.self, [Math.floor(Number(a[0])).toString(a.length > 1 ? a[1] : 10).toUpperCase()], [STR], ln); return 0; });
       def('uint64ToString', 'str', (a) => Math.floor(Number(a[0])).toString(a.length > 1 ? a[1] : 10).toUpperCase());
       def('typeToString', 'str', (a) => (a[0] === 3 ? 'NEC' : 'UNKNOWN'));
+      /* ---- FastLED 輔助函式（陣列的元素是 CRGB 結構）---- */
+      const flArr = (x) => (Array.isArray(x) ? [x, 0] : x && x.a ? [x.a, x.i || 0] : [null, 0]);
+      const flCol = (v) => { if (v && typeof v === 'object') return 'hue' in v ? FL.hsv(v.hue, v.sat, v.val) : (((v.r & 255) << 16) | ((v.g & 255) << 8) | (v.b & 255)); return v >>> 0; };
+      const flSet = (p, c) => { if (p) { p.r = (c >> 16) & 255; p.g = (c >> 8) & 255; p.b = c & 255; } };
+      def('__hsvpack', 'ulong', (a) => FL.hsv(a[0], a[1], a[2]));
+      def('fill_solid', 'void', (a) => { const [arr, o] = flArr(a[0]); if (!arr) return 0; const c = flCol(a[2]); for (let i = 0; i < (a[1] | 0); i++) flSet(arr[o + i], c); return 0; });
+      def('fill_rainbow', 'void', (a) => { const [arr, o] = flArr(a[0]); if (!arr) return 0; let h = (a[2] | 0) & 255; const d = a.length > 3 ? a[3] | 0 : 5; for (let i = 0; i < (a[1] | 0); i++) { flSet(arr[o + i], FL.hsv(h, 255, 240)); h = (h + d) & 255; } return 0; });
+      def('fadeToBlackBy fadeLightBy', 'void', (a) => { const [arr, o] = flArr(a[0]); if (!arr) return 0; const sc = 255 - (a[2] & 255); for (let i = 0; i < (a[1] | 0); i++) { const p = arr[o + i]; if (p) { p.r = FL.scale8(p.r, sc); p.g = FL.scale8(p.g, sc); p.b = FL.scale8(p.b, sc); } } return 0; });
+      def('nscale8', 'void', (a) => { const [arr, o] = flArr(a[0]); if (!arr) return 0; const sc = a[2] & 255; for (let i = 0; i < (a[1] | 0); i++) { const p = arr[o + i]; if (p) { p.r = FL.scale8(p.r, sc); p.g = FL.scale8(p.g, sc); p.b = FL.scale8(p.b, sc); } } return 0; });
+      def('scale8', 'byte', (a) => FL.scale8(a[0] & 255, a[1] & 255));
+      def('scale8_video', 'byte', (a) => FL.scale8v(a[0] & 255, a[1] & 255));
+      def('qadd8', 'byte', (a) => Math.min(255, (a[0] & 255) + (a[1] & 255)));
+      def('qsub8', 'byte', (a) => Math.max(0, (a[0] & 255) - (a[1] & 255)));
+      def('random8', 'byte', (a) => (a.length === 0 ? Math.floor(Math.random() * 256) : a.length === 1 ? Math.floor(Math.random() * Math.max(1, a[0] & 255)) : (a[0] & 255) + Math.floor(Math.random() * Math.max(1, (a[1] & 255) - (a[0] & 255)))));
+      def('random16', 'u16', (a) => (a.length === 0 ? Math.floor(Math.random() * 65536) : a.length === 1 ? Math.floor(Math.random() * Math.max(1, a[0] & 65535)) : (a[0] & 65535) + Math.floor(Math.random() * Math.max(1, (a[1] & 65535) - (a[0] & 65535)))));
+      def('sin8', 'byte', (a) => Math.max(0, Math.min(255, Math.round(127.5 + 127.5 * Math.sin(((a[0] & 255) * 2 * Math.PI) / 256)))));
+      def('cos8', 'byte', (a) => Math.max(0, Math.min(255, Math.round(127.5 + 127.5 * Math.cos(((a[0] & 255) * 2 * Math.PI) / 256)))));
       def('to_string', 'str', (a, t) => (t[0] && t[0].k === 'float' ? Number(a[0]).toFixed(6) : toS(a[0], t[0])));
       def('stoi stol stoll', 'long', (a, t) => { const x = parseInt(typeof a[0] === 'string' ? a[0] : toS(a[0], t[0]), 10); if (isNaN(x)) throw RE('stoi：這個字串不是數字（C++ 會丟出 invalid_argument）', 0); return x; });
       def('stof stod', 'double', (a, t) => { const x = parseFloat(typeof a[0] === 'string' ? a[0] : toS(a[0], t[0])); if (isNaN(x)) throw RE('stof：這個字串不是數字', 0); return x; });
       const CASTN = { int: () => mkI(IB), long: () => mkI(32), float: () => FLT, double: () => DBL, byte: () => mkI(8, true), char: () => mkI(8, false, true), bool: () => BOOL, boolean: () => BOOL, word: () => mkI(16, true), unsigned: () => mkI(IB, true), size_t: () => mkI(IB, true), uint8_t: () => mkI(8, true), uint16_t: () => mkI(16, true), uint32_t: () => mkI(32, true), int8_t: () => mkI(8), int16_t: () => mkI(16), int32_t: () => mkI(32), short: () => mkI(16) };
       function callName(name, n, fx) {
         const ln = n.ln, args = n.args;
+        if (classes[name] && !funcs[name] && !(fx && fx.cls && classes[fx.cls] && classes[fx.cls].methodMap[name])) {
+          const cl = classes[name], cargs = args.map((a) => ce(a, fx));
+          return { g: true, ty: { k: 'struct', name }, f: function* (fr) { const vals = []; for (const c of cargs) vals.push(c.g ? yield* c.f(fr) : c.f(fr)); return yield* construct(cl, vals, ln); } };
+        }
         if ((name === 'sort' || name === 'stable_sort' || name === 'reverse') && !funcs[name] && args.length >= 2 && args[0].t === 'call' && args[0].f && args[0].f.t === 'mem' && args[0].f.name === 'begin') {
           const vc = ce(args[0].f.e, fx); if (!VEC.is(vc.ty)) throw CE(name + ' 目前只支援 vector（' + name + '(v.begin(), v.end())）', ln);
           const cmp = args[2] ? ce(args[2], fx) : null; const el = vc.ty.el;
