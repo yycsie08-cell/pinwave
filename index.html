@@ -6135,13 +6135,41 @@ class Component extends DCLogic {
       def('strchr', 'cstr', (a) => { const s = cstrOf(a[0]), k = s.indexOf(String.fromCharCode(a[1])); return k < 0 ? 0 : s.slice(k); });
       def('atoi atol', 'long', (a) => { const m = /^\s*[+-]?\d+/.exec(cstrOf(a[0])); return m ? parseInt(m[0], 10) | 0 : 0; });
       def('atof', 'double', (a) => { const m = /^\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(cstrOf(a[0])); return m ? parseFloat(m[0]) : 0; });
+      def('strtol strtoll', 'long', (a, t, ln) => { const str = cstrOf(a[0]); let base = a.length > 2 ? a[2] | 0 : 10; const m = /^\s*([+-]?)(0[xX])?/.exec(str); let k = m[0].length; const neg = m[1] === '-'; let hex = !!m[2]; if (base === 0) base = hex ? 16 : (str[k] === '0' ? 8 : 10); else if (base !== 16 && hex) { k -= 2; hex = false; } let v = 0, n = 0; for (; k < str.length; k++) { const d = parseInt(str[k], 36); if (isNaN(d) || d >= base) break; v = v * base + d; n++; } if (a[1] && a[1].a !== undefined) { a[1].a[a[1].i] = { a: Array.from(str, (c) => c.charCodeAt(0)).concat([0]), i: n ? k : 0 }; } return (neg ? -v : v) | 0; });
+      def('strtoul strtoull', 'ulong', (a, t, ln) => { const str = cstrOf(a[0]); let base = a.length > 2 ? a[2] | 0 : 10; const m = /^\s*\+?(0[xX])?/.exec(str); let k = m[0].length; if (base === 0) base = m[1] ? 16 : (str[k] === '0' ? 8 : 10); else if (base !== 16 && m[1]) k -= 2; let v = 0; for (; k < str.length; k++) { const d = parseInt(str[k], 36); if (isNaN(d) || d >= base) break; v = v * base + d; } return v >>> 0; });
+      def('strtod strtof', 'double', (a) => { const m = /^\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(cstrOf(a[0])); return m ? parseFloat(m[0]) : 0; });
+      def('sscanf', 'int', (a, t, ln) => {
+        const str = cstrOf(a[0]), fmt = cstrOf(a[1]); let si = 0, ai = 2, cnt = 0;
+        const sp = () => { while (si < str.length && /\s/.test(str[si])) si++; };
+        const put = (v, ty) => { const p = a[ai++]; if (!p) return; const e = ty && ty.k === 'ptr' ? ty.to : null; if (p.a !== undefined) p.a[p.i] = e && e.k === 'float' && !e.d ? Math.fround(v) : e && e.k === 'int' && typeof v === 'number' ? (e.bits === 32 ? (e.u ? v >>> 0 : v | 0) : e.bits === 16 ? (e.u ? v & 0xFFFF : (v << 16) >> 16) : e.bits === 8 ? (e.u ? v & 255 : (v << 24) >> 24) : v) : v; };
+        for (let fi = 0; fi < fmt.length; fi++) {
+          const c = fmt[fi];
+          if (/\s/.test(c)) { sp(); continue; }
+          if (c !== '%') { if (str[si] !== c) return cnt || (si >= str.length ? -1 : 0); si++; continue; }
+          fi++; let skip = false; if (fmt[fi] === '*') { skip = true; fi++; } let wd = ''; while (/\d/.test(fmt[fi] || '')) wd += fmt[fi++]; while (/[lhzjt]/.test(fmt[fi] || '')) fi++; const cv = fmt[fi]; const W = wd ? +wd : 1e9;
+          if (cv === '%') { if (str[si] !== '%') return cnt; si++; continue; }
+          if (cv === 'c') { if (si >= str.length) return cnt || -1; const ch = str.charCodeAt(si++); if (!skip) { put(ch, t[ai]); cnt++; } continue; }
+          sp(); if (si >= str.length) return cnt || -1;
+          if (cv === 's') { let j = si; while (j < str.length && !/\s/.test(str[j]) && j - si < W) j++; if (j === si) return cnt; if (!skip) { putStr(a[ai++], str.slice(si, j), ln); cnt++; } si = j; continue; }
+          let re = cv === 'd' ? /^[+-]?\d+/ : cv === 'u' ? /^\+?\d+/ : cv === 'i' ? /^[+-]?(0[xX][0-9a-fA-F]+|\d+)/ : (cv === 'x' || cv === 'X') ? /^[+-]?(0[xX])?[0-9a-fA-F]+/ : cv === 'o' ? /^[0-7]+/ : /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/;
+          if (!'duixXofgeEFG'.includes(cv)) throw RE('sscanf 還不支援 %' + cv, ln);
+          const m = re.exec(str.slice(si, si + Math.min(W, 64))); if (!m) return cnt;
+          const tx = m[0]; si += tx.length; if (!skip) { const v = (cv === 'x' || cv === 'X') ? parseInt(tx, 16) : cv === 'o' ? parseInt(tx, 8) : cv === 'i' && /0[xX]/.test(tx) ? parseInt(tx, 16) : 'duiu'.includes(cv) ? parseInt(tx, 10) : parseFloat(tx); put(v, t[ai]); cnt++; }
+        }
+        return cnt;
+      });
       def('itoa ltoa utoa ultoa', 'cstr', (a, t, ln) => { putStr(a[1], (a[2] === 10 || a[2] === undefined ? a[0] : a[0] >>> 0).toString(a[2] || 10), ln); return a[1]; });
       def('dtostrf', 'cstr', (a, t, ln) => { let s = fix(a[0], a[2]); if (s.length < Math.abs(a[1])) s = a[1] < 0 ? s.padEnd(-a[1]) : s.padStart(a[1]); putStr(a[3], s, ln); return a[3]; });
       def('sprintf', 'int', (a, t, ln) => { const s = fmtPrintf(a[1], a.slice(2), t.slice(2), ln); putStr(a[0], s, ln); return s.length; });
       def('snprintf', 'int', (a, t, ln) => { const s = fmtPrintf(a[2], a.slice(3), t.slice(3), ln); putStr(a[0], s.slice(0, Math.max(0, a[1] - 1)), ln, a[1]); return s.length; });
-      def('memset', 'ptr', (a, t, ln) => { const arr = Array.isArray(a[0]) ? a[0] : a[0].a, o = Array.isArray(a[0]) ? 0 : a[0].i; for (let i = 0; i < a[2]; i++) { if (o + i >= arr.length) throw arrErr(arr, o + i, ln); arr[o + i] = a[1]; } return a[0]; });
+      /* 位元組數 → 元素個數：sizeof(int 陣列) 是 4 的倍數，要除以元素大小（int 4 位元組、float 4、long long 8 …） */
+      const elTy = (ty) => !ty ? null : ty.k === 'arr' ? ty.of : ty.k === 'ptr' ? ty.to : null;
+      const elBytes = (ty) => { const e = elTy(ty); if (!e) return 1; try { const b = sizeOfT(e); return b > 0 ? b : 1; } catch (er) { return 1; } };
+      const zeroObj = (o) => { if (Array.isArray(o)) { for (let k = 0; k < o.length; k++) o[k] = (o[k] && typeof o[k] === 'object') ? (zeroObj(o[k]), o[k]) : 0; } else if (o && typeof o === 'object') { Object.keys(o).forEach((k) => { if (k === '__c') return; const v = o[k]; if (v && typeof v === 'object') zeroObj(v); else if (typeof v === 'number' || typeof v === 'boolean') o[k] = 0; }); } return o; };
+      const fillVal = (ty, v) => { const e = elTy(ty), eb = elBytes(ty); v &= 255; if (eb <= 1 || !e) return e && !e.u && e.k !== 'float' && e.k !== 'double' && v >= 128 && eb === 1 ? v - 256 : v; if (e.k === 'float' || e.k === 'double') { if (v === 0) return 0; const dv = new DataView(new ArrayBuffer(8)); for (let k = 0; k < eb; k++) dv.setUint8(k, v); return eb === 4 ? dv.getFloat32(0, true) : dv.getFloat64(0, true); } let val = 0; for (let k = 0; k < eb; k++) val = val * 256 + v; if (!e.u && val >= Math.pow(2, 8 * eb - 1)) val -= Math.pow(2, 8 * eb); return val; };
+      def('memset', 'ptr', (a, t, ln) => { const arr = Array.isArray(a[0]) ? a[0] : a[0].a, o = Array.isArray(a[0]) ? 0 : a[0].i; const eb = elBytes(t && t[0]), n = Math.ceil(a[2] / eb), fv = fillVal(t && t[0], a[1]); for (let i = 0; i < n; i++) { if (o + i >= arr.length) throw arrErr(arr, o + i, ln); const cur = arr[o + i]; if (cur && typeof cur === 'object') zeroObj(cur); else arr[o + i] = fv; } return a[0]; });
       def('memcmp', 'int', (a) => { const g = (v) => typeof v === 'string' ? [Array.from(v, (c) => c.charCodeAt(0)), 0] : Array.isArray(v) ? [v, 0] : [v.a, v.i]; const [x, xo] = g(a[0]), [y, yo] = g(a[1]); for (let i = 0; i < a[2]; i++) { const p = (x[xo + i] | 0) & 255, q = (y[yo + i] | 0) & 255; if (p !== q) return p < q ? -1 : 1; } return 0; });
-      def('memcpy memcpy_P memmove', 'ptr', (a, t, ln) => { const sp = a[1]; if (sp && sp.a && sp.a[sp.i] && typeof sp.a[sp.i] === 'object' && !Array.isArray(sp.a[sp.i]) && a[0] && a[0].a) { a[0].a[a[0].i] = JSON.parse(JSON.stringify(sp.a[sp.i])); return a[0]; } const d = Array.isArray(a[0]) ? a[0] : a[0].a, o = Array.isArray(a[0]) ? 0 : a[0].i; const s = Array.isArray(a[1]) ? a[1] : a[1].a, so = Array.isArray(a[1]) ? 0 : a[1].i; for (let i = 0; i < a[2]; i++) { if (o + i >= d.length) throw arrErr(d, o + i, ln); d[o + i] = s[so + i]; } return a[0]; });
+      def('memcpy memcpy_P memmove', 'ptr', (a, t, ln) => { const sp = a[1]; if (sp && sp.a && sp.a[sp.i] && typeof sp.a[sp.i] === 'object' && !Array.isArray(sp.a[sp.i]) && a[0] && a[0].a) { a[0].a[a[0].i] = JSON.parse(JSON.stringify(sp.a[sp.i])); return a[0]; } const d = Array.isArray(a[0]) ? a[0] : a[0].a, o = Array.isArray(a[0]) ? 0 : a[0].i; const sIsStr = typeof a[1] === 'string', s = sIsStr ? Array.from(a[1], (c) => c.charCodeAt(0)).concat([0]) : Array.isArray(a[1]) ? a[1] : a[1].a, so = sIsStr || Array.isArray(a[1]) ? 0 : a[1].i; const eb = elBytes(t && t[0]), n = Math.ceil(a[2] / eb); const tmp = []; for (let i = 0; i < n; i++) { if (so + i >= s.length) throw arrErr(s, so + i, ln); tmp.push(s[so + i]); } for (let i = 0; i < n; i++) { if (o + i >= d.length) throw arrErr(d, o + i, ln); d[o + i] = tmp[i]; } return a[0]; });
       def('F PSTR', 'cstr', (a) => a[0]);
       def('pgm_read_byte pgm_read_word pgm_read_dword pgm_read_float pgm_read_byte_near pgm_read_word_near', 'long', (a, t, ln) => deref(a[0], ln));
       def('digitalPinToInterrupt digitalPinToPort digitalPinToBitMask', 'int', (a) => a[0]);
@@ -6368,6 +6396,18 @@ class Component extends DCLogic {
         if (classes[name] && !funcs[name] && !(fx && fx.cls && classes[fx.cls] && classes[fx.cls].methodMap[name])) {
           const cl = classes[name], cargs = args.map((a) => ce(a, fx));
           return { g: true, ty: { k: 'struct', name }, f: function* (fr) { const vals = []; for (const c of cargs) vals.push(c.g ? yield* c.f(fr) : c.f(fr)); return yield* construct(cl, vals, ln); } };
+        }
+        if (name === 'qsort' && !funcs[name] && args.length === 4) {
+          const ac = ce(args[0], fx), nc = ce(args[1], fx), cmp = ce(args[3], fx);
+          return { g: true, ty: VOID, f: function* (fr) {
+            const pv = ac.g ? yield* ac.f(fr) : ac.f(fr), n = nc.g ? yield* nc.f(fr) : nc.f(fr), cf = cmp.g ? yield* cmp.f(fr) : cmp.f(fr);
+            if (!cf || !cf.__fn) throw RE('qsort 的比較函式是空的', ln);
+            const arr = Array.isArray(pv) ? pv : pv && pv.a, o = Array.isArray(pv) ? 0 : (pv ? pv.i : 0); if (!arr) throw RE('qsort 的第一個參數要是陣列', ln);
+            if (o + n > arr.length) throw arrErr(arr, o + n - 1, ln);
+            const e = cf.__fn; const cmpf = function* (x, y) { return yield* runFn(e, [{ a: [x], i: 0 }, { a: [y], i: 0 }]); };
+            const msort = function* (A) { if (A.length < 2) return A; const mid = A.length >> 1; const L = yield* msort(A.slice(0, mid)), R2 = yield* msort(A.slice(mid)); const out = []; let i = 0, j = 0; while (i < L.length && j < R2.length) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } if ((yield* cmpf(L[i], R2[j])) > 0) out.push(R2[j++]); else out.push(L[i++]); } while (i < L.length) out.push(L[i++]); while (j < R2.length) out.push(R2[j++]); return out; };
+            const res = yield* msort(arr.slice(o, o + n)); for (let i = 0; i < res.length; i++) arr[o + i] = res[i]; return 0;
+          } };
         }
         if ((name === 'sort' || name === 'stable_sort' || name === 'reverse') && !funcs[name] && args.length >= 2 && args[0].t === 'call' && args[0].f && args[0].f.t === 'mem' && args[0].f.name === 'begin') {
           const vc = ce(args[0].f.e, fx); if (!VEC.is(vc.ty)) throw CE(name + ' 目前只支援 vector（' + name + '(v.begin(), v.end())）', ln);
