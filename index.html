@@ -4672,6 +4672,24 @@ class Component extends DCLogic {
     const TYW = new Set(['void', 'bool', 'boolean', 'char', 'short', 'int', 'long', 'float', 'double', 'byte', 'word', 'unsigned', 'signed', 'size_t', 'int8_t', 'int16_t', 'int32_t', 'int64_t', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'String', 'IPAddress', 'auto', 'intptr_t', 'uintptr_t', 'ptrdiff_t', 'uint_fast8_t', 'uint_fast16_t', 'uint_fast32_t', 'int_fast8_t', 'int_fast16_t', 'int_fast32_t', 'time_t', 'wchar_t', 'char16_t', 'TaskHandle_t', 'hw_timer_t', 'QueueHandle_t', 'SemaphoreHandle_t', 'TimerHandle_t', 'TickType_t', 'BaseType_t', 'UBaseType_t', 'esp_err_t', 'esp_now_send_status_t', 'wifi_interface_t']);
     const QUAL = new Set(['const', 'volatile', 'static', 'extern', 'inline', 'register', 'constexpr', 'IRAM_ATTR', 'ICACHE_RAM_ATTR', 'RAM_ATTR', 'DRAM_ATTR', 'RTC_DATA_ATTR', 'typename', 'mutable', 'unsigned_', 'PROGMEM', 'virtual', 'explicit']);
     function parse(T, opt) {
+      /* ---- 前處理：namespace / std:: 展平（名字不分命名空間） ---- */
+      {
+        const nss = new Set(); let usingStd = false;
+        for (let i = 0; i < T.length - 3; i++) { if (T[i].t === 'id' && T[i].v === 'using' && T[i + 1].v === 'namespace' && T[i + 2].v === 'std') usingStd = true; if (T[i].t === 'id' && T[i].v === 'namespace' && T[i + 1].t === 'id' && T[i + 2].v === '{') nss.add(T[i + 1].v); }
+        if (nss.size || usingStd || T.some((t) => t.t === 'id' && t.v === 'std')) {
+          const out = []; const stack = []; let depth = 0;
+          for (let i = 0; i < T.length; i++) {
+            const t = T[i];
+            if (t.t === 'id' && t.v === 'namespace' && ((T[i + 1].t === 'id' && T[i + 2].v === '{') || T[i + 1].v === '{')) { const q = T[i + 1].t === 'id' ? i + 2 : i + 1; stack.push(depth); depth++; i = q; continue; }
+            if (t.t === 'op' && t.v === '{') depth++;
+            if (t.t === 'op' && t.v === '}') { depth--; if (stack.length && stack[stack.length - 1] === depth) { stack.pop(); continue; } }
+            if (t.t === 'id' && (t.v === 'std' || nss.has(t.v)) && T[i + 1] && T[i + 1].t === 'op' && T[i + 1].v === '::') { i++; if (t.v === 'std' && T[i + 1] && T[i + 1].v === 'string') { out.push({ t: 'id', v: 'String', ln: t.ln }); i++; } continue; }
+            if (usingStd && t.t === 'id' && t.v === 'string' && !(out.length && out[out.length - 1].v === '.')) { out.push({ t: 'id', v: 'String', ln: t.ln }); continue; }
+            out.push(t);
+          }
+          T = out;
+        }
+      }
       const IB = opt.intBits || 16, D64 = !!opt.dbl64, libs = opt.libClasses || {};
       let p = 0; let lamN = 0; const lamCaps = []; const types = {}, classes = {}, enums = {}, items = [];
       const mkI = (bits, u, ch) => ({ k: 'int', bits, u: !!u, ch: !!ch });
@@ -4703,6 +4721,7 @@ class Component extends DCLogic {
           if (BASE[v]) { ty = BASE[v]; p++; continue; }
           if (types[v]) { ty = types[v]; p++; continue; }
           if (classes[v]) { ty = { k: 'struct', name: v }; p++; continue; }
+          if (v === 'vector' && libs[v] && T[p + 1].v === '<') { p += 2; const isp = declSpec(); if (!isp) throw CE('vector< > 裡面要放型別', t.ln); const pt = ptrs(isp.ty); if (isOp('>>')) { T[p] = { t: 'op', v: '>', ln: T[p].ln }; } else need('>'); if (pt.ty.k === 'struct' || pt.ty.k === 'ptr' || pt.ty.k === 'cstr' || pt.ty.k === 'arr') throw CE('模擬器的 vector 目前只支援數字、bool、String、vector 當元素（不支援 struct 或指標）', t.ln); ty = { k: 'lib', name: 'vector', el: pt.ty }; continue; }
           if (libs[v]) { ty = { k: 'lib', name: v }; p++; if (isOp('<')) { let lv = 0; do { if (isOp('<')) lv++; if (isOp('>')) lv--; p++; } while (lv > 0 && T[p].t !== 'eof'); } continue; }
           break;
         }
@@ -4855,7 +4874,7 @@ class Component extends DCLogic {
             case 'do': { p++; const body = stmt(); if (!isId('while')) throw CE('do 後面要有 while(…)', T[p].ln); p++; need('('); const c = expr(); need(')'); need(';'); return { t: 'do', c, body, ln: t.ln }; }
             case 'for': {
               p++; need('('); let init = null;
-              if (!isOp(';')) { if (isTypeStart()) { const sp = declSpec(); if (isOp(':') || (T[p].t === 'id' && T[p + 1].t === 'op' && T[p + 1].v === ':')) { /* range for */ const pt = ptrs(sp.ty); const nm = ident(); need(':'); const coll = expr(); need(')'); return { t: 'forin', ty: pt.ty, ref: pt.ref, name: nm, coll, body: stmt(), ln: t.ln }; } init = { t: 'decl', vars: declarators(sp), st: sp.st, ln: t.ln }; } else { init = { t: 'expr', e: commaExpr(), ln: t.ln }; } }
+              if (!isOp(';')) { if (isTypeStart()) { const sp = declSpec(); if (isOp(':') || (() => { let q = p; while (T[q].t === 'op' && (T[q].v === '&' || T[q].v === '*' || T[q].v === '&&')) q++; return T[q].t === 'id' && T[q + 1].t === 'op' && T[q + 1].v === ':'; })()) { /* range for */ const pt = ptrs(sp.ty); const nm = ident(); need(':'); const coll = expr(); need(')'); return { t: 'forin', ty: pt.ty, ref: pt.ref, name: nm, coll, body: stmt(), ln: t.ln }; } init = { t: 'decl', vars: declarators(sp), st: sp.st, ln: t.ln }; } else { init = { t: 'expr', e: commaExpr(), ln: t.ln }; } }
               need(';'); const c = isOp(';') ? null : expr(); need(';'); const inc = isOp(')') ? null : commaExpr(); need(')');
               return { t: 'for', init, c, inc, body: stmt(), ln: t.ln };
             }
@@ -5143,11 +5162,44 @@ class Component extends DCLogic {
       return { install, JF, isRef, newDoc, child, ser, parse, deser, ERR, num, str, cstr, truthy, toS, norm, convTo, or, entries, isJ, NAMES, m, r: rt_, val, mkRef };
     })();
 
+    /* ================= std::vector 的執行期（元素存成 JS 陣列，元素型別放在宣告的型別上） ================= */
+    const VEC = (() => {
+      const isV = (t) => !!t && t.k === 'lib' && t.name === 'vector';
+      const cvt = (el, v, ty) => {
+        if (el.k === 'str') return typeof v === 'string' ? v : toS(v, ty);
+        if (el.k === 'float') return el.d ? Number(v) : Math.fround(Number(v));
+        if (el.k === 'bool') return v ? 1 : 0;
+        if (el.k === 'int') { let x = Math.trunc(Number(v)) || 0; if (el.bits < 32) { const m = Math.pow(2, el.bits); x = ((x % m) + m) % m; if (!el.u && x >= m / 2) x -= m; } else if (el.bits === 32) x = el.u ? x >>> 0 : x | 0; return x; }
+        return v;
+      };
+      const zero = (el) => (el.k === 'str' ? '' : isV(el) ? mk0(el.el) : 0);
+      const mk0 = (el, a) => ({ __lib: 'vector', a: a || [], el });
+      const clone = (x) => mk0(x.el, x.a.map((e) => (e && e.__lib === 'vector' ? clone(e) : e)));
+      const get = (v, i) => { if (!v || !v.a) throw RE('這個 vector 還沒建立', 0); const e = v.a[i]; return e === undefined ? zero(v.el) : e; };
+      const set = (v, i, x) => { if (i < 0 || i >= v.a.length) { if (i < 0 || i > 1e6) throw RE('vector 的索引 ' + i + ' 超出範圍（大小 ' + v.a.length + '）', 0); while (v.a.length <= i) v.a.push(zero(v.el)); } v.a[i] = x; };
+      const m = {
+        size: (s) => s.a.length, max_size: () => 1e6, capacity: (s) => Math.max(s.a.length, s.cap || 0), empty: (s) => (s.a.length ? 0 : 1),
+        clear: (s) => { s.a.length = 0; }, reserve: (s, a) => { s.cap = a[0]; }, shrink_to_fit: () => {},
+        push_back: (s, a, t) => { s.a.push(isV(s.el) ? clone(a[0]) : cvt(s.el, a[0], t[0])); }, emplace_back: (s, a, t) => { s.a.push(isV(s.el) ? clone(a[0]) : cvt(s.el, a[0], t[0])); },
+        pop_back: (s) => { s.a.pop(); },
+        back: (s) => get(s, s.a.length - 1), front: (s) => get(s, 0), at: (s, a, t, ln) => { if (a[0] < 0 || a[0] >= s.a.length) throw RE('vector::at：索引 ' + a[0] + ' 超出範圍（大小 ' + s.a.length + '）', ln); return s.a[a[0]]; },
+        resize: (s, a, t) => { const n = a[0]; if (n < 0 || n > 1e6) throw RE('vector 大小不合理：' + n, 0); const dv = a.length > 1 ? cvt(s.el, a[1], t[1]) : null; while (s.a.length > n) s.a.pop(); while (s.a.length < n) s.a.push(dv === null ? zero(s.el) : dv); },
+        assign: (s, a, t) => { const n = a[0]; s.a.length = 0; for (let i = 0; i < n; i++) s.a.push(cvt(s.el, a[1], t[1])); },
+        begin: () => 0, end: (s) => s.a.length, cbegin: () => 0, cend: (s) => s.a.length,
+        erase: (s, a) => { const b = a[0], e = a.length > 1 ? a[1] : b + 1; s.a.splice(b, Math.max(0, e - b)); return b; },
+        insert: (s, a, t) => { const at = a[0]; if (a.length >= 3) { const arr = []; for (let i = 0; i < a[1]; i++) arr.push(cvt(s.el, a[2], t[2])); s.a.splice(at, 0, ...arr); } else s.a.splice(at, 0, cvt(s.el, a[1], t[1])); return at; },
+        swap: (s, a) => { const x = s.a; s.a = a[0].a; a[0].a = x; },
+      };
+      const r = { size: 'uint', max_size: 'uint', capacity: 'uint', empty: 'bool', back: '$el', front: '$el', at: '$el', begin: 'int', end: 'int', cbegin: 'int', cend: 'int', erase: 'int', insert: 'int' };
+      return { is: isV, cvt, zero, mk: mk0, clone, get, set, install(libs) { libs.vector = { ctor: () => mk0({ k: 'int', bits: 16 }), r, m }; } };
+    })();
+
     function compile(src, host) {
       const RT = mkRt(host), IB = RT.IB, arith = RT.arith, promote = RT.promote;
       const notes = { inc: [] };
       const libs = host.libs || {}, objs = Object.assign({}, host.objs || {});
       if (/ArduinoJson|\bJson(Document|Object|Array|Variant)|DeserializationError/.test(src)) PJ.install(libs, host);
+      if (/\bvector\s*</.test(src)) VEC.install(libs);
       const libCls = {}; Object.keys(libs).forEach(k => { libCls[k] = 1; });
       src = src.replace(/\bstatic_assert\s*\([^;]*\)\s*;/g, (m) => m.replace(/[^\n]/g, ' '));
       let toks = preprocess(src, host.macros || {}, notes);
@@ -5236,7 +5288,7 @@ class Component extends DCLogic {
           case 'asg': return ceAsg(n, fx);
           case 'cond': { const c = ce({ t: 'cnd', e: n.c }, fx), a = ce(n.a, fx), b = ce(n.b, fx); let ty = a.ty; if (isN(a.ty) && isN(b.ty) && a.ty.k !== 'bool') ty = arith(a.ty, b.ty); const aa = isN(ty) && a.ty.k !== ty.k ? conv(a, ty, n.ln) : a, bb = isN(ty) && b.ty.k !== ty.k ? conv(b, ty, n.ln) : b; if (!c.g && !aa.g && !bb.g) { const cf = c.f, af = aa.f, bf = bb.f; return { f: (fr) => (cf(fr) ? af(fr) : bf(fr)), g: false, ty }; } return { g: true, ty, f: function* (fr) { const cv = c.g ? yield* c.f(fr) : c.f(fr); const x = cv ? aa : bb; return x.g ? yield* x.f(fr) : x.f(fr); } }; }
           case 'call': return ceCall(n, fx);
-          case 'idx': { const e = ce(n.e, fx), i = ce(n.i, fx); const t = e.ty; if (t.k === 'lib' && PJ.isJ(t.name)) return mk([e, i], (b, k) => PJ.child(b, k), { k: 'lib', name: 'JsonVariant' }); let ty = t.k === 'arr' ? t.of : t.k === 'ptr' ? t.to : (t.k === 'cstr' || t.k === 'str') ? mkI(8, false, true) : null; if (!ty) throw CE('這個東西不是陣列，不能用 [ ] 取值', n.ln); const ln = n.ln; return mk([e, i], (p, k) => load2(p, k, ln), ty); }
+          case 'idx': { const e = ce(n.e, fx), i = ce(n.i, fx); const t = e.ty; if (VEC.is(t)) return mk([e, i], (b, k) => VEC.get(b, k), t.el); if (t.k === 'lib' && PJ.isJ(t.name)) return mk([e, i], (b, k) => PJ.child(b, k), { k: 'lib', name: 'JsonVariant' }); let ty = t.k === 'arr' ? t.of : t.k === 'ptr' ? t.to : (t.k === 'cstr' || t.k === 'str') ? mkI(8, false, true) : null; if (!ty) throw CE('這個東西不是陣列，不能用 [ ] 取值', n.ln); const ln = n.ln; return mk([e, i], (p, k) => load2(p, k, ln), ty); }
           case 'mem': return ceMem(n, fx);
           case 'cast': { let c = ce(n.e, fx); const ty = n.ty; if (c.ty && c.ty.k === 'lib' && PJ.isJ(c.ty.name) && (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float')) c = conv(c, ty, n.ln); if (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float') { if (c.ty.k === 'str') throw CE('String 不能直接轉型成數字，要用 .toInt()', n.ln); const f = co(ty); return f ? mk([c], f, ty) : { f: c.f, g: c.g, ty }; } return { f: c.f, g: c.g, ty }; }
           case 'sizeofT': return konst(sizeOfT(n.ty), mkI(IB, true));
@@ -5304,7 +5356,7 @@ class Component extends DCLogic {
           if (v.kind === 'g') { const s = v.slot; return { ty: v.ty, kind: 'v', get: () => G[s], put: (fr, x) => { G[s] = x; } }; }
           if (v.kind === 'f') { const nm = n.n; return { ty: v.ty, kind: 'v', get: (fr) => fr[0][nm], put: (fr, x) => { fr[0][nm] = x; } }; }
         }
-        if (n.t === 'idx') { const b = ce(n.e, fx), i = ce(n.i, fx), t = b.ty; const ty = t.k === 'arr' ? t.of : t.k === 'ptr' ? t.to : (t.k === 'cstr') ? mkI(8, false, true) : null; if (!ty) throw CE('這個東西不是陣列，不能用 [ ] 賦值', n.ln); return { ty, kind: 'i', base: b, key: i }; }
+        if (n.t === 'idx') { const b = ce(n.e, fx), i = ce(n.i, fx), t = b.ty; if (VEC.is(t)) return { ty: t.el, kind: 'v', get: (fr) => VEC.get(b.f(fr), i.f(fr)), put: (fr, x) => { VEC.set(b.f(fr), i.f(fr), x); } }; const ty = t.k === 'arr' ? t.of : t.k === 'ptr' ? t.to : (t.k === 'cstr') ? mkI(8, false, true) : null; if (!ty) throw CE('這個東西不是陣列，不能用 [ ] 賦值', n.ln); return { ty, kind: 'i', base: b, key: i }; }
         if (n.t === 'un' && n.op === '*') { const b = ce(n.e, fx), t = b.ty; const ty = t.k === 'ptr' ? t.to : t.k === 'cstr' ? mkI(8, false, true) : t.k === 'arr' ? t.of : null; if (!ty) throw CE('* 只能用在指標上', n.ln); return { ty, kind: 'i', base: b, key: konst(0, mkI(IB)) }; }
         if (n.t === 'mem') { const b = ce(n.e, fx); const t0 = b.ty; const t = n.arrow ? (t0.k === 'ptr' ? t0.to : t0) : t0; const cl = t && classes[t.name]; const fd = cl && cl.fieldMap[n.name]; if (!fd) throw CE((t && t.name ? t.name : '這個東西') + ' 沒有叫 ' + n.name + ' 的成員', n.ln); const ty = fd.dims && fd.dims.length ? fd.ty : fd.ty; return { ty, kind: 'm', base: b, key: konst(n.name, CSTR), arrow: n.arrow }; }
         throw CE('這裡不能放在 = 的左邊（要放變數、陣列元素或結構成員）', n.ln);
@@ -5639,6 +5691,10 @@ class Component extends DCLogic {
         };
       }
       const SM = {
+        size: ['int', (s) => s.length], empty: ['bool', (s) => (s.length ? 0 : 1)], substr: ['str', (s, a, b) => { if (a > s.length) throw RE('std::string::substr：起點 ' + a + ' 超出字串長度 ' + s.length + '（C++ 會丟出 out_of_range）', 0); return s.substr(a, b === undefined ? s.length : b); }],
+        find: ['ulong', (s, x, f) => { const i = s.indexOf(x, f || 0); return i < 0 ? 4294967295 : i; }], rfind: ['ulong', (s, x) => { const i = s.lastIndexOf(x); return i < 0 ? 4294967295 : i; }],
+        push_back: ['void', (s, c) => s + String.fromCharCode(c), 1], append: ['void', (s, x) => s + x, 1], clear: ['void', () => '', 1], erase: ['void', (s, i, c) => s.slice(0, i) + (c === undefined ? '' : s.slice(i + c)), 1],
+        front: ['char', (s) => (s.length ? s.charCodeAt(0) : 0)], back: ['char', (s) => (s.length ? s.charCodeAt(s.length - 1) : 0)], at: ['char', (s, i) => { if (i < 0 || i >= s.length) throw RE('std::string::at：索引 ' + i + ' 超出範圍', 0); return s.charCodeAt(i); }], compare: ['int', (s, x) => (s < x ? -1 : s > x ? 1 : 0)],
         length: ['int', (s) => s.length], charAt: ['char', (s, i) => (i >= 0 && i < s.length ? s.charCodeAt(i) : 0)], substring: ['str', (s, a, b) => s.substring(a, b === undefined ? s.length : b)],
         indexOf: ['int', (s, x, f) => s.indexOf(x, f || 0)], lastIndexOf: ['int', (s, x) => s.lastIndexOf(x)], startsWith: ['bool', (s, x) => (s.startsWith(x) ? 1 : 0)], endsWith: ['bool', (s, x) => (s.endsWith(x) ? 1 : 0)],
         toInt: ['long', (s) => { const m = /^\s*[+-]?\d+/.exec(s); return m ? parseInt(m[0], 10) | 0 : 0; }], toFloat: ['float', (s) => { const m = /^\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(s); return m ? parseFloat(m[0]) : 0; }], toDouble: ['double', (s) => { const m = /^\s*[+-]?(\d+\.?\d*|\.\d+)/.exec(s); return m ? parseFloat(m[0]) : 0; }],
@@ -5655,7 +5711,7 @@ class Component extends DCLogic {
           const d = SM[nm]; if (!d) throw CE('String 沒有 ' + nm + '() 這個函式（模擬器支援：' + Object.keys(SM).filter((k) => k !== 'length_').join('、') + '）', ln);
           const raw = argsOf(n, fx);
           const sArg = (c) => mk([c], (v) => (c.ty.k === 'int' && c.ty.ch ? String.fromCharCode(v) : toS(v, c.ty)), STR);
-          const nStr = ({ replace: 2, indexOf: 1, lastIndexOf: 1, startsWith: 1, endsWith: 1, equals: 1, equalsIgnoreCase: 1, compareTo: 1, concat: 1 })[nm] || 0;
+          const nStr = ({ replace: 2, indexOf: 1, lastIndexOf: 1, startsWith: 1, endsWith: 1, equals: 1, equalsIgnoreCase: 1, compareTo: 1, concat: 1, find: 1, rfind: 1, append: 1, compare: 1 })[nm] || 0;
           const ra = raw.map((c, i) => (i < nStr ? sArg(c) : c));
           if (d[2]) { const lv = lvalue(f.e, fx); const upd = mk([recv].concat(ra), (s, ...r) => d[1](s, ...r), STR); const w = writeLv(lv, upd, ln); return { f: w.f, g: w.g, ty: nm === 'concat' ? BOOL : VOID }; }
           return mk([recv].concat(ra), (s, ...r) => d[1](s, ...r), tyOf(d[0]));
@@ -5674,7 +5730,7 @@ class Component extends DCLogic {
       }
       function hostCall(L, self, lname, mname, n, fx, recv) {
         const ln = n.ln; if (!L || !L.m || !L.m[mname]) throw CE(lname + ' 沒有 ' + mname + '() 這個函式（模擬器還沒支援，或名字拼錯了）', ln);
-        const raw = argsOf(n, fx), tys = raw.map((c) => c.ty), isG = !!(L.g && L.g[mname]); const fn = L.m[mname]; const rty = tyOf((L.r && L.r[mname]) || 'void');
+        const raw = argsOf(n, fx), tys = raw.map((c) => c.ty), isG = !!(L.g && L.g[mname]); const fn = L.m[mname]; const rty = (L.r && L.r[mname] === '$el' && recv && recv.ty && recv.ty.el) ? recv.ty.el : tyOf((L.r && L.r[mname] && L.r[mname] !== '$el' ? L.r[mname] : null) || 'void');
         if (lname === 'EEPROM' && mname === 'get' && n.args.length === 2) { const lv = lvalue(n.args[1], fx); const val = mk([raw[0]], (ad) => fn(self, [ad], [raw[0].ty, lv.ty], ln), lv.ty); const w = writeLv(lv, val, ln); return { f: w.f, g: w.g, ty: VOID }; }
         const cs = (recv ? [recv] : []).concat(raw);
         const off = recv ? 1 : 0;
@@ -5689,6 +5745,9 @@ class Component extends DCLogic {
       }
       ['strcpy', 'strlen', 'strcmp', 'strncpy', 'strcat', 'strncmp', 'strstr', 'strchr', 'strcasecmp', 'strncat', 'sprintf', 'snprintf', 'printf'].forEach((nm) => { if (BF[nm] && !BF[nm + '_P']) BF[nm + '_P'] = BF[nm]; });
       def('temperatureRead', 'float', () => 42.8);
+      def('to_string', 'str', (a, t) => (t[0] && t[0].k === 'float' ? Number(a[0]).toFixed(6) : toS(a[0], t[0])));
+      def('stoi stol stoll', 'long', (a, t) => { const x = parseInt(typeof a[0] === 'string' ? a[0] : toS(a[0], t[0]), 10); if (isNaN(x)) throw RE('stoi：這個字串不是數字（C++ 會丟出 invalid_argument）', 0); return x; });
+      def('stof stod', 'double', (a, t) => { const x = parseFloat(typeof a[0] === 'string' ? a[0] : toS(a[0], t[0])); if (isNaN(x)) throw RE('stof：這個字串不是數字', 0); return x; });
       const CASTN = { int: () => mkI(IB), long: () => mkI(32), float: () => FLT, double: () => DBL, byte: () => mkI(8, true), char: () => mkI(8, false, true), bool: () => BOOL, boolean: () => BOOL, word: () => mkI(16, true), unsigned: () => mkI(IB, true), size_t: () => mkI(IB, true), uint8_t: () => mkI(8, true), uint16_t: () => mkI(16, true), uint32_t: () => mkI(32, true), int8_t: () => mkI(8), int16_t: () => mkI(16), int32_t: () => mkI(32), short: () => mkI(16) };
       function callName(name, n, fx) {
         const ln = n.ln, args = n.args;
@@ -5780,6 +5839,8 @@ class Component extends DCLogic {
           else if (init) throw CE('陣列的初始值要用 { } 包起來', ln);
           else cexpr = { f: () => zeroArr(aty), g: false, ty: aty };
           ty = aty;
+        } else if (VEC.is(ty)) {
+          cexpr = vecInit(ty, v, init, fx, ln);
         } else if (ty.k === 'lib') {
           const L = libs[ty.name]; const args = (v.ctor || []).map((a) => ce(a, fx)), tys = args.map((c) => c.ty);
           if (init) { cexpr = ce(init, fx); } else cexpr = mk(args, (...a) => L.ctor(a, rt, ln, tys), ty);
@@ -5818,6 +5879,20 @@ class Component extends DCLogic {
         if (isStatic) { const s = vi.slot; return cexpr.g ? { g: true, f: function* (fr) { if (!G[s + 1]) { G[s + 1] = 1; G[s] = yield* cexpr.f(fr); } } } : { g: false, f: (fr) => { if (!G[s + 1]) { G[s + 1] = 1; G[s] = cexpr.f(fr); } } }; }
         const s = vi.slot;
         return cexpr.g ? { g: true, f: function* (fr) { fr[s] = yield* cexpr.f(fr); } } : { g: false, f: (fr) => { fr[s] = cexpr.f(fr); } };
+      }
+      function vecListExpr(il, ty, fx, ln) {
+        const el = ty.el; const items = il.items.map((x) => { if (VEC.is(el)) return x.t === 'list' ? vecListExpr(x, el, fx, ln) : mk([ce(x, fx)], (q) => VEC.clone(q), el); return conv(ce(x, fx), el, ln); });
+        return mk(items, (...vals) => VEC.mk(el, vals.slice()), ty);
+      }
+      function vecInit(ty, v, init, fx, ln) {
+        const el = ty.el;
+        if (init && init.t === 'list') return vecListExpr(init, ty, fx, ln);
+        if (init) { const c = ce(init, fx); if (!VEC.is(c.ty)) throw CE('vector 的初始值要是 { } 或另一個 vector', ln); return mk([c], (q) => VEC.clone(q), ty); }
+        const args = (v.ctor || []).map((a) => ce(a, fx));
+        if (!args.length) return mk([], () => VEC.mk(el, []), ty);
+        if (VEC.is(args[0].ty)) return mk([args[0]], (q) => VEC.clone(q), ty);
+        const dv = args.length > 1 ? conv(args[1], el, ln) : null;
+        return mk(dv ? [args[0], dv] : [args[0]], (n, d) => { if (n < 0 || n > 1e6) throw RE('vector 大小不合理：' + n, ln); const a = []; for (let i = 0; i < n; i++) a.push(d === undefined ? VEC.zero(el) : (VEC.is(el) ? VEC.clone(d) : d)); return VEC.mk(el, a); }, ty);
       }
       function* construct(cl, vals, ln) {
         const o = cl.newObj(); const cands = cl.ctors.filter((c) => c.params.length >= vals.length && c.params.filter((p) => !p.def).length <= vals.length);
@@ -5860,6 +5935,7 @@ class Component extends DCLogic {
           }
           case 'forin': {
             const coll = ce(n.coll, fx); fx.scopes.push({}); if (coll.ty.k === 'lib' && PJ.isJ(coll.ty.name)) { const vty0 = n.ty.k === 'auto' ? { k: 'lib', name: 'JsonVariant' } : n.ty; const vj = addVar(fx, n.name, vty0, {}); const bodyj = cs(n.body, fx); fx.scopes.pop(); const sj = vj.slot, cvt = vty0.k === 'lib' ? null : PJ.convTo(vty0), cof = vty0.k === 'lib' ? null : co(vty0); return { g: true, f: function* (fr) { const r0 = coll.g ? yield* coll.f(fr) : coll.f(fr); const L0 = PJ.entries(r0); for (let i = 0; i < L0.length; i++) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } fr[sj] = cvt ? (cof ? cof(cvt(L0[i])) : cvt(L0[i])) : L0[i]; const r = bodyj.g ? yield* bodyj.f(fr) : bodyj.f(fr); if (r === BRK) break; if (r === RET) return r; } } }; }
+            if (VEC.is(coll.ty)) { const vel = coll.ty.el; const vty0 = n.ty.k === 'auto' ? vel : n.ty; const vv = addVar(fx, n.name, vty0, {}); const bodyv = cs(n.body, fx); fx.scopes.pop(); const sv = vv.slot; return { g: true, f: function* (fr) { const w = coll.g ? yield* coll.f(fr) : coll.f(fr); const a = w.a; for (let i = 0; i < a.length; i++) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } fr[sv] = VEC.is(vel) ? a[i] : VEC.cvt(vty0.k === 'auto' ? vel : vty0, a[i], vel); const r = bodyv.g ? yield* bodyv.f(fr) : bodyv.f(fr); if (r === BRK) break; if (r === RET) return r; } } }; }
             const isA = coll.ty.k === 'arr'; const el = isA ? coll.ty.of : coll.ty.k === 'ptr' ? coll.ty.to : mkI(8, false, true); const vty = n.ty.k === 'auto' ? el : n.ty; const vi = addVar(fx, n.name, vty, {}); const body = cs(n.body, fx); fx.scopes.pop(); const s = vi.slot;
             return { g: true, f: function* (fr) { const a = coll.g ? yield* coll.f(fr) : coll.f(fr); if (!Array.isArray(a)) throw RE('這個東西不是陣列，不能用 for (x : …) 走訪', n.ln); for (let i = 0; i < a.length; i++) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } fr[s] = a[i]; const r = body.g ? yield* body.f(fr) : body.f(fr); if (r === BRK) break; if (r === RET) return r; } } };
           }
