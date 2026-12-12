@@ -4835,7 +4835,8 @@ class Component extends DCLogic {
         if (lv > 0) throw CE('巨集 ' + t.v + ' 的括號沒有成對', t.ln);
         const ex = args.map(a => expand(a, macros, depth + 1, hide));
         const body = [];
-        m.body.forEach(b => { const k = b.t === 'id' ? m.params.indexOf(b.v) : -1; if (k >= 0) { (ex[k] || []).forEach(x => body.push(x)); } else body.push(Object.assign({}, b, { ln: t.ln })); });
+        const rawTxt = (a) => a.map(x => x.t === 'str' ? JSON.stringify(x.v) : x.t === 'chr' ? "'" + String.fromCharCode(x.v) + "'" : String(x.v)).join(' ').replace(/ ([,;)\]]) /g, '$1 ').replace(/ ?([.()\[\]]) ?/g, '$1');
+        for (let bi = 0; bi < m.body.length; bi++) { const b = m.body[bi]; if (b.t === 'op' && b.v === '#' && m.body[bi + 1] && m.body[bi + 1].t === 'id' && m.params.indexOf(m.body[bi + 1].v) >= 0) { body.push({ t: 'str', v: rawTxt(args[m.params.indexOf(m.body[bi + 1].v)] || []), ln: t.ln }); bi++; continue; } const k = b.t === 'id' ? m.params.indexOf(b.v) : -1; if (k >= 0) { (ex[k] || []).forEach(x => body.push(x)); } else body.push(Object.assign({}, b, { ln: t.ln })); }
         const h2 = Object.assign({}, hide); h2[t.v] = 1;
         expand(body, macros, depth + 1, h2).forEach(x => out.push(x));
         i = j - 1;
@@ -4897,7 +4898,7 @@ class Component extends DCLogic {
   CPPPARSE() {
     if (Component._cppparse) return Component._cppparse;
     const { CE } = this.CPPLEX();
-    const TYW = new Set(['void', 'bool', 'boolean', 'char', 'short', 'int', 'long', 'float', 'double', 'byte', 'word', 'unsigned', 'signed', 'size_t', 'int8_t', 'int16_t', 'int32_t', 'int64_t', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'String', 'IPAddress', 'auto', 'intptr_t', 'uintptr_t', 'ptrdiff_t', 'uint_fast8_t', 'uint_fast16_t', 'uint_fast32_t', 'int_fast8_t', 'int_fast16_t', 'int_fast32_t', 'time_t', 'wchar_t', 'char16_t', 'TaskHandle_t', 'hw_timer_t', 'QueueHandle_t', 'SemaphoreHandle_t', 'TimerHandle_t', 'TickType_t', 'BaseType_t', 'UBaseType_t', 'esp_err_t', 'esp_now_send_status_t', 'wifi_interface_t']);
+    const TYW = new Set(['__FlashStringHelper', 'void', 'bool', 'boolean', 'char', 'short', 'int', 'long', 'float', 'double', 'byte', 'word', 'unsigned', 'signed', 'size_t', 'int8_t', 'int16_t', 'int32_t', 'int64_t', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'String', 'IPAddress', 'auto', 'intptr_t', 'uintptr_t', 'ptrdiff_t', 'uint_fast8_t', 'uint_fast16_t', 'uint_fast32_t', 'int_fast8_t', 'int_fast16_t', 'int_fast32_t', 'time_t', 'wchar_t', 'char16_t', 'TaskHandle_t', 'hw_timer_t', 'QueueHandle_t', 'SemaphoreHandle_t', 'TimerHandle_t', 'TickType_t', 'BaseType_t', 'UBaseType_t', 'esp_err_t', 'esp_now_send_status_t', 'wifi_interface_t']);
     const QUAL = new Set(['const', 'volatile', 'static', 'extern', 'inline', 'register', 'constexpr', 'IRAM_ATTR', 'ICACHE_RAM_ATTR', 'RAM_ATTR', 'DRAM_ATTR', 'RTC_DATA_ATTR', 'typename', 'mutable', 'unsigned_', 'PROGMEM', 'virtual', 'explicit']);
     function parse(T, opt) {
       /* ---- 前處理：namespace / std:: 展平（名字不分命名空間） ---- */
@@ -4921,7 +4922,7 @@ class Component extends DCLogic {
       const IB = opt.intBits || 16, D64 = !!opt.dbl64, libs = opt.libClasses || {};
       let p = 0; let lamN = 0; const lamCaps = []; const types = {}, classes = {}, enums = {}, items = [];
       const mkI = (bits, u, ch) => ({ k: 'int', bits, u: !!u, ch: !!ch });
-      const BASE = { size_t: mkI(IB, true), intptr_t: mkI(IB), uintptr_t: mkI(IB, true), ptrdiff_t: mkI(IB), byte: mkI(8, true), word: mkI(16, true), int8_t: mkI(8), int16_t: mkI(16), int32_t: mkI(32), int64_t: mkI(64), uint8_t: mkI(8, true), uint16_t: mkI(16, true), uint32_t: mkI(32, true), uint64_t: mkI(64, true), uint_fast8_t: mkI(8, true), uint_fast16_t: mkI(16, true), uint_fast32_t: mkI(32, true), int_fast8_t: mkI(8), int_fast16_t: mkI(16), int_fast32_t: mkI(32), time_t: mkI(32), TaskHandle_t: mkI(32, true), hw_timer_t: mkI(32, true), QueueHandle_t: mkI(32, true), SemaphoreHandle_t: mkI(32, true), TimerHandle_t: mkI(32, true), TickType_t: mkI(32, true), BaseType_t: mkI(32), UBaseType_t: mkI(32, true), esp_err_t: mkI(32), esp_now_send_status_t: mkI(32), wifi_interface_t: mkI(32), wchar_t: mkI(16), char16_t: mkI(16, true), bool: { k: 'bool' }, boolean: { k: 'bool' }, void: { k: 'void' }, String: { k: 'str' }, IPAddress: { k: 'str' }, auto: { k: 'auto' } };
+      const BASE = { __FlashStringHelper: mkI(8, false, true), size_t: mkI(IB, true), intptr_t: mkI(IB), uintptr_t: mkI(IB, true), ptrdiff_t: mkI(IB), byte: mkI(8, true), word: mkI(16, true), int8_t: mkI(8), int16_t: mkI(16), int32_t: mkI(32), int64_t: mkI(64), uint8_t: mkI(8, true), uint16_t: mkI(16, true), uint32_t: mkI(32, true), uint64_t: mkI(64, true), uint_fast8_t: mkI(8, true), uint_fast16_t: mkI(16, true), uint_fast32_t: mkI(32, true), int_fast8_t: mkI(8), int_fast16_t: mkI(16), int_fast32_t: mkI(32), time_t: mkI(32), TaskHandle_t: mkI(32, true), hw_timer_t: mkI(32, true), QueueHandle_t: mkI(32, true), SemaphoreHandle_t: mkI(32, true), TimerHandle_t: mkI(32, true), TickType_t: mkI(32, true), BaseType_t: mkI(32), UBaseType_t: mkI(32, true), esp_err_t: mkI(32), esp_now_send_status_t: mkI(32), wifi_interface_t: mkI(32), wchar_t: mkI(16), char16_t: mkI(16, true), bool: { k: 'bool' }, boolean: { k: 'bool' }, void: { k: 'void' }, String: { k: 'str' }, IPAddress: { k: 'str' }, auto: { k: 'auto' } };
       const pk = () => T[p], nx = () => T[p++];
       const isOp = (v) => T[p].t === 'op' && T[p].v === v;
       const isId = (v) => T[p].t === 'id' && T[p].v === v;
@@ -4930,7 +4931,8 @@ class Component extends DCLogic {
       const tokTxt = (t) => (t.t === 'eof' ? '檔案結尾' : t.t === 'str' ? '"' + t.v + '"' : t.t === 'chr' ? "'" + String.fromCharCode(t.v) + "'" : String(t.v));
       const need = (v) => { if (!eat(v)) { const t = T[p]; if (v === ';') throw CE("這一行結尾少了分號 ;（Arduino 錯誤訊息：expected ';' before '" + tokTxt(t) + "'）", prevLn()); if (v === ')') throw CE('少了右括號 )（括號要成對）', t.t === 'eof' ? prevLn() : t.ln); if (v === '}') throw CE('少了右大括號 }（大括號要成對）', t.t === 'eof' ? prevLn() : t.ln); throw CE('這裡應該要有「' + v + '」，但看到「' + tokTxt(t) + '」', t.ln); } };
       const ident = () => { const t = nx(); if (t.t !== 'id') throw CE('這裡應該是名字，但看到「' + tokTxt(t) + '」', t.ln); return t.v; };
-      const isTypeName = (n) => TYW.has(n) || !!types[n] || !!classes[n] || !!libs[n] || n === 'struct' || n === 'class' || n === 'enum' || n === 'union';
+      const curTP = new Set(), tmplFns = new Set();
+      const isTypeName = (n) => TYW.has(n) || curTP.has(n) || (n === 'function' && T[p + 1] && T[p + 1].v === '<') || !!types[n] || !!classes[n] || !!libs[n] || n === 'struct' || n === 'class' || n === 'enum' || n === 'union';
       const isTypeStart = () => { const t = T[p]; return t.t === 'id' && (QUAL.has(t.v) || isTypeName(t.v)); };
       /* ---- 型別 ---- */
       function declSpec() {
@@ -4947,8 +4949,14 @@ class Component extends DCLogic {
           if (v === 'struct' || v === 'class' || v === 'union') { p++; const nm = ident(); if (!classes[nm] && !(isOp('{') || isOp(':'))) { if (!types[nm]) throw CE("'" + nm + "' 還沒有定義", t.ln); } ty = types[nm] || { k: 'struct', name: nm }; continue; }
           if (v === 'enum') { p++; if (isId('class') || isId('struct')) p++; const nm = ident(); ty = { k: 'int', bits: IB, u: false, en: nm }; continue; }
           if (BASE[v]) { ty = BASE[v]; p++; continue; }
+          if (curTP.has(v)) { ty = { k: 'tparam', name: v }; p++; continue; }
           if (types[v]) { ty = types[v]; p++; continue; }
           if (classes[v]) { ty = { k: 'struct', name: v }; p++; continue; }
+          if (v === 'function' && T[p + 1] && T[p + 1].v === '<') {
+            p += 2; const rs = declSpec(); if (!rs) throw CE('function< > 裡面要寫「傳回型別(參數型別…)」，例如 function<void(int)>', t.ln); const rty = ptrs(rs.ty).ty; need('('); let pn = 0;
+            if (!isOp(')')) { do { if (isId('void') && T[p + 1].v === ')') { p++; break; } const s2 = declSpec(); if (!s2) throw CE('function< > 的參數要寫型別', t.ln); ptrs(s2.ty); pn++; } while (eat(',')); } need(')');
+            if (isOp('>>')) { T[p] = { t: 'op', v: '>', ln: T[p].ln }; } else need('>'); ty = { k: 'fnptr', ret: rty, pn }; continue;
+          }
           if (v === 'vector' && libs[v] && T[p + 1].v === '<') { p += 2; const isp = declSpec(); if (!isp) throw CE('vector< > 裡面要放型別', t.ln); const pt = ptrs(isp.ty); if (isOp('>>')) { T[p] = { t: 'op', v: '>', ln: T[p].ln }; } else need('>'); if (pt.ty.k === 'ptr' || pt.ty.k === 'cstr' || pt.ty.k === 'arr') throw CE('模擬器的 vector 目前只支援數字、bool、String、struct、vector 當元素（不支援指標）', t.ln); ty = { k: 'lib', name: 'vector', el: pt.ty }; continue; }
           if (libs[v]) { ty = { k: 'lib', name: v }; p++; if (isOp('<')) { let lv = 0; do { if (isOp('<')) lv++; if (isOp('>')) lv--; p++; } while (lv > 0 && T[p].t !== 'eof'); } continue; }
           break;
@@ -5034,8 +5042,10 @@ class Component extends DCLogic {
           const bodyStart = p; const body = block();
           if (cap.length && !(cap.length === 1 && (cap[0] === '' || cap[0] === ','))) lamCaps.push({ cap: cap.join(''), ln: t.ln });
           if (!ret) { let rv = null; const scan = (x) => { if (!x || rv) return; if (Array.isArray(x)) { x.forEach(scan); return; } if (typeof x !== 'object') return; if (x.t === 'ret' && x.e) { rv = x.e; return; } Object.keys(x).forEach((k) => { if (k !== 'ln') scan(x[k]); }); }; scan(body); ret = !rv ? { k: 'void' } : rv.t === 'str' ? { k: 'cstr' } : rv.t === 'num' && rv.bool ? { k: 'bool' } : rv.t === 'num' && rv.fl ? { k: 'float', d: true } : { k: 'int', bits: IB, u: false }; }
-          const nm = '__lam' + (++lamN); items.push({ t: 'func', name: nm, cls: null, ret, params: ps, body, ln: t.ln, st: false });
-          return { t: 'id', n: nm, ln: t.ln, lam: true };
+          const capd = cap.length > 0 && !(cap.length === 1 && (cap[0] === '' || cap[0] === ','));
+          const share = cap.indexOf('&') >= 0;
+          const nm = '__lam' + (++lamN); items.push({ t: 'func', name: nm, cls: null, ret, params: ps, body, ln: t.ln, st: false, cap: capd, share });
+          return { t: 'id', n: nm, ln: t.ln, lam: true, cap: capd, share };
         }
         if (t.t === 'op' && t.v === '(') { const e = expr(); need(')'); return e; }
         if (t.t === 'op' && t.v === '{') { const it = []; if (!isOp('}')) { do { if (isOp('}')) break; it.push(assign()); } while (eat(',')); } need('}'); return { t: 'list', items: it, ln: t.ln }; }
@@ -5047,6 +5057,7 @@ class Component extends DCLogic {
           if (t.v === 'this') return { t: 'this', ln: t.ln };
           if (t.v === 'std') throw CE('模擬器還不支援 std::（C++ 標準函式庫，例如 vector、string）。請改用陣列與 String', t.ln);
           if (t.v === 'template') throw CE('模擬器還不支援 template（樣板）', t.ln);
+          if (tmplFns.has(t.v) && isOp('<')) { p++; const targs = []; do { const sp = declSpec(); if (!sp) throw CE('樣板參數 < > 裡面要放型別', t.ln); targs.push(ptrs(sp.ty).ty); } while (eat(',')); need('>'); return { t: 'id', n: t.v, targs, ln: t.ln }; }
           return { t: 'id', n: t.v, ln: t.ln };
         }
         throw CE('這裡看不懂：「' + tokTxt(t) + '」（運算式寫錯了，或少了分號／括號）', t.ln);
@@ -5153,6 +5164,16 @@ class Component extends DCLogic {
         if (t.t === 'id') {
           if (t.v === 'using') { while (!isOp(';')) { if (T[p].t === 'eof') break; p++; } p++; return; }
           if (t.v === 'namespace') throw CE('模擬器還不支援 namespace', t.ln);
+          if (t.v === 'template' && T[p + 1] && T[p + 1].v === '<') {
+            p += 2; const names = [];
+            while (!isOp('>')) { if (!(isId('typename') || isId('class'))) throw CE('模擬器的 template 只支援型別參數（typename T／class T），不支援 int N 這種數值參數', T[p].ln); p++; const nmT = ident(); names.push(nmT); if (eat('=')) { declSpec(); } if (!eat(',')) break; }
+            need('>');
+            if (isId('struct') || isId('class')) throw CE('模擬器還不支援類別樣板（template class），只支援函式樣板', t.ln);
+            names.forEach((x) => curTP.add(x)); const n0 = items.length;
+            try { top(); } finally { names.forEach((x) => curTP.delete(x)); }
+            const fi = items[items.length - 1]; if (items.length > n0 && fi.t === 'func') { fi.tmpl = names; tmplFns.add(fi.name); } else throw CE('template 後面要接函式', t.ln);
+            return;
+          }
           if (t.v === 'template') throw CE('模擬器還不支援 template（樣板）', t.ln);
           if (t.v === 'typedef') { p++; if ((isId('struct') || isId('class')) && (T[p + 1].v === '{' || (T[p + 1].t === 'id' && T[p + 2].v === '{'))) { const isS = T[p].v; p++; let nm = T[p].t === 'id' ? nx().v : null; const tmpName = nm || ('__anon' + p); const cls = classBody(tmpName); const al = ident(); need(';'); classes[al] = cls; types[al] = { k: 'struct', name: tmpName }; classes[tmpName] = cls; return; } const sp = declSpec(); const pt = ptrs(sp.ty); if (isFnPtrAt()) { const fp = fnPtrTail(pt.ty); need(';'); types[fp.nm] = fp.ty; return; } const nm = ident(); need(';'); types[nm] = pt.ty; return; }
           if ((t.v === 'struct' || t.v === 'class' || t.v === 'union') && T[p + 1].t === 'id' && (T[p + 2].v === '{' || T[p + 2].v === ':')) { p++; const nm = nx().v; if (eat(':')) { while (!isOp('{')) p++; } const cls = classBody(nm); if (T[p].t === 'id' && !isOp(';')) { /* struct X {...} var; */ const sp = { ty: { k: 'struct', name: nm }, st: false }; const vars = declarators(sp); need(';'); items.push({ t: 'decl', vars, ln: t.ln }); return; } need(';'); return; }
@@ -5540,7 +5561,7 @@ class Component extends DCLogic {
       if (flEnums) Object.keys(flEnums).forEach((k) => { ast.enums['CRGB::' + k] = flEnums[k]; });
       const rt = { clk: 0, n: 0, rv: undefined, host, notes, util: { toS, fmtPrintf, cstrOf, fix } };
       const hc = host.consts || {}, H = host.hw || {};
-      const G = [], gvars = {}, funcs = {}, classes = ast.classes, enums = ast.enums;
+      const G = [], gvars = {}, funcs = {}, tmplFuncs = {}, classes = ast.classes, enums = ast.enums;
       const coC = {}; const co = (ty) => { if (!ty) return null; const key = JSON.stringify(ty); if (!(key in coC)) coC[key] = coFn(ty); return coC[key]; };
       const idn = (x) => x;
       const tyOf = (s) => (typeof s === 'string' && s.indexOf('lib:') === 0 ? { k: 'lib', name: s.slice(4) } : ({ int: mkI(IB), uint: mkI(IB, true), long: mkI(32), ulong: mkI(32, true), byte: mkI(8, true), u16: mkI(16, true), i16: mkI(16), float: FLT, double: DBL, bool: BOOL, char: mkI(8, false, true), str: STR, cstr: CSTR, void: VOID })[s] || mkI(IB));
@@ -5643,7 +5664,20 @@ class Component extends DCLogic {
         }
         throw CE('模擬器還不支援這種寫法（' + n.t + '）', n.ln);
       }
+      /* lambda 捕獲（[&]、[=]、[x]、[&x]、[this]）：lambda 本體和外層函式共用同一個框架（變數位置一樣）；[&] 共用外層變數，[=]／[x] 在建立時複製一份 */
+      function ceLamClosure(n, fx) {
+        if (!fx || !fx.fn) throw CE('lambda 的 [ ] 捕獲只能用在函式裡面（全域的 lambda 請不要捕獲變數）', n.ln);
+        const e = funcs[n.n][0];
+        if (!e.compiled) {
+          e.compiled = true; const sv = { fn: fx.fn, loops: fx.loops }; fx.fn = e; fx.loops = 0; fx.scopes.push({});
+          e.pslots = e.params.map((q) => addVar(fx, q.name || '_' + fx.nslots, q.ty, { ref: q.ref }).slot);
+          e.body = cs(e.def.body, fx); fx.scopes.pop(); fx.fn = sv.fn; fx.loops = sv.loops;
+        }
+        const share = n.share;
+        return { g: false, ty: { k: 'fnptr', fn: e }, f: (fr) => ({ __fn: Object.assign({}, e, { env: share ? fr : fr.slice() }) }) };
+      }
       function ceId(n, fx) {
+        if (n.lam && n.cap && fx && fx.fn) return ceLamClosure(n, fx);
         const nm = n.n, v = look(nm, fx);
         if (v) {
           if (v.kind === 'l') { const s = v.slot; if (v.ref) return { f: (fr) => { const q = fr[s]; return q.a[q.i]; }, g: false, ty: v.ty }; return { f: (fr) => fr[s], g: false, ty: v.ty }; }
@@ -6110,6 +6144,33 @@ class Component extends DCLogic {
       def('stoi stol stoll', 'long', (a, t) => { const x = parseInt(typeof a[0] === 'string' ? a[0] : toS(a[0], t[0]), 10); if (isNaN(x)) throw RE('stoi：這個字串不是數字（C++ 會丟出 invalid_argument）', 0); return x; });
       def('stof stod', 'double', (a, t) => { const x = parseFloat(typeof a[0] === 'string' ? a[0] : toS(a[0], t[0])); if (isNaN(x)) throw RE('stof：這個字串不是數字', 0); return x; });
       const CASTN = { int: () => mkI(IB), long: () => mkI(32), float: () => FLT, double: () => DBL, byte: () => mkI(8, true), char: () => mkI(8, false, true), bool: () => BOOL, boolean: () => BOOL, word: () => mkI(16, true), unsigned: () => mkI(IB, true), size_t: () => mkI(IB, true), uint8_t: () => mkI(8, true), uint16_t: () => mkI(16, true), uint32_t: () => mkI(32, true), int8_t: () => mkI(8), int16_t: () => mkI(16), int32_t: () => mkI(32), short: () => mkI(16) };
+      /* ---------- 函式樣板（template<typename T>）：依引數型別實體化一份 ---------- */
+      const tmplCache = {};
+      function unifyT(pt, at, bind) {
+        if (!pt || !at) return;
+        if (pt.k === 'tparam') { if (!bind[pt.name]) bind[pt.name] = at.k === 'arr' ? { k: 'ptr', to: at.of } : at; return; }
+        if (pt.k === 'ptr') { if (at.k === 'ptr') unifyT(pt.to, at.to, bind); else if (at.k === 'arr') unifyT(pt.to, at.of, bind); else if (at.k === 'cstr') unifyT(pt.to, mkI(8, false, true), bind); }
+        if (pt.k === 'arr' && at.k === 'arr') unifyT(pt.of, at.of, bind);
+      }
+      function substT(x, bind, ln) {
+        if (Array.isArray(x)) return x.map((y) => substT(y, bind, ln));
+        if (x && typeof x === 'object') {
+          if (x.k === 'tparam') { const b = bind[x.name]; if (!b) throw CE('樣板的型別 ' + x.name + ' 沒辦法從引數推出來，請寫成 函式名稱<型別>(…)', ln); return b; }
+          const o = {}; for (const k of Object.keys(x)) o[k] = substT(x[k], bind, ln); return o;
+        }
+        return x;
+      }
+      function instTmpl(name, raw, targs, ln) {
+        const defs = tmplFuncs[name]; const def = defs.find((d) => d.params.length === raw.length) || defs[0];
+        if (def.params.length !== raw.length) throw CE(name + ' 要 ' + def.params.length + ' 個參數，但你給了 ' + raw.length + ' 個', ln);
+        const bind = {}; (targs || []).forEach((t, i) => { if (def.tmpl[i]) bind[def.tmpl[i]] = t; });
+        def.params.forEach((q, i) => unifyT(q.ty, raw[i].ty, bind));
+        const key = name + '<' + def.tmpl.map((x) => JSON.stringify(bind[x] || null)).join(',') + '>' + def.ln;
+        if (tmplCache[key]) return tmplCache[key];
+        const d2 = substT({ name: def.name, ret: def.ret, params: def.params, body: def.body, ln: def.ln, st: false, cap: def.cap }, bind, ln); d2.t = 'func'; d2.cls = null; d2.name = name;
+        const e = { name, params: d2.params, ret: d2.ret, nslots: 0, hasThis: false, body: null, def: d2, cls: null };
+        tmplCache[key] = e; compileBody(e); return e;
+      }
       function callName(name, n, fx) {
         const ln = n.ln, args = n.args;
         if (classes[name] && !funcs[name] && !(fx && fx.cls && classes[fx.cls] && classes[fx.cls].methodMap[name])) {
@@ -6139,6 +6200,7 @@ class Component extends DCLogic {
         }
         // 本類別的成員函式（在方法裡面直接呼叫）
         if (fx && fx.cls) { const cl = classes[fx.cls]; if (cl && cl.methodMap[name] && !(fx.scopes.some((s) => s[name]))) { const raw = argsOf(n, fx); const fn = pickFn(cl.methodMap[name], raw, ln, name); return userCall(fn, n, fx, fn.hasThis ? { f: (fr) => fr[0], g: false, ty: { k: 'struct', name: fx.cls } } : null); } }
+        if (tmplFuncs[name] && !funcs[name]) { const raw = argsOf(n, fx); const fn = instTmpl(name, raw, n.f && n.f.targs, ln); return userCall(fn, n, fx, null); }
         if (funcs[name]) { const raw = argsOf(n, fx); const fn = pickFn(funcs[name], raw, ln, name); return userCall(fn, n, fx, null); }
         if ((name === 'serializeJson' || name === 'serializeJsonPretty') && args.length >= 2) {
           const pretty = name === 'serializeJsonPretty'; const d = ce(args[0], fx), o = ce(args[1], fx); const ot = o.ty || {};
@@ -6350,19 +6412,21 @@ class Component extends DCLogic {
       const entries = [];
       const mkEntry = (def, cl) => { const e = { name: def.name, params: def.params, ret: def.ret, nslots: 0, hasThis: !!cl && !def.st, body: null, def, cls: cl ? cl.name : null }; entries.push(e); return e; };
       Object.keys(classes).forEach((nm) => { const cl = classes[nm]; if (cl.__done3) return; cl.__done3 = 1; cl.methods.forEach((m) => { if (!m.body) return; (cl.methodMap[m.name] = cl.methodMap[m.name] || []).push(mkEntry(m, cl)); }); cl.ctors.forEach((c) => { c.nslots = 0; c.hasThis = true; c.ret = VOID; c.initC = []; }); });
-      ast.items.filter((i) => i.t === 'func' && !i.cls).forEach((i) => { (funcs[i.name] = funcs[i.name] || []).push(mkEntry(i, null)); });
+      ast.items.filter((i) => i.t === 'func' && !i.cls && !i.tmpl).forEach((i) => { (funcs[i.name] = funcs[i.name] || []).push(mkEntry(i, null)); });
+      ast.items.filter((i) => i.t === 'func' && i.tmpl).forEach((i) => { (tmplFuncs[i.name] = tmplFuncs[i.name] || []).push(i); });
       // 全域變數
       const ginit = []; const gx = newFx(null, null); gx.scopes = [{}];
       ast.items.filter((i) => i.t === 'decl').forEach((d) => { d.vars.forEach((v) => { ginit.push(declVar(v, gx, d.st, d.cn, true)); }); });
       Object.keys(classes).forEach((nm) => { const cl = classes[nm]; cl.statics.forEach((v) => { const full = Object.assign({}, v, { name: cl.name + '::' + v.name }); ginit.push(declVar(full, gx, true, false, true)); }); cl.fields.forEach((f) => { if (f.init && f.init.t !== 'list') { f.initC = conv(ce(f.init, newFx(null, cl.name)), f.ty2, f.ln); } }); });
       // 函式本體
       const compileBody = (e) => { const def = e.def; const fx = newFx(e, e.cls); if (e.hasThis) fx.nslots = 1; e.params.forEach((p) => addVar(fx, p.name || '_' + fx.nslots, p.ty, { ref: p.ref })); e.body = cs(def.body, fx); e.nslots = fx.nslots; };
-      entries.forEach(compileBody);
+      entries.forEach((e) => { if (!e.def.cap) compileBody(e); });
+      entries.forEach((e) => { if (e.def.cap && !e.compiled) compileBody(e); });
       Object.keys(classes).forEach((nm) => { const cl = classes[nm]; cl.ctors.forEach((c) => { const fx = newFx(c, cl.name); fx.nslots = 1; c.ret = VOID; c.params.forEach((p) => addVar(fx, p.name, p.ty, { ref: p.ref })); c.init.forEach((il) => { const fd = cl.fieldMap[il.f]; if (!fd) throw CE(nm + ' 沒有成員 ' + il.f, c.ln); c.initC.push({ f: il.f, c: conv(ce(il.a[0] || { t: 'num', v: 0, ln: c.ln }, fx), fd.ty, c.ln) }); }); c.body = c.body ? cs(c.body, fx) : { f: () => { }, g: false }; c.nslots = fx.nslots; }); });
       if (!funcs.setup) throw CE('找不到 void setup()：Arduino 程式一定要有 void setup() { } 和 void loop() { }', 1);
       if (!funcs.loop) throw CE('找不到 void loop()：Arduino 程式一定要有 void setup() { } 和 void loop() { }', 1);
       function* runFn(e, args) {
-        const nf = new Array(e.nslots || args.length); for (let i = 0; i < args.length; i++) nf[i] = args[i];
+        let nf; if (e.env) { nf = e.env; for (let i = 0; i < args.length; i++) nf[e.pslots[i]] = args[i]; } else { nf = new Array(e.nslots || args.length); for (let i = 0; i < args.length; i++) nf[i] = args[i]; }
         const r = e.body.g ? yield* e.body.f(nf) : e.body.f(nf);
         if (r === RET) { const v = rt.rv; rt.rv = undefined; return v; }
         return 0;
