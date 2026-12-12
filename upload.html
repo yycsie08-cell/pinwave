@@ -1,370 +1,220 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=1440"><title>許願 · PINWAVE</title>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>許願新元件</title>
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
 *{box-sizing:border-box}body{margin:0}
-.app{position:relative;width:1440px;height:900px;background:#FCF5ED;font-family:'Nunito',system-ui,sans-serif;color:#2E2113;overflow:hidden}
-.top{position:absolute;left:0;top:0;width:1440px;height:56px;background:#fff;border-bottom:1px solid #F2E0CB;display:flex;align-items:center;padding:0 18px;gap:10px;z-index:5}
+.app{position:relative;width:1440px;height:900px;background:#EAF0F6;font-family:'Nunito',system-ui,sans-serif;color:#12202F;overflow:hidden}
+.top{position:absolute;left:0;top:0;width:1440px;height:52px;background:#fff;border-bottom:1px solid #D5DEE8;display:flex;align-items:center;padding:0 14px;gap:12px}
 .logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px}
-.logo i{width:30px;height:30px;border-radius:10px;background:#F2B134;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:13px;box-shadow:0 3px 0 #975D1A}
-.rolechip{font-weight:800;font-size:12px;border-radius:99px;padding:4px 11px;background:#FFF2E3;color:#BB7422}
-.rolechip.own{background:#FDEBD0;color:#9A5B00}.rolechip.stu{background:#E3F6EC;color:#16784F}
+.logo i{width:30px;height:30px;border-radius:10px;background:linear-gradient(145deg,#3FD2C0,#1E8FD6);display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:13px;box-shadow:0 3px 0 #17679A}
 .sp{flex:1}
-.nl{font-weight:800;font-size:13.5px;color:#6B5D4C;text-decoration:none;padding:6px 12px;border-radius:99px;cursor:pointer}.nl:hover{background:#FCF5ED}
-.bt{white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:10px;padding:8px 14px;font:800 13px 'Nunito',sans-serif;background:#FAF3EA;color:#2E2113;cursor:pointer;text-decoration:none;user-select:none}
-.bt:hover{background:#F6EADD}
-.bt.pri{background:#D18023;color:#fff;box-shadow:0 3px 0 #975D1A}.bt.pri:hover{background:#DD8928}
-.bt.grn{background:#22A06B;color:#fff;box-shadow:0 3px 0 #17784F}
-.bt.red{background:#FDECEC;color:#B3262B}.bt.sm{padding:5px 10px;font-size:12px;border-radius:8px}
+.bt{display:flex;align-items:center;gap:7px;border:0;border-radius:10px;padding:8px 14px;font:800 13px 'Nunito',sans-serif;background:#F1F5F9;color:#12202F}
+.bt.pri{background:#1E8FD6;color:#fff;box-shadow:0 3px 0 #17679A}
 .bt.big{padding:11px 18px;font-size:14px}
-.me{display:flex;align-items:center;gap:8px;border:1.5px solid #F2E0CB;border-radius:99px;padding:3px 12px 3px 4px;font-weight:700;font-size:13px;background:#fff}
-.me b{width:26px;height:26px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px}
-.side{position:absolute;left:0;top:56px;width:236px;height:844px;background:#fff;border-right:1px solid #F2E0CB;padding:14px 12px;display:flex;flex-direction:column;gap:4px}
-.nav{display:flex;align-items:center;gap:10px;border-radius:12px;padding:11px 14px;font-weight:800;font-size:14px;color:#564735;cursor:pointer;user-select:none}
-.nav:hover{background:#FCF5ED}.nav.on{background:#FFF2E3;color:#BB7422}
-.nav em{margin-left:auto;font-style:normal;font-size:11px;font-weight:800;background:#FAF3EA;color:#6B5D4C;border-radius:99px;padding:2px 8px}
-.nav.on em{background:#FFE5C8;color:#BB7422}.nav em.alert{background:#FDECEC;color:#B3262B}
-.sec{font-size:11px;font-weight:800;letter-spacing:.08em;color:#A69785;padding:14px 14px 4px}
-.main{position:absolute;left:236px;top:56px;width:1204px;height:844px;overflow:auto;padding:26px 34px 60px}
-.main.full{left:0;width:1440px}
-h1{font-size:26px;margin:0 0 4px;font-weight:800}h2{font-size:18px;margin:0 0 10px;font-weight:800}
-.sub{color:#8E7F6D;font-weight:700;font-size:13.5px}
-.card{background:#fff;border-radius:16px;padding:18px 20px;box-shadow:0 1px 0 #F2E0CB}
-.row{display:flex;align-items:center;gap:10px}.col{display:flex;flex-direction:column;gap:10px}
-.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin:18px 0}
-.stat{background:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 1px 0 #F2E0CB}
-.stat b{display:block;font-size:30px;font-weight:800;line-height:1.1}.stat small{color:#8E7F6D;font-weight:700}
-.tbl{background:#fff;border-radius:16px;box-shadow:0 1px 0 #F2E0CB;overflow:hidden}
-.tr{display:grid;gap:12px;align-items:center;padding:12px 18px;border-top:1px solid #F9F2E9;font-weight:700;font-size:13.5px}
-.tr.hd{background:#FDF9F5;border-top:0;font-size:12px;color:#8E7F6D;font-weight:800}
-.tr .bt{white-space:nowrap}.tr small{color:#8E7F6D;font-weight:600}
-.chip{display:inline-block;font-size:12px;font-weight:800;border-radius:99px;padding:3px 10px;background:#FAF3EA;color:#6B5D4C;white-space:nowrap}
-.chip.ok{background:#E3F6EC;color:#16784F}.chip.warn{background:#FFF1CC;color:#8A5A00}.chip.bad{background:#FDECEC;color:#B3262B}.chip.blue{background:#FFF2E3;color:#BB7422}.chip.own{background:#FDEBD0;color:#9A5B00}
-.inp{width:100%;border:1.5px solid #F2E0CB;border-radius:10px;padding:10px 12px;font:700 14px 'Nunito',sans-serif;color:#2E2113;background:#fff;outline:0}
-.inp:focus{border-color:#D18023}textarea.inp{resize:none;line-height:1.6}
-.lbl{font-size:12px;font-weight:800;color:#8E7F6D;margin:0 0 5px}
-.scrim{position:absolute;inset:0;background:rgba(46,33,19,.45);z-index:20}
-.dlg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:620px;max-height:800px;overflow:auto;background:#fff;border-radius:20px;padding:24px 26px;z-index:21;display:flex;flex-direction:column;gap:14px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
-.toast{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:#2E2113;color:#fff;font-weight:800;font-size:13px;padding:10px 18px;border-radius:12px;z-index:50}
-.hint{font-size:12.5px;font-weight:700;color:#6B5D4C;background:#FEF7F0;border-radius:10px;padding:9px 12px;line-height:1.6}
-.hint.warn{background:#FFF6DB;color:#7A5200}
-.empty{padding:40px;text-align:center;color:#8E7F6D;font-weight:700;background:#fff;border-radius:16px}
-.tog{width:44px;height:26px;border-radius:99px;background:#EBD7C0;position:relative;cursor:pointer;flex:none;transition:background .15s}
-.tog i{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
-.tog.on{background:#22A06B}.tog.on i{left:21px}
-.mono{font-family:'JetBrains Mono',monospace}
-.code{font:800 30px 'JetBrains Mono',monospace;letter-spacing:.14em;color:#BB7422}
-.opt{cursor:pointer;user-select:none;border:1.5px solid #F2E0CB;border-radius:12px;padding:10px 12px;font-weight:800;font-size:13px;background:#fff}
-.opt.on{border-color:#D18023;background:#FFF2E3;color:#BB7422}
-.opt small{display:block;font-weight:600;color:#8E7F6D;font-size:11.5px}
-.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.demo{position:absolute;right:16px;bottom:12px;z-index:8;font-size:11.5px;font-weight:800;color:#8A5A00;background:#FFF1CC;border-radius:99px;padding:5px 12px}
-.tr.sel{background:#FFF9F3}.tr.dim{opacity:.55}
-.seat{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px;border-radius:8px;background:#FAF3EA;font:800 13px 'JetBrains Mono',monospace;color:#564735}
-.pwb{font:800 15px 'JetBrains Mono',monospace;letter-spacing:.06em;background:#FFF6DB;color:#7A5200;border-radius:8px;padding:3px 9px}
-.sel2{width:100%;border:1.5px solid #F2E0CB;border-radius:10px;padding:10px 12px;font:700 14px 'Nunito',sans-serif;background:#fff;color:#2E2113}
-.av{background:#111!important;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px;flex:none}
+.me{display:flex;align-items:center;gap:8px;border:1.5px solid #D5DEE8;border-radius:99px;padding:3px 12px 3px 4px;font-weight:700;font-size:13px;background:#fff}
+.me b{width:26px;height:26px;border-radius:50%;background:#F59E0B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px}
+.mono{font-family:'JetBrains Mono',monospace;font-size:11px}
+.tag{font-family:'JetBrains Mono',monospace;font-size:11px;border-radius:6px;padding:2px 7px;font-weight:700}
+.side{position:absolute;left:0;top:52px;width:240px;height:848px;background:#fff;border-right:1px solid #D5DEE8;padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-weight:700;font-size:14px;color:#4A5B6D}
+.nav.on{background:#E6F2FC;color:#1E6FBF}
+.nav em{margin-left:auto;font-style:normal;font-size:12px;color:#6B7C90;font-weight:800}
+.main{position:absolute;left:240px;top:52px;width:1200px;height:848px;padding:28px 36px}
+.hd{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.hd h1{margin:0;font-size:28px;font-weight:800}
+.sb{display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:10px 14px;color:#6B7C90;font-size:13px;font-weight:600;width:300px;box-shadow:0 1px 0 #D5DEE8}
+.pg{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.pc{background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 1px 0 #D5DEE8,0 12px 24px -14px rgba(18,32,47,.35)}
+.pc svg{display:block;width:100%;height:auto}
+.pc div.i{padding:10px 14px 14px}
+.pc b{font-size:15px;font-weight:800}
+.pc small{display:block;color:#6B7C90;font-size:12px;margin-top:2px;font-weight:600}
+.pc.new{border:2.5px dashed #9FB2C8;background:#F6FAFE;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#1E8FD6;font-weight:800;font-size:15px;min-height:196px}
+.pc.new i{width:46px;height:46px;border-radius:50%;background:#1E8FD6;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 0 #17679A}
+.scrim{position:absolute;left:0;top:0;width:1440px;height:900px;background:rgba(18,32,47,.5)}
+.dlg{position:absolute;left:300px;top:70px;width:840px;height:760px;background:#fff;border-radius:22px;box-shadow:0 40px 80px -20px rgba(0,0,0,.5);padding:26px 30px;display:flex;flex-direction:column;gap:16px}
+.dlg h2{margin:0;font-size:22px;font-weight:800}
+.lbl{font-size:12px;font-weight:800;color:#6B7C90;margin-bottom:6px}
+.inp{border:2px solid #1E8FD6;border-radius:12px;padding:11px 14px;font-weight:800;font-size:15px;background:#fff}
+.bg{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.bo{border-radius:12px;padding:5px 5px 7px;background:#F3F7FB;border:2px solid transparent;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:800;text-align:center;line-height:1.2}
+.bo svg{width:100%;height:auto;background:linear-gradient(#F6F9FC,#E6EDF4);border-radius:8px}
+.bo.on{border-color:#1E8FD6;background:#E6F2FC}
+.tg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tp{border-radius:12px;padding:10px 12px;background:#F3F7FB;border:2px solid transparent;font-size:13px;font-weight:800;display:flex;flex-direction:column;gap:2px}
+.tp small{color:#6B7C90;font-weight:600;font-size:11.5px}
+.tp.on{border-color:#1E8FD6;background:#E6F2FC}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:auto}
 
-:root{--ink:#2D2215;--ink2:#6E5F4D;--mute:#A49583;--line:#F9EBDC;--v:#E8833A;--v2:#F09F42;--pk:#E0654A;--am:#FFB020;--tl:#13C2A8;--sk:#F2B134}
-body{background:#231A0F}
-.app{background:radial-gradient(760px 420px at 0% 0%,#FDEBD0 0%,transparent 62%),radial-gradient(700px 420px at 100% 0%,#FFE9D6 0%,transparent 60%),radial-gradient(800px 500px at 100% 100%,#F6EBC8 0%,transparent 62%),#FFFAF1;color:var(--ink)}
-.top{background:#4A3321;border-bottom:0;color:#fff;height:56px;box-shadow:0 8px 24px -10px rgba(237,177,108,.55)}
-.logo{color:#fff;text-decoration:none;font-weight:800;font-size:18px;letter-spacing:.14em;gap:10px}
-.logo i{background:#E0654A;box-shadow:0 0 0 2px rgba(255,255,255,.14),0 6px 16px -4px rgba(237,178,110,.8);width:32px;height:32px;border-radius:10px;font-size:0;display:flex;align-items:center;justify-content:center}
-.nl{color:#fff}.nl:hover{background:rgba(255,255,255,.2);color:#fff}.nl.on{background:rgba(255,255,255,.28);color:#fff}
-.rolechip{background:rgba(255,255,255,.16);color:#fff}.rolechip.own{background:#FFB020;color:#3A2600}.rolechip.stu{background:#13C2A8;color:#032B25}
-.me{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4);color:#fff;cursor:pointer;position:relative}.me b{background:#111}
-.top .bt{background:rgba(255,255,255,.14);color:#fff}.top .bt:hover{background:rgba(255,255,255,.24)}
-.lang{font-weight:800;font-size:12px;color:#fff;border:1.5px solid rgba(255,255,255,.35);border-radius:99px;padding:4px 11px;cursor:pointer;user-select:none}.lang:hover{background:rgba(255,255,255,.18)}
-.menu{position:absolute;right:16px;top:52px;z-index:40;background:#fff;border-radius:14px;padding:6px;min-width:200px;box-shadow:0 24px 50px -16px rgba(45,34,21,.55);display:flex;flex-direction:column}
-.menu div{padding:10px 14px;border-radius:9px;font-weight:800;font-size:13.5px;color:#2D2215;cursor:pointer}.menu div:hover{background:#FFF8F0}.menu div.dg{color:#C0243B}.menu div.dg:hover{background:#FFEDF0}
-.menu{min-width:270px}.menu .mhd{display:flex;align-items:center;gap:10px;cursor:default;padding:10px 14px 12px;border-bottom:1px solid var(--line);border-radius:9px 9px 0 0;margin-bottom:4px}.menu .mhd:hover{background:none}
-.menu .macc{display:flex;align-items:center;gap:10px}.menu .msec{font-size:11px;letter-spacing:.08em;color:var(--mute);cursor:default;padding:8px 14px 2px}.menu .msec:hover{background:none}.menu .msep{height:1px;padding:0;margin:4px 8px;background:var(--line);cursor:default}.menu .msep:hover{background:var(--line)}
-.av2{width:32px;height:32px;border-radius:50%;background:#111!important;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}.av2.b2{background:#111!important}
-.mtx{display:flex;flex-direction:column;line-height:1.25;min-width:0}.mtx small{font-size:11.5px;color:var(--mute);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
-.bt{white-space:nowrap;background:#FFF3E6;color:#2D2215}.bt:hover{background:#FFECD7}
-.bt.pri{background:#E8833A;box-shadow:0 4px 0 #B85A16;color:#fff}.bt.pri:hover{filter:brightness(1.08)}
-.bt.grn{background:#13C2A8;box-shadow:0 4px 0 #0B8F85;color:#fff}
-.bt.amb{background:#FFB020;box-shadow:0 4px 0 #C25A12;color:#fff}
-.bt.red{background:#FFE9EE;color:#C0243B}
-.side{background:rgba(255,255,255,.72);backdrop-filter:blur(8px);border-right:1px solid var(--line)}
-.nav{color:var(--ink2)}.nav:hover{background:#FFF8F0}.nav.on{background:#FFF5EA;color:#B85A16}.nav.on em{background:#FFE9D0;color:#B85A16}
-.card,.stat,.tbl,.empty{background:rgba(255,255,255,.9);box-shadow:0 1px 0 var(--line),0 16px 34px -22px rgba(138,93,43,.35)}
-.stat{position:relative;overflow:hidden}.stat:before{content:'';position:absolute;right:-18px;top:-18px;width:80px;height:80px;border-radius:50%;background:var(--c,#E8833A);opacity:.18}
-.stats .stat:nth-child(1){--c:#E8833A}.stats .stat:nth-child(2){--c:#E0654A}.stats .stat:nth-child(3){--c:#FFB020}.stats .stat:nth-child(4){--c:#13C2A8}.stats .stat:nth-child(5){--c:#F2B134}
-.chip.blue{background:#FFF4E8;color:#D7903F}.chip.ok{background:#DDF8F1;color:#0B7A68}.chip.warn{background:#FFF0CC;color:#8A5A00}.chip.bad{background:#FFE3E8;color:#B3162E}.chip.own{background:#FFE9C7;color:#8A4B00}
-.inp{border-color:var(--line);border-radius:12px}.inp:focus{border-color:#E8833A;box-shadow:0 0 0 4px rgba(237,178,110,.14)}
-.tab{font-weight:800;font-size:14px;color:#6B5D4C;padding:15px 16px 13px;cursor:pointer;border-bottom:3px solid transparent;user-select:none;white-space:nowrap}.tab.on{color:#B85A16;border-bottom-color:#E8833A}.tab:hover{color:#B85A16}
-.opt.on{border-color:#E8833A;background:#FFF7EE;color:#B85A16}
-.hint{background:#FFF8F0;color:#64513C}
-.demo{display:none}
-.sec{color:var(--mute)}
-.dlg{border-radius:22px}.scrim{background:rgba(45,34,21,.55);backdrop-filter:blur(3px)}
-.toast{background:#2D2215}
-.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:11px 14px;font:800 14px 'Nunito',sans-serif;color:#2D2215;cursor:pointer;user-select:none}.gbtn:hover{background:#FFFBF7;border-color:#FFDEB9}
-.divl{display:flex;align-items:center;gap:12px;color:var(--mute);font-weight:800;font-size:12px}.divl:before,.divl:after{content:'';flex:1;height:1px;background:var(--line)}
-.pv{font-size:11px;font-weight:800;color:#8A5A00;background:#FFF0CC;border-radius:99px;padding:3px 9px}
+.stp{position:absolute;left:0;top:52px;width:1440px;height:70px;background:#fff;border-bottom:1px solid #D5DEE8;display:flex;align-items:center;justify-content:center;gap:12px}
+.st{display:flex;align-items:center;gap:10px;font-weight:800;font-size:14px;color:#8A99AB}
+.st i{width:28px;height:28px;border-radius:50%;background:#E1E8F0;color:#6B7C90;font-style:normal;display:flex;align-items:center;justify-content:center;font-size:13px}
+.st.on{color:#12202F}.st.on i{background:#1E8FD6;color:#fff;box-shadow:0 3px 0 #17679A}
+.st.done i{background:#22A06B;color:#fff}
+.ln2{width:60px;height:3px;border-radius:2px;background:#D5DEE8}
+.pn2{position:absolute;top:140px;height:740px;background:#fff;border-radius:20px;box-shadow:0 1px 0 #D5DEE8,0 14px 28px -16px rgba(18,32,47,.35);padding:18px;display:flex;flex-direction:column;gap:12px}
+.pn2 h3{margin:0;font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}
+.pn2 h3 i{width:24px;height:24px;border-radius:50%;background:#1E8FD6;color:#fff;font-style:normal;font-size:12px;display:flex;align-items:center;justify-content:center}
+.dz{border:2.5px dashed #9FB2C8;border-radius:16px;background:#F6FAFE;padding:10px;position:relative}
+.dz svg{display:block;width:100%;height:auto;border-radius:10px}
+.pr{display:grid;grid-template-columns:28px 64px 1fr 56px;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;background:#F3F7FB;font-size:13px}
+.pr .pn{width:24px;height:24px;border-radius:50%;background:#E5484D;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800}
+.pr .nm{font-weight:800;font-family:'JetBrains Mono',monospace}.pr .ds{color:#4A5B6D;font-weight:600}
+.pr .ty{font-size:11px;font-weight:800;border-radius:6px;padding:3px 6px;text-align:center}
+.fld{border:2px solid #E1E8F0;border-radius:12px;padding:10px 12px;font-weight:700;font-size:13px;color:#4A5B6D;display:flex;justify-content:space-between}
+.mp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mp div{background:#F3F7FB;border-radius:10px;padding:4px 4px 6px;font-size:11.5px;font-weight:800;text-align:center}
+.mp svg{width:100%;height:auto;background:linear-gradient(#F6F9FC,#E6EDF4);border-radius:8px}
 
-.drop{display:flex;flex-direction:column;align-items:center;gap:8px;padding:30px;border:2px dashed #FFDEB9;border-radius:14px;cursor:pointer;background:#FFFBF7;color:#B85A16}.drop:hover{background:#FFF7EE}
-.vote{display:inline-flex;align-items:center;gap:6px;border:2px solid #F9EBDC;border-radius:99px;padding:5px 14px;font-weight:800;cursor:pointer;user-select:none;color:#6E5F4D}.vote.on{background:#E8833A;color:#fff;border-color:transparent}
+.app{user-select:none}
+.kc{font-size:12px;font-weight:800;padding:6px 12px;border-radius:99px;background:#F1F5F9;color:#4A5B6D;cursor:pointer;border:2px solid transparent}
+.kc.on{background:#E6F2FC;color:#1E6FBF;border-color:#1E8FD6}
+.bt{cursor:pointer;text-decoration:none}
+.bt.dis{opacity:.45}
+.bt.fl{position:relative;overflow:hidden}
+.bt.fl input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.dz{padding:10px}
+.ph{position:relative;width:100%;border-radius:10px;overflow:hidden;cursor:crosshair;background:#fff}
+.ph img{display:block;width:100%;height:100%;pointer-events:none}
+.mk{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;color:#fff;font:800 12px 'Nunito',sans-serif;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);cursor:pointer}
+.empty{height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#6B7C90;font-weight:800;font-size:14px;text-align:center}
+.pr{grid-template-columns:28px 78px 1fr 64px 24px}
+.pr input{border:0;background:#fff;border-radius:7px;padding:5px 7px;font:700 12.5px 'JetBrains Mono',monospace;color:#12202F;min-width:0;width:100%;outline:0;box-shadow:inset 0 0 0 1.5px #E1E8F0}
+.pr input.ds{font-family:'Nunito',sans-serif;font-weight:600}
+.pr input:focus{box-shadow:inset 0 0 0 2px #1E8FD6}
+.pr .ty{cursor:pointer;user-select:none}
+.pr .x{width:22px;height:22px;border-radius:50%;background:#E6EAF0;color:#4A5B6D;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;cursor:pointer}
+.plist{display:flex;flex-direction:column;gap:6px;overflow-y:auto;max-height:480px}
+.nin{border:2px solid #1E8FD6;border-radius:12px;padding:9px 12px;font:800 14px 'Nunito',sans-serif;color:#12202F;outline:0;width:100%;background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.pvb{background:linear-gradient(#F6F9FC,#E6EDF4);border-radius:12px;min-height:150px;display:flex;align-items:center;justify-content:center;padding:10px}
+.sw{width:22px;height:22px;border-radius:50%;display:inline-block;cursor:pointer;box-shadow:inset 0 -3px 0 rgba(0,0,0,.2)}
+.sw.on{outline:2px solid #12202F;outline-offset:2px}
+.stg{position:relative;width:420px;height:190px;background-color:#EDF2F7;background-image:radial-gradient(#B9C6D4 1px,transparent 1.2px);background-size:16px 16px;border-radius:12px;overflow:hidden;flex:none}
+.ly0{position:absolute;left:0;top:0;pointer-events:none}
+.stg img{position:absolute;cursor:grab;filter:drop-shadow(0 6px 5px rgba(18,32,47,.28))}
+.hm{font-weight:800;font-size:12.5px;color:#B45309}.hm.ok{color:#17744D}
+.toast{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:#12202F;color:#fff;font:800 13px 'Nunito',sans-serif;padding:10px 18px;border-radius:12px;z-index:50;box-shadow:0 10px 24px rgba(0,0,0,.3)}
+.st i{font-style:normal}
+.sent{background:#F1FBF6;border:2px solid #BFE8D2;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}.sent .sh{display:flex;align-items:center;gap:8px;font-size:15px}.sent .ok{width:24px;height:24px;border-radius:50%;background:#22A06B;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}.tl{display:flex;flex-direction:column;gap:6px}.ti{display:flex;align-items:center;gap:10px;font-weight:800;font-size:13px;color:#8A99AB}.ti i{width:22px;height:22px;border-radius:50%;background:#E1E8F0;color:#6B7C90;font-style:normal;display:flex;align-items:center;justify-content:center;font-size:11px}.ti.done{color:#17744D}.ti.done i{background:#22A06B;color:#fff}.ti.on{color:#12202F}.ti.on i{background:#1E8FD6;color:#fff}
+.tipb{font-size:12px;color:#6B7C90;line-height:1.6;font-weight:700;background:#F3F7FB;border-radius:10px;padding:8px 10px}
+a.bt{color:#12202F}
 </style>
-<style>html,body{margin:0;background:#FCF5ED}#root{width:1440px;margin:0 auto}</style></head><body><div id="root"></div>
-<script>(function(){var m=false;function f(){var r=document.getElementById("root");if(!r)return;var w=window.innerWidth;r.style.zoom=(w<1440&&!(m&&w<=900))?String(w/1440):""}window.addEventListener("resize",f);document.addEventListener("DOMContentLoaded",f);f()})()</script><script src="/prefs.js"></script><script src="/pwdb.js"></script><script src="/i18n.js"></script><script src="/runtime.js"></script>
+<style>html,body{margin:0;background:#FCF5ED}@media(max-width:900px){#root{width:100%!important}}#root{width:1440px;margin:0 auto}</style></head><body><div id="root"></div>
+<script>(function(){var m=false;function f(){var r=document.getElementById("root");if(!r)return;var w=window.innerWidth;r.style.zoom=(w<1440&&!(m&&w<=900))?String(w/1440):""}window.addEventListener("resize",f);document.addEventListener("DOMContentLoaded",f);f()})()</script><script src="/prefs.js"></script><script src="/pwdb.js"></script><script src="/runtime.js"></script>
 <script>
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { name: '', photo: '', note: '', kind: 'part', toast: '', tick: 0, menu: false, dereg: 0, sort: 'votes' }; }
-
-  ld(k, d) { try { const v = JSON.parse(localStorage.getItem('esp32lab.' + k)); return v == null ? d : v; } catch (e) { return d; } }
-  sv(k, v) { try { localStorage.setItem('esp32lab.' + k, JSON.stringify(v)); } catch (e) {} if (window.PWDB && window.PWDB.afterSave) window.PWDB.afterSave(k, v); }
-  uid() { return window.PWDB ? window.PWDB.uuid4() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
-  me() { const m = this.ld('session', null); if (m && m.role === 'student' && !m.u) return null; return m; }
-  stamp() { const d = new Date(); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
-  audit(m) { const a = this.ld('audit', []); const me = this.me(); a.push({ t: this.stamp(), who: me ? (me.name || me.u || me.nick) : '訪客', m }); this.sv('audit', a.slice(-120)); }
-  genCode() { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 6; i++) s += c[Math.floor(Math.random() * c.length)]; return s; }
-  randPw() { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 6; i++) s += c[Math.floor(Math.random() * c.length)]; return s; }
-  cfg() { return Object.assign({ school: '示範國中', pwMode: 'rand', fixedPw: 'changeme', guest: true, minPw: 6, lockN: 5, lockMin: 5, stuJoin: true, warnUnv: true, wish: true, safe: false, maxStu: 40, preview: true }, this.ld('cfg', {})); }
-  initPw(u) { const c = this.cfg(); return c.pwMode === 'sid' ? String(u) : c.pwMode === 'fixed' ? (c.fixedPw || 'changeme') : this.randPw(); }
-  accOf(u) { return this.ld('accounts', []).find(a => a.u === u); }
-  roleName(r) { return r === 'admin' ? this.T('管理員', 'Admin') : r === 'teacher' ? this.T('老師', 'Teacher') : this.T('學生', 'Student'); }
-  logLogin(u, name, role, ok, why) { const l = this.ld('logins', []); l.push({ t: this.stamp(), tt: Date.now(), u, name: name || '', role: role || '', ok, why: why || '' }); this.sv('logins', l.slice(-200)); }
-  tryLogin(u, pw, roles) {
-    const cfg = this.cfg(); u = (u || '').trim(); const fails = this.ld('fails', {}), f = fails[u] || { n: 0, until: 0 }, now = Date.now();
-    const a = this.accOf(u);
-    if (!u || !pw) return { err: this.T('帳號和密碼都要填', 'Enter both ID and password') };
-    if (!a) { this.logLogin(u, '', '', false, '查無帳號'); return { err: this.T('帳號或密碼不對', 'Wrong ID or password') }; }
-    if (f.until && f.until > now) { this.logLogin(u, a.name, a.role, false, '已鎖定'); const mm = Math.ceil((f.until - now) / 60000); return { err: this.T('失敗次數太多，已暫時鎖定。請約 ' + mm + ' 分鐘後再試，或請老師幫你解鎖', 'Too many failed attempts — locked for now. Try again in about ' + mm + ' min, or ask your teacher to unlock it.') }; }
-    if (roles && roles.indexOf(a.role) < 0) { return { err: a.role === 'student' ? this.T('這是學生帳號，請切換到「學生」', 'This is a student account — switch to Student') : this.T('這是老師帳號，請切換到「老師」', 'This is a teacher account — switch to Teacher') }; }
-    if (a.pw !== pw) { f.n = (f.n || 0) + 1; let msg = this.T('帳號或密碼不對', 'Wrong ID or password'); if (f.n >= cfg.lockN) { f.until = now + cfg.lockMin * 60000; f.n = 0; msg = this.T('失敗次數太多，已鎖定 ' + cfg.lockMin + ' 分鐘', 'Too many failed attempts — locked for ' + cfg.lockMin + ' min'); } else { const left = cfg.lockN - f.n; msg += this.T('（再錯 ' + left + ' 次會鎖定）', ' (' + left + ' more ' + (left === 1 ? 'try' : 'tries') + ' before lockout)'); } fails[u] = f; this.sv('fails', fails); this.logLogin(u, a.name, a.role, false, '密碼錯誤'); return { err: msg }; }
-    if (a.pending) { this.logLogin(u, a.name, a.role, false, '待核准'); return { err: this.T('帳號正在等管理員核准，核准後就能登入', 'Your account is waiting for admin approval') }; }
-    if (!a.on) { this.logLogin(u, a.name, a.role, false, '已停用'); return { err: this.T('這個帳號已停用' + (a.role === 'student' ? '（' + (a.status && a.status !== '在學' ? a.status : '請洽老師') + '）' : '，請聯絡管理員'), 'This account is disabled' + (a.role === 'student' ? ' — ask your teacher.' : ' — contact an admin.')) }; }
-    delete fails[u]; this.sv('fails', fails);
-    const list = this.ld('accounts', []).map(x => x.u === u ? Object.assign({}, x, { last: this.stamp(), lastT: Date.now() }) : x); this.sv('accounts', list);
-    this.logLogin(u, a.name, a.role, true, ''); return { ok: true, acc: a };
+  constructor(props) {
+    super(props);
+    this.state = { photo: '', iw: 720, ih: 500, sample: false, name: '', kind: 0, volt: 0, pins: [], style: 0, zoom: 1, color: 0, note: '', link: '', sent: null, toast: '', nid: 1 };
+    this._drag = null; this._tm = 0;
   }
-  taskVis(t, uid) { if (t.draft) return false; if (t.sched) { const d = new Date(t.sched); if (!isNaN(d) && d.getTime() > Date.now()) return false; } if (t.to && t.to.length && uid && t.to.indexOf(uid) < 0) return false; return true; }
-  ago(t) {
-    const m = Math.floor((Date.now() - t) / 60000);
-    if (m < 1) return this.T('剛剛', 'just now'); if (m < 60) return this.T(m + ' 分鐘前', m + ' min ago');
-    const h = Math.floor(m / 60); if (h < 24) return this.T(h + ' 小時前', h + ' h ago'); const d = Math.floor(h / 24); return this.T(d + ' 天前', d + ' d ago');
+  S() { return this.state; }
+  kinds() { return ['感測器', '顯示', '馬達／輸出', '輸入', '通訊模組', '其他']; }
+  volts() { return ['3.3 V', '5 V', '3.3–5 V', '12 V']; }
+  types() { return [{ k: 'sig', n: '訊號', bg: '#FFF1CC', c: '#8A5A00' }, { k: 'pwr', n: '電源', bg: '#FDE2E2', c: '#B42318' }, { k: 'gnd', n: 'GND', bg: '#E6EAF0', c: '#4A5B6D' }, { k: 'i2c', n: 'I2C', bg: '#DDF6E9', c: '#17744D' }, { k: 'spi', n: 'SPI', bg: '#E4DDFB', c: '#5B3CC4' }, { k: 'ana', n: '類比', bg: '#DCEBFE', c: '#1E5FB8' }]; }
+  colors() { return ['#2F6FE0', '#22A06B', '#E5484D', '#F59E0B', '#7C5CE0', '#12202F']; }
+  toast(m) { this.setState({ toast: m }); clearTimeout(this._tm); this._tm = setTimeout(() => this.setState({ toast: '' }), 2600); }
+  sampleData() { return { uri: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20720%20500%22%20width%3D%22720%22%20height%3D%22500%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22wd%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23C9A877%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%239C7B4F%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id%3D%22pc%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233074C9%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%232863B3%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22720%22%20height%3D%22500%22%20fill%3D%22url%28%23wd%29%22/%3E%3Cpath%20d%3D%22M0%2040H720%22%20stroke%3D%22%237E6038%22%20stroke-opacity%3D%22.25%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M0%2096H720%22%20stroke%3D%22%237E6038%22%20stroke-opacity%3D%22.25%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M0%20152H720%22%20stroke%3D%22%237E6038%22%20stroke-opacity%3D%22.25%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M0%20208H720%22%20stroke%3D%22%237E6038%22%20stroke-opacity%3D%22.25%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M0%20264H720%22%20stroke%3D%22%237E6038%22%20stroke-opacity%3D%22.25%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M0%20320H720%22%20stroke%3D%22%237E6038%22%20stroke-opacity%3D%22.25%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M0%20376H720%22%20stroke%3D%22%237E6038%22%20stroke-opacity%3D%22.25%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M0%20432H720%22%20stroke%3D%22%237E6038%22%20stroke-opacity%3D%22.25%22%20stroke-width%3D%222%22/%3E%3Cpath%20d%3D%22M0%20488H720%22%20stroke%3D%22%237E6038%22%20stroke-opacity%3D%22.25%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%22146%22%20y%3D%22112%22%20width%3D%22400%22%20height%3D%22260%22%20rx%3D%2222%22%20fill%3D%22%2312202F%22%20opacity%3D%22.25%22/%3E%3Crect%20x%3D%22140%22%20y%3D%22100%22%20width%3D%22400%22%20height%3D%22260%22%20rx%3D%2222%22%20fill%3D%22url%28%23pc%29%22/%3E%3Crect%20x%3D%22146%22%20y%3D%22106%22%20width%3D%22388%22%20height%3D%226%22%20rx%3D%223%22%20fill%3D%22%23fff%22%20opacity%3D%22.18%22/%3E%3Crect%20x%3D%22184%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%2220%22%20fill%3D%22%23E0A83A%22/%3E%3Crect%20x%3D%22184%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%225%22%20fill%3D%22%23F7D98B%22/%3E%3Crect%20x%3D%22228%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%2220%22%20fill%3D%22%23E0A83A%22/%3E%3Crect%20x%3D%22228%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%225%22%20fill%3D%22%23F7D98B%22/%3E%3Crect%20x%3D%22272%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%2220%22%20fill%3D%22%23E0A83A%22/%3E%3Crect%20x%3D%22272%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%225%22%20fill%3D%22%23F7D98B%22/%3E%3Crect%20x%3D%22316%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%2220%22%20fill%3D%22%23E0A83A%22/%3E%3Crect%20x%3D%22316%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%225%22%20fill%3D%22%23F7D98B%22/%3E%3Crect%20x%3D%22360%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%2220%22%20fill%3D%22%23E0A83A%22/%3E%3Crect%20x%3D%22360%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%225%22%20fill%3D%22%23F7D98B%22/%3E%3Crect%20x%3D%22404%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%2220%22%20fill%3D%22%23E0A83A%22/%3E%3Crect%20x%3D%22404%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%225%22%20fill%3D%22%23F7D98B%22/%3E%3Crect%20x%3D%22448%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%2220%22%20fill%3D%22%23E0A83A%22/%3E%3Crect%20x%3D%22448%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%225%22%20fill%3D%22%23F7D98B%22/%3E%3Crect%20x%3D%22492%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%2220%22%20fill%3D%22%23E0A83A%22/%3E%3Crect%20x%3D%22492%22%20y%3D%22340%22%20width%3D%2216%22%20height%3D%225%22%20fill%3D%22%23F7D98B%22/%3E%3Ccircle%20cx%3D%22182%22%20cy%3D%22132%22%20r%3D%2210%22%20fill%3D%22%230B1620%22/%3E%3Ccircle%20cx%3D%22498%22%20cy%3D%22132%22%20r%3D%2210%22%20fill%3D%22%230B1620%22/%3E%3Ccircle%20cx%3D%22182%22%20cy%3D%22328%22%20r%3D%2210%22%20fill%3D%22%230B1620%22/%3E%3Ccircle%20cx%3D%22498%22%20cy%3D%22328%22%20r%3D%2210%22%20fill%3D%22%230B1620%22/%3E%3Crect%20x%3D%22260%22%20y%3D%22160%22%20width%3D%22112%22%20height%3D%22112%22%20rx%3D%228%22%20fill%3D%22%231E2937%22/%3E%3Ctext%20x%3D%22316%22%20y%3D%22222%22%20text-anchor%3D%22middle%22%20font-family%3D%22monospace%22%20font-size%3D%2222%22%20fill%3D%22%238EA1B6%22%3EMPU%3C/text%3E%3Ctext%20x%3D%22440%22%20y%3D%22200%22%20text-anchor%3D%22middle%22%20font-family%3D%22monospace%22%20font-size%3D%2220%22%20fill%3D%22%23CFE0F5%22%3EGY-521%3C/text%3E%3C/svg%3E", pins: [{"n": "VCC", "d": "電源 3.3–5V", "t": "pwr", "x": 0.2667, "y": 0.7}, {"n": "GND", "d": "接地", "t": "gnd", "x": 0.3278, "y": 0.7}, {"n": "SCL", "d": "I2C 時脈", "t": "i2c", "x": 0.3889, "y": 0.7}, {"n": "SDA", "d": "I2C 資料", "t": "i2c", "x": 0.45, "y": 0.7}, {"n": "XDA", "d": "輔助資料", "t": "sig", "x": 0.5111, "y": 0.7}, {"n": "XCL", "d": "輔助時脈", "t": "sig", "x": 0.5722, "y": 0.7}, {"n": "AD0", "d": "位址選擇", "t": "sig", "x": 0.6333, "y": 0.7}, {"n": "INT", "d": "中斷輸出", "t": "sig", "x": 0.6944, "y": 0.7}] }; }
+  loadSample() {
+    const d = this.sampleData();
+    this.setState({ photo: d.uri, iw: 720, ih: 500, sample: true, name: 'GY-521 加速度＋陀螺儀', kind: 0, volt: 2, pins: d.pins.map((p, i) => Object.assign({ id: i + 1 }, p)), nid: d.pins.length + 1, sent: null });
+    this.toast('已載入範例照片與 8 隻腳');
   }
-  devList() { return this.ld('devAccts', []).filter(x => { const a = this.accOf(x.u); return a && a.on && !a.pending; }); }
-  startSession(a) {
-    this.sv('out', 0); this.sv('adding', 0); this.sv('session', { u: a.u, name: a.name, role: a.role });
-    const l = this.ld('devAccts', []).filter(x => x.u !== a.u); l.unshift({ u: a.u, name: a.name, role: a.role }); this.sv('devAccts', l.slice(0, 6));
-    this.audit('已登入');
-  }
-  homeOf(a) { return a && a.role === 'student' ? '/student' : '/teacher'; }
-  goTo(h) { try { location.href = h; } catch (e) {} }
-  switchTo(u) {
-    if (window.__PW_LIVE && window.PWDB) {
-      const P = window.PWDB, bad = () => { this.sv('devAccts', this.ld('devAccts', []).filter(x => x.u !== u)); this.toast(this.T('這個帳號已不能使用，已從清單移除', 'That account is no longer available and was removed')); this.setState({ menu: false }); };
-      P.switchSession(u).then(() => P.pull()).then(() => { const a = this.accOf(u); if (!a || !a.on || a.pending) { bad(); return; } this.sv('out', 0); this.goTo(this.homeOf(a)); }).catch(bad); return;
-    }
-    const a = this.accOf(u);
-    if (!a || !a.on || a.pending) { this.sv('devAccts', this.ld('devAccts', []).filter(x => x.u !== u)); this.toast(this.T('這個帳號已不能使用，已從清單移除', 'That account is no longer available and was removed')); this.setState({ menu: false }); return; }
-    this.sv('out', 0); this.sv('session', { u: a.u, name: a.name, role: a.role }); this.audit('切換帳號 → ' + a.u);
-    const l = this.ld('devAccts', []).filter(x => x.u !== a.u); l.unshift({ u: a.u, name: a.name, role: a.role }); this.sv('devAccts', l);
-    this.goTo(this.homeOf(a));
-  }
-  addAcct() { this.sv('adding', 1); this.goTo('/login'); }
-  lockedOf(u) { const f = this.ld('fails', {})[u]; return !!(f && f.until && f.until > Date.now()); }
-  unlock(u) { const fl = this.ld('fails', {}); delete fl[u]; this.sv('fails', fl); }
-  setPw(u, pw, must) {
-    if (window.__PW_LIVE && window.PWDB && window.PWDB.on) {
-      const P = window.PWDB, a = this.accOf(u); if (!a) return;
-      const done = (ok, e) => this.toast(ok ? this.T('密碼已更新', 'Password updated') : (e && e.message === 'weak_password' ? this.T('密碼至少 8 個字', 'Password must be at least 8 characters') : this.T('更新失敗：', 'Update failed: ') + (e && e.message || '')));
-      if (a.uuid === P.meUuid) P.setPassword(pw).then(() => done(true), (e) => done(false, e));
-      else P.fn('pw-admin', { act: 'reset_pw', student: a.uuid, password: pw }).then(() => done(true), (e) => done(false, e));
-      this.sv('accounts', this.ld('accounts', []).map(x => x.u === u ? Object.assign({}, x, { mustChange: !!must }) : x)); return;
-    }
-    this.sv('accounts', this.ld('accounts', []).map(x => x.u === u ? Object.assign({}, x, { pw, mustChange: !!must }) : x)); this.unlock(u); }
-  pwErr(pw, u) { const c = this.cfg(); if ((pw || '').length < c.minPw) return this.T('新密碼至少 ' + c.minPw + ' 個字', 'New password must be at least ' + c.minPw + ' characters'); if (pw === u) return this.T('新密碼不能和學號（帳號）一樣', 'New password can’t be the same as the ID'); if (pw === 'changeme' || pw === '123456') return this.T('這個密碼太好猜，換一個', 'That password is too easy to guess — pick another'); return ''; }
-  rosterOf(c) { const acc = this.ld('accounts', []); return (c ? c.students : []).map(e => { const a = acc.find(x => x.u === e.id) || { u: e.id, name: e.id + this.T('（帳號已刪除）', ' (account deleted)'), on: false }; return { id: e.id, seat: e.seat || a.seat || 0, name: a.name, a, joined: e.joined, e }; }).sort((x, y) => (x.seat || 999) - (y.seat || 999) || String(x.id).localeCompare(String(y.id))); }
-  parseRoster(text) {
-    const lines = (text || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean), rows = [];
-    lines.forEach((l, i) => { if (i === 0 && /學號|姓名|座號|student|name/i.test(l)) return; let p = (/[\t,，、]/.test(l) ? l.split(/\t|,|，|、/) : l.split(/\s+/)).map(x => x.trim()).filter((x, k, arr) => x !== '' || k === 2); if (p.length >= 2 && /[一-鿿]/.test(p[0]) && /^[A-Za-z0-9_.-]{3,20}$/.test(p[1])) p = [p[1], p[0]].concat(p.slice(2)); rows.push({ ln: i + 1, id: p[0] || '', name: p[1] || '', seat: p[2] || '' }); });
-    return rows;
-  }
-  planRoster(rows, c) {
-    const acc = this.ld('accounts', []), inC = new Set((c ? c.students : []).map(e => e.id)), usedSeat = new Set((c ? c.students : []).map(e => e.seat)), seen = new Set(), out = []; let nextSeat = 1;
-    const takeSeat = () => { while (usedSeat.has(nextSeat)) nextSeat++; usedSeat.add(nextSeat); return nextSeat; };
-    rows.forEach(r => {
-      const o = { ln: r.ln, id: r.id, name: r.name, seat: 0, kind: 'new', msg: '' };
-      if (!/^[A-Za-z0-9_.-]{3,20}$/.test(r.id)) { o.kind = 'err'; o.msg = this.T('學號格式不對（3～20 個英數字）', 'Invalid ID (3–20 letters or digits)'); }
-      else if (seen.has(r.id)) { o.kind = 'err'; o.msg = this.T('貼上的資料裡學號重複', 'Duplicate ID in the pasted data'); }
-      else if (!r.name || r.name.length > 20) { o.kind = 'err'; o.msg = this.T('姓名要填（20 字內）', 'Name is required (up to 20 characters)'); }
-      else if (r.seat !== '' && !(/^\d{1,2}$/.test(r.seat) && +r.seat >= 1)) { o.kind = 'err'; o.msg = this.T('座號要是 1～99 的數字', 'Seat must be a number from 1 to 99'); }
-      else {
-        seen.add(r.id); const ex = acc.find(a => a.u === r.id);
-        if (ex && ex.role !== 'student') { o.kind = 'err'; o.msg = this.T('這個學號和教職員帳號衝突', 'This ID conflicts with a staff account'); }
-        else if (ex && inC.has(r.id)) { o.kind = 'skip'; o.msg = this.T('已經在這個班級', 'Already in this class'); }
-        else if (ex) { o.kind = 'enroll'; o.msg = ex.name !== r.name ? this.T('帳號已存在（姓名「' + ex.name + '」），只加入班級、不改姓名', 'Account exists (name “' + ex.name + '”) — only added to the class, name unchanged') : this.T('帳號已存在，只加入班級', 'Account exists — only added to the class'); }
-        if (o.kind !== 'err' && o.kind !== 'skip') { if (r.seat !== '') { const sn = +r.seat; if (usedSeat.has(sn)) { o.kind = 'err'; o.msg = this.T('座號 ' + sn + ' 已有人', 'Seat ' + sn + ' is taken'); } else { usedSeat.add(sn); o.seat = sn; } } else o.seat = takeSeat(); }
-      }
-      out.push(o);
-    });
-    return out;
-  }
-  applyRoster(plan, c) {
-    if (window.__PW_LIVE && window.PWDB && window.PWDB.on) {
-      const P = window.PWDB, sheet = [], rows = [];
-      plan.forEach(o => { if (o.kind !== 'new' && o.kind !== 'enroll') return; const pw = this.randPw() + this.randPw().slice(0, 3); rows.push({ no: o.id, name: o.name, seat: o.seat, password: pw }); if (o.kind === 'new') sheet.push({ id: o.id, name: o.name, seat: o.seat, pw }); });
-      if (rows.length) P.fn('pw-admin', { act: 'add_roster', class: c.id, rows }).then((r) => { const bad = (r.results || []).filter(x => !x.ok); if (bad.length) this.toast(this.T('有 ' + bad.length + ' 位沒建立成功：' + bad.map(x => x.no).join('、'), bad.length + ' failed: ' + bad.map(x => x.no).join(', '))); return P.pull(); }).then(() => this.forceUpdate(), (e) => this.toast(this.T('建立名冊失敗：', 'Roster failed: ') + (e && e.message || ''))); 
-      return sheet;
-    }
-    const accounts = this.ld('accounts', []).slice(), cls = this.ld('classes', []), sheet = [], tasks = this.ld('tasks', []).filter(t => t.cls === c.id), sb = this.ld('subs', {});
-    const k = cls.find(x => x.id === c.id);
-    plan.forEach(o => {
-      if (o.kind !== 'new' && o.kind !== 'enroll') return;
-      if (o.kind === 'new') { const pw = this.initPw(o.id); accounts.push({ u: o.id, name: o.name, role: 'student', pw, on: true, mustChange: true, status: '在學', seat: o.seat, made: this.stamp().split(' ')[0], last: '' }); sheet.push({ id: o.id, name: o.name, seat: o.seat, pw }); }
-      k.students.push({ id: o.id, seat: o.seat, joined: this.stamp().split(' ')[0] });
-      tasks.forEach(t => { sb[t.id] = sb[t.id] || {}; if (!sb[t.id][o.id]) sb[t.id][o.id] = { st: '未繳交', score: null }; });
-    });
-    this.sv('accounts', accounts); this.sv('classes', cls); this.sv('subs', sb); return sheet;
-  }
-  dl(name, text) { try { const b = new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); return true; } catch (e) { return false; } }
-  copyTxt(t) { try { navigator.clipboard.writeText(t); return true; } catch (e) { return false; } }
-  seed() {
-    if (this.ld('seeded', 0) >= (window.__PW_LIVE ? 5 : 4)) return;
-    if (this.ld('seeded', 0) < 4) { this.sv('session', null); this.sv('out', 0); }
-    if (window.__PW_LIVE) {
-      this.sv('session', null); this.sv('out', 0); this.sv('devAccts', []); this.sv('adding', 0);
-      this.sv('accounts', [{ u: 'yy.ed.08@gmail.com', email: 'yy.ed.08@gmail.com', name: '管理員', role: 'teacher', admin: true, pw: '', on: true, google: true, made: this.stamp().split(' ')[0], last: '' }]);
-      this.sv('classes', []); this.sv('tasks', []); this.sv('subs', {}); this.sv('posts', []); this.sv('ann', ''); this.sv('cfg', this.cfg()); this.sv('fails', {}); this.sv('logins', []); this.sv('audit', []);
-      this.sv('seeded', 5); return;
-    }
-    const A = [
-      { u: 'yy.ed.08@gmail.com', name: '管理員', role: 'teacher', admin: true, pw: '', on: true, made: '11/28', last: '' },
-      { u: 'teacher1', name: '王老師', role: 'teacher', pw: 'teacher123', on: true, made: '11/28', last: '' },
-      { u: 'teacher2', name: '李老師', role: 'teacher', pw: 'teacher123', on: true, made: '11/29', last: '' }
-    ];
-    const S = [['30301', '王小明', 1, '三年三班'], ['30302', '林小美', 2, '三年三班'], ['30303', '陳阿傑', 3, '三年三班'], ['30304', '黃小華', 4, '三年三班'], ['30305', '張雅婷', 5, '三年三班'], ['30306', '李大雄', 6, '三年三班'], ['30307', '吳靜香', 7, '三年三班'], ['30308', '周胖虎', 8, '三年三班'], ['20105', '劉阿豪', 5, '二年一班'], ['20112', '蔡小琪', 12, '二年一班'], ['30315', '許子軒', 15, '三年三班'], ['20107', '鄭怡君', 7, '二年一班'], ['20108', '謝志明', 8, '二年一班']];
-    S.forEach((s, i) => A.push({ u: s[0], name: s[1], role: 'student', pw: s[0] === '30308' ? '30308' : '123456', on: true, mustChange: s[0] === '30308', status: '在學', seat: s[2], home: s[3], made: '11/2' + (i % 8), last: i % 3 === 0 ? '12/4 20:10' : i % 3 === 1 ? '12/3 19:40' : '' }));
-    this.sv('accounts', A);
-    const en = (ids, seats) => ids.map((id, i) => ({ id, seat: seats ? seats[i] : i + 1, joined: '11/2' + (i % 8) }));
-    this.sv('classes', [
-      { id: 'c1', name: 'ESP32 入門', sec: '資訊科技 · 三年三班', room: '電腦教室', tid: 'teacher1', code: 'k7m2xq', color: '#D18023', arch: false, students: en(['30301', '30302', '30303', '30304', '30305', '30306', '30307', '30308']) },
-      { id: 'c2', name: 'Arduino 社團', sec: '社團 · 週三下午', room: '創客教室', tid: 'teacher1', code: 'p4t9ab', color: '#22A06B', arch: false, students: en(['20105', '20112', '30315']) },
-      { id: 'c3', name: '物聯網專題', sec: '資訊科技 · 二年一班', room: '', tid: 'teacher2', code: 'w8r5nz', color: '#F59E0B', arch: false, students: en(['20107', '20108'], [7, 8]) }
-    ]);
-    const tasks = [
-      { id: 't1', cls: 'c1', title: '第一個 LED：讓燈閃起來', desc: '把 LED 與 220Ω 電阻接到 ESP32 的 IO23，寫程式讓它每秒閃一次。完成後按「標示為已繳交」。', topic: '單元 1：數位輸出', tpl: '閃爍 LED', due: '12/03', pts: 100, boards: ['ESP32 DevKitC'], scope: '基礎元件', t: '11/26' },
-      { id: 't2', cls: 'c1', title: '按鈕控制 LED', desc: '按下按鈕 LED 才亮。注意按鈕要用內部上拉，並想想為什麼。', topic: '單元 2：數位輸入', tpl: '按鈕控制 LED', due: '12/10', pts: 100, boards: ['ESP32 DevKitC'], scope: '基礎元件', t: '11/29' },
-      { id: 't3', cls: 'c1', title: '讀取溫濕度（DHT22）', desc: '用序列埠印出溫度與濕度，並把結果截圖。', topic: '單元 3：感測器', tpl: '讀溫濕度', due: '12/17', pts: 100, boards: ['ESP32 DevKitC'], scope: '全部元件', t: '11/29' },
-      { id: 't4', cls: 'c2', title: '伺服馬達掃描', desc: '讓伺服馬達從 0 度轉到 180 度再轉回來。', topic: '', tpl: '伺服馬達', due: '12/05', pts: 50, boards: ['Arduino UNO', 'ESP32 DevKitC'], scope: '全部元件', t: '11/27' }
-    ];
-    this.sv('tasks', tasks);
-    const subs = {}; const cl = this.ld('classes', []);
-    tasks.forEach((t, ti) => { subs[t.id] = {}; const c = cl.find(x => x.id === t.cls); (c ? c.students : []).forEach((s, si) => { const v = (ti * 3 + si * 5) % 7; const st = v < 2 ? '已批改' : v < 4 ? '已繳交' : v < 6 ? '進行中' : '未繳交'; subs[t.id][s.id] = { st, score: st === '已批改' ? 70 + ((si * 7 + ti * 5) % 31) : null }; }); });
-    this.sv('subs', subs);
-    this.sv('posts', [
-      { id: 'p1', cls: 'c1', type: 'ann', text: '歡迎來到 ESP32 入門！第一週請先到「專案」建立一個空白專案，熟悉工作區。', t: '11/26 09:10', by: '王老師' },
-      { id: 'p2', cls: 'c1', type: 'task', task: 't1', text: '', t: '11/26 09:30', by: '王老師' },
-      { id: 'p3', cls: 'c1', type: 'task', task: 't2', text: '', t: '11/29 10:05', by: '王老師' },
-      { id: 'p4', cls: 'c2', type: 'ann', text: '社課帶筆電就好，零件都在模擬器裡。', t: '11/27 16:00', by: '王老師' }
-    ]);
-    this.sv('ann', '');
-    this.sv('cfg', this.cfg());
-    this.sv('fails', {}); this.sv('logins', [{ t: '12/4 20:10', u: '30301', name: '王小明', role: 'student', ok: true, why: '' }, { t: '12/4 20:02', u: '30303', name: '陳阿傑', role: 'student', ok: false, why: '密碼錯誤' }]);
-    this.sv('audit', [{ t: '12/5 07:00', who: '系統', m: '建立示範資料（含學號、座號名冊）' }]);
-    this.sv('seeded', 4);
-  }
-  gate(roles, demo) {
-    let me = this.me(); const okR = (m) => !!m && roles.some(r => r === 'admin' ? !!(this.accOf(m.u) && this.accOf(m.u).admin) : m.role === r);
-    if (demo && !window.__PW_LIVE && this.cfg().preview !== false && this.ld('out', 0) !== 1 && !okR(me)) { this.sv('session', demo); me = demo; }
-    if (!me) return this.T('請先登入。', 'Please sign in first.'); if (!okR(me)) return this.T('這個頁面需要不同的身分才能進入。', 'You need a different role to open this page.'); return '';
-  }
-  logout() {
-    if (window.__PW_LIVE && window.PWDB) {
-      const P = window.PWDB, me = this.me(), u = me && me.u;
-      P.signOut(u).then(() => {
-        this.sv('devAccts', this.ld('devAccts', []).filter(x => x.u !== u));
-        const nx = P.storedUs()[0];
-        if (nx) { this.switchTo(nx); return; }
-        this.sv('session', null); this.sv('out', 1); this.goTo('/login');
-      }); return;
-    }
-    const me = this.me(); this.sv('devAccts', this.ld('devAccts', []).filter(x => !me || x.u !== me.u));
-    const nx = this.devList()[0];
-    if (nx) { this.switchTo(nx.u); return; }
-    this.sv('session', null); this.sv('out', 1); this.setState({ tick: Date.now(), menu: false });
-  }
-  logoutAll() { if (window.__PW_LIVE && window.PWDB) { window.PWDB.signOutAll().then(() => { this.sv('devAccts', []); this.sv('session', null); this.sv('out', 1); this.goTo('/login'); }); return; } this.sv('devAccts', []); this.sv('session', null); this.sv('out', 1); this.setState({ tick: Date.now(), menu: false }); }
-  /* ---------- 語言 / 共用狀態 ---------- */
-  lang() { return this.ld('lang', 'zh') === 'en' ? 'en' : 'zh'; }
-  ini(s) { const c = (s || '?')[0]; return this.lang() === 'en' && c === '黃' ? 'H' : c; }
-  T(zh, en) { return this.lang() === 'en' ? en : zh; }
-  commonVals() {
-    const me = this.me(), a = me ? this.accOf(me.u) : null, st = this.state, set = (o) => this.setState(o), adm = !!(a && a.admin);
-    return {
-      langLbl: this.lang() === 'en' ? '中文' : 'EN', toggleLang: () => { this.sv('lang', this.lang() === 'en' ? 'zh' : 'en'); try { window.ESPFX && ESPFX.I && ESPFX.I.apply(); } catch (e) {} set({ tick: Date.now() }); },
-      hasMe: !!me, ini: me ? this.ini(me.name || me.u) : '', meName: me ? me.name : '', logoutFn: () => this.logout(), isAdmin: adm,
-      meId: me ? me.u : '', avBg: '', logoutAllFn: () => this.logoutAll(), goSettings: () => this.goTo('/settings'), addAcct: () => this.addAcct(),
-      accts: this.devList().filter(x => !me || x.u !== me.u).map(x => ({ u: x.u, name: x.name, ini: this.ini(x.name || x.u), roleLbl: (this.accOf(x.u) && this.accOf(x.u).admin) ? this.T('管理員', 'Admin') : this.roleName(x.role), go: () => this.switchTo(x.u) })),
-      hasAccts: this.devList().filter(x => !me || x.u !== me.u).length > 0,
-      roleCls: adm ? 'rolechip own' : me && me.role === 'student' ? 'rolechip stu' : 'rolechip', roleLbl: !me ? '' : adm ? this.T('管理員', 'Admin') : this.roleName(me.role),
-      classHref: me && me.role === 'student' ? '/student' : '/teacher',
-      menuOn: !!st.menu, togMenu: () => set({ menu: !st.menu }), closeMenu: () => set({ menu: false }),
-      deregOn: !!st.dereg, dereg1: st.dereg === 1, dereg2: st.dereg === 2, deregDone: st.dereg === 3, deregTxt: st.deregTxt || '',
-      onDeregTxt: (e) => set({ deregTxt: e.target.value }), deregWant: me ? (a && a.guest ? me.name : me.u) : '',
-      askDereg: () => set({ dereg: 1, menu: false, deregTxt: '' }), deregNext: () => set({ dereg: 2 }), deregCancel: () => set({ dereg: 0, deregTxt: '' }),
-      deregGo: () => { const w = a && a.guest ? me.name : me.u; if ((st.deregTxt || '').trim() !== w) { this.toast(this.T('輸入的內容和帳號不一樣', 'That does not match your account')); return; } this.deregister(me.u); set({ dereg: 3 }); },
-      deregNoMatch: (st.deregTxt || '').trim() !== (me ? (a && a.guest ? me.name : me.u) : '')
-    };
-  }
-  deregister(u) {
-    const a = this.accOf(u); this.audit('注銷帳號 ' + u);
-    this.sv('accounts', this.ld('accounts', []).filter(x => x.u !== u));
-    this.sv('classes', this.ld('classes', []).map(c => Object.assign({}, c, { students: c.students.filter(e => e.id !== u) })));
-    const sb = this.ld('subs', {}); Object.keys(sb).forEach(t => { delete sb[t][u]; }); this.sv('subs', sb);
-    const pr = this.ld('projects', []).filter(p => p.owner !== u); this.sv('projects', pr);
-    this.sv('devAccts', this.ld('devAccts', []).filter(x => x.u !== u));
-    this.sv('session', null); this.sv('out', 1);
-  }
-  toast(m, ms) { this.setState({ toast: m }); clearTimeout(this._tm); this._tm = setTimeout(() => this.setState({ toast: '' }), ms || 2400); }
-
   onFile(e) {
     const f = e.target && e.target.files && e.target.files[0]; if (!f) return;
     const rd = new FileReader();
     rd.onload = () => {
       const im = new Image();
       im.onload = () => {
-        const k = Math.min(1, 640 / Math.max(im.width, im.height)), c = document.createElement('canvas');
-        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        this.setState({ photo: c.toDataURL('image/jpeg', 0.82) });
+        const k = Math.min(1, 720 / Math.max(im.width, im.height)), w = Math.round(im.width * k), h = Math.round(im.height * k);
+        const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
+        let uri = ''; try { uri = c.toDataURL('image/jpeg', 0.86); } catch (er) { uri = rd.result; }
+        this.setState({ photo: uri, iw: w, ih: h, sample: false, pins: [], nid: 1, sent: null, name: this.state.name || f.name.replace(/\.[^.]+$/, '') });
+        this.toast('照片已放進來，直接在照片上點每一隻腳');
       };
       im.src = rd.result;
     };
     rd.readAsDataURL(f);
   }
-  I18N() { return {"k0": ["專案", "Projects"], "k1": ["開發板", "Boards"], "k2": ["元件庫", "Parts"], "k3": ["班級與作業", "Classroom"], "k4": ["管理", "Manage"], "k5": ["許願", "Wishes"], "k6": ["設定", "Settings"], "k7": ["切換帳號", "Switch account"], "k8": ["新增帳號", "Add account"], "k9": ["登出這個帳號", "Sign out"], "k10": ["登出所有帳號", "Sign out of all accounts"], "k11": ["注銷帳號…", "Delete account…"], "k12": ["許願新元件", "Request a part"], "k13": ["元件", "Part"], "k14": ["開發板", "Board"], "k15": ["名稱", "Name"], "k16": ["例如 MPU6050 加速度計", "e.g. MPU6050 accelerometer"], "k17": ["商品照片", "Product photo"], "k18": ["選擇照片", "Choose a photo"], "k19": ["換一張", "Change"], "k20": ["意見", "Comments"], "k21": ["送出", "Submit"], "k22": ["大家的願望", "Requests"], "k23": ["最多人要", "Most wanted"], "k24": ["最新", "New"], "k25": ["還沒有人許願", "No requests yet"], "k26": ["需要登入", "Sign in required"], "k27": ["前往登入", "Go to sign in"], "k28": ["注銷這個帳號？", "Delete this account?"], "k29": ["帳號、專案和作業紀錄會一起刪除，無法復原。", "Your account, projects and submissions will be removed. This cannot be undone."], "k30": ["取消", "Cancel"], "k31": ["繼續", "Continue"], "k32": ["最後確認", "Final check"], "k33": ["請輸入下面這串字，才能注銷：", "Type this to confirm:"], "k34": ["確認注銷", "Delete my account"], "k35": ["帳號已注銷", "Account deleted"], "k36": ["回到登入頁", "Back to sign in"]}; }
-  renderVals() { const o = this.renderVals0(), c = this.commonVals(), L = this.lang() === 'en' ? 1 : 0, Dd = this.I18N(), i = {}; Object.keys(Dd).forEach(k => { i[k] = Dd[k][L]; }); return Object.assign({}, c, o, { i18n: i }); }
-  renderVals0() {
-    this.seed();
-    const s = this.state, set = (o) => this.setState(o), T = (a, b) => this.T(a, b);
-    const gm = this.gate(['student', 'teacher'], { u: '30301', name: '王小明', role: 'student' }); const me = this.me();
-    const all = this.ld('wishes', []);
-    const list = all.slice().sort((a, b) => s.sort === 'votes' ? (b.votes.length - a.votes.length) : b.t - a.t);
-    const send = () => {
-      if (!me) return;
-      if (!(s.name || '').trim()) { this.toast(T('請輸入名稱', 'Enter a name')); return; }
-      const L = this.ld('wishes', []);
-      L.push({ id: this.uid(), by: me.u, byName: me.name, name: s.name.trim(), kind: s.kind, photo: s.photo, note: (s.note || '').trim(), t: Date.now(), votes: [me.u], st: '審核中' });
-      this.sv('wishes', L); this.audit('許願 ' + s.name.trim()); set({ name: '', photo: '', note: '' }); this.toast(T('已送出，謝謝！', 'Sent — thank you!'));
-    };
-    const vote = (w) => () => { const L = this.ld('wishes', []), x = L.find(y => y.id === w.id); if (!x || !me) return; const i = x.votes.indexOf(me.u); if (i >= 0) x.votes.splice(i, 1); else x.votes.push(me.u); this.sv('wishes', L); set({ tick: Date.now() }); };
-    const stCls = { '審核中': 'chip', '已排入': 'chip blue', '已完成': 'chip ok', '不採用': 'chip bad' };
-    const stTxt = { '審核中': T('審核中', 'Pending'), '已排入': T('已排入', 'Planned'), '已完成': T('已完成', 'Done'), '不採用': T('不採用', 'Declined') };
+  clickPhoto(e) {
+    const s = this.state; if (!s.photo) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    const n = s.pins.length + 1;
+    this.setState({ pins: s.pins.concat([{ id: s.nid, n: 'P' + n, d: '', t: 'sig', x, y }]), nid: s.nid + 1, sent: null });
+  }
+  setPin(id, patch) { this.setState({ pins: this.state.pins.map(p => p.id === id ? Object.assign({}, p, patch) : p), sent: null }); }
+  delPin(id) { this.setState({ pins: this.state.pins.filter(p => p.id !== id), sent: null }); }
+  cycleType(p) { const T = this.types(); const i = T.findIndex(t => t.k === p.t); this.setPin(p.id, { t: T[(i + 1) % T.length].k }); }
+  addPinBlank() { const s = this.state, n = s.pins.length + 1; this.setState({ pins: s.pins.concat([{ id: s.nid, n: 'P' + n, d: '', t: 'sig', x: Math.min(.95, .1 + n * .08), y: .88 }]), nid: s.nid + 1 }); }
+  card() {
+    const s = this.state, ar = Math.max(.35, Math.min(1.6, s.ih / s.iw)), cw = 116, ch = Math.round(cw * ar);
+    return { cw, ch, H: ch + 44 };
+  }
+  svgOf() {
+    const s = this.state, c = this.card(), T = this.types(), col = this.colors()[s.color];
+    let o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 ' + c.H + '" width="160" height="' + c.H + '">';
+    o += '<defs><linearGradient id="gd" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F7D98B"/><stop offset=".5" stop-color="#E0A83A"/><stop offset="1" stop-color="#B9822A"/></linearGradient><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="cp"><rect x="22" y="8" width="116" height="' + c.ch + '" rx="9"/></clipPath></defs>';
+    o += '<ellipse cx="80" cy="' + (c.ch + 14) + '" rx="62" ry="6" fill="#12202F" opacity=".28"/>';
+    s.pins.forEach(p => { const x = 22 + Math.max(.06, Math.min(.94, p.x)) * 116; o += '<rect x="' + (x - 2.2).toFixed(1) + '" y="' + (c.ch + 2) + '" width="4.4" height="14" rx="1.2" fill="url(#gd)"/><rect x="' + (x - 1.6).toFixed(1) + '" y="' + (c.ch + 2.6) + '" width="1.1" height="12.5" fill="#fff" opacity=".5"/>'; });
+    o += '<rect x="22" y="13" width="116" height="' + c.ch + '" rx="9" fill="#12202F" opacity=".35"/>';
+    if (s.style === 0 && s.photo) {
+      const z = [1, 1.7, 2.4][s.zoom || 0], n = s.pins.length || 1;
+      const fx = s.pins.reduce((a, p) => a + p.x, 0) / n || .5, fy = (s.pins.reduce((a, p) => a + p.y, 0) / n || .5) - .22 / z * 1.2;
+      const iw = 116 * z, ih = c.ch * z;
+      const ix = Math.max(22 + 116 - iw, Math.min(22, 80 - fx * iw)), iy = Math.max(8 + c.ch - ih, Math.min(8, 8 + c.ch / 2 - fy * ih));
+      o += '<g clip-path="url(#cp)"><image href="' + s.photo + '" x="' + ix.toFixed(1) + '" y="' + iy.toFixed(1) + '" width="' + iw.toFixed(1) + '" height="' + ih.toFixed(1) + '" preserveAspectRatio="none"/></g>';
+    }
+    else o += '<rect x="22" y="8" width="116" height="' + c.ch + '" rx="9" fill="' + col + '"/><rect x="' + (80 - 20) + '" y="' + (8 + c.ch / 2 - 14) + '" width="40" height="28" rx="4" fill="#1E2937"/>';
+    o += '<rect x="22" y="8" width="116" height="' + c.ch + '" rx="9" fill="url(#gl)"/><rect x="22.5" y="8.5" width="115" height="' + (c.ch - 1) + '" rx="8.5" fill="none" stroke="#fff" stroke-opacity=".55"/>';
+    o += '<text x="80" y="' + (c.H - 4) + '" text-anchor="middle" font-family="Nunito,sans-serif" font-size="9" font-weight="800" fill="#12202F">' + (s.name || '').replace(/[<&>]/g, '').slice(0, 18) + '</text>';
+    return o + '</svg>';
+  }
+  uri(svg) { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); }
+  save() {
+    const s = this.state; if (!s.photo) { this.toast('先放一張元件的照片'); return; }
+    if (!s.pins.length) { this.toast('在照片上點出每一隻腳的位置'); return; }
+    if (!(s.name || '').trim()) { this.toast('請填元件名稱'); return; }
+    const req = { id: 'REQ-' + String(Date.now()).slice(-6), name: s.name.trim(), kind: this.kinds()[s.kind], pins: s.pins.map(p => p.n + (p.d ? '（' + p.d + '）' : '')), volt: this.volts()[s.volt], link: s.link, note: s.note, t: Date.now(), status: '待審核' };
+    try { const a = JSON.parse(localStorage.getItem('esp32lab.requests') || '[]'); a.push(req); localStorage.setItem('esp32lab.requests', JSON.stringify(a.slice(-30))); } catch (er) {}
+    this.setState({ sent: req });
+    this.toast('願望已送出');
+  }
+  reset() { this.setState({ photo: '', pins: [], sample: false, name: '', note: '', link: '', sent: null, nid: 1 }); }
+  renderVals() {
+    const s = this.state, c = this.card(), T = this.types(), tmap = {}; T.forEach(t => tmap[t.k] = t);
+    const hasPhoto = !!s.photo, hasPins = s.pins.length > 0, step = !hasPhoto ? 1 : !hasPins ? 2 : !s.sent ? 3 : 4;
+    const pv = hasPhoto ? this.uri(this.svgOf()) : '';
+    const svgW = 160 * 1.5, scale = 1.5;
+    const stepCls = (n) => 'st' + (n === 4 && s.sent ? ' done' : step === n ? ' on' : step > n ? ' done' : '');
+    const mk = (n, t) => ({ cls: stepCls(n), ok: step > n, num: n, t });
+    const col = (p) => tmap[p.t] || T[0];
     return {
-      gateOn: !!gm, gateMsg: gm, ok: !gm, toast: s.toast, hasToast: !!s.toast,
-      name: s.name, note: s.note, onName: (e) => set({ name: e.target.value }), onNote: (e) => set({ note: e.target.value }), onFile: (e) => this.onFile(e),
-      photo: s.photo, hasPhoto: !!s.photo, noPhoto: !s.photo, clearPhoto: () => set({ photo: '' }),
-      kPart: 'chip' + (s.kind === 'part' ? ' blue' : ''), kBoard: 'chip' + (s.kind === 'board' ? ' blue' : ''), pickPart: () => set({ kind: 'part' }), pickBoard: () => set({ kind: 'board' }),
-      send, canSend: !!(s.name || '').trim(),
-      sortV: 'chip' + (s.sort === 'votes' ? ' blue' : ''), sortN: 'chip' + (s.sort === 'new' ? ' blue' : ''), pickV: () => set({ sort: 'votes' }), pickN: () => set({ sort: 'new' }),
-      wishes: list.map(w => ({ id: w.id, n: w.name, note: w.note, hasNote: !!w.note, photo: w.photo, hasPhoto: !!w.photo, noPhoto: !w.photo, by: w.byName, cnt: String(w.votes.length), mine: !!me && w.votes.indexOf(me.u) >= 0, vcls: 'vote' + (me && w.votes.indexOf(me.u) >= 0 ? ' on' : ''), vote: vote(w), kind: w.kind === 'board' ? T('開發板', 'Board') : T('元件', 'Part'), stc: stCls[w.st] || 'chip', stt: stTxt[w.st] || w.st })),
-      hasW: list.length > 0, noW: list.length === 0
+      steps: [mk(1, '上傳照片'), mk(2, '標示腳位'), mk(3, '外觀預覽'), mk(4, '送出願望')],
+      hasPhoto, noPhoto: !hasPhoto, photo: s.photo, photoH: Math.round(380 * s.ih / s.iw),
+      pickSample: () => this.loadSample(), onFile: (e) => this.onFile(e), clickPhoto: (e) => this.clickPhoto(e),
+      marks: s.pins.map((p, i) => ({ n: i + 1, l: (p.x * 100).toFixed(2), t: (p.y * 100).toFixed(2), bg: col(p).c, pick: (e) => { e.stopPropagation(); this.delPin(p.id); } })),
+      name: s.name, onName: (e) => this.setState({ name: e.target.value, sent: null }),
+      kinds: this.kinds().map((k, i) => ({ k, cls: 'kc' + (s.kind === i ? ' on' : ''), pick: () => this.setState({ kind: i }) })),
+      pins: s.pins.map((p, i) => ({ n: i + 1, name: p.n, desc: p.d, ty: col(p).n, tbg: col(p).bg, tc: col(p).c, dot: col(p).c, onName: (e) => this.setPin(p.id, { n: e.target.value }), onDesc: (e) => this.setPin(p.id, { d: e.target.value }), cyc: () => this.cycleType(p), del: () => this.delPin(p.id) })),
+      noPins: !hasPins, nPins: s.pins.length,
+      addPin: () => this.addPinBlank(), clearPins: () => this.setState({ pins: [] }),
+      volts: this.volts().map((v, i) => ({ v, cls: 'kc' + (s.volt === i ? ' on' : ''), pick: () => this.setState({ volt: i }) })),
+      pv, ready: hasPhoto, pvW: svgW, pvH: Math.round(c.H * scale),
+      styles: [{ t: '照片', cls: 'kc' + (s.style === 0 ? ' on' : ''), pick: () => this.setState({ style: 0 }) }, { t: '單色方塊', cls: 'kc' + (s.style === 1 ? ' on' : ''), pick: () => this.setState({ style: 1 }) }],
+      zooms: ['全圖', '放大', '更大'].map((t, i) => ({ t, cls: 'kc' + (s.zoom === i ? ' on' : ''), pick: () => this.setState({ zoom: i, style: 0 }) })),
+      colors: this.colors().map((c2, i) => ({ c: c2, cls: 'sw' + (s.color === i ? ' on' : ''), pick: () => this.setState({ color: i, style: 1 }) })),
+      notSent: !s.sent, isSent: !!s.sent, reqId: s.sent ? s.sent.id : '',
+      link: s.link, note: s.note, onLink: (e) => this.setState({ link: e.target.value }), onNote: (e) => this.setState({ note: e.target.value }),
+      tl: [{ cls: 'ti done', i: '✓', t: '你已送出申請' }, { cls: 'ti on', i: '2', t: '我們看過並確認腳位（目前：排隊中）' }, { cls: 'ti', i: '3', t: '新增到元件庫並通知你' }],
+      volt: this.volts()[s.volt],
+      reup: () => this.reset(), saveFn: () => this.save(),
+      saveCls: 'bt pri big' + (hasPhoto && hasPins && (s.name || '').trim() ? '' : ' dis'),
+      hasToast: !!s.toast, toast: s.toast,
+      tip: !hasPhoto ? '先選一張照片，或用範例照片看看流程' : !hasPins ? '在照片上點每一隻腳的位置，會出現紅色編號' : '點紅色編號可刪除；中間可改名稱、點類型標籤換類型'
     };
   }
 }
-</script><script>window.__tpl="\n\n<div class=\"app\">\n<div class=\"top\"><a class=\"logo\" href=\"/projects\"><i><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2.5\"/><path d=\"M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4\"/><path d=\"M8.5 13l2-2.5 1.5 3 1.5-4 2 3.5\" stroke-width=\"1.6\"/></svg></i>PINWAVE</a><a class=\"nl\" href=\"/projects\">{{i18n.k0}}</a><a class=\"nl\" href=\"/boards\">{{i18n.k1}}</a><a class=\"nl\" href=\"/parts\">{{i18n.k2}}</a><sc-if value=\"{{hasMe}}\" hint-placeholder-val=\"{{ true }}\"><a class=\"nl\" href=\"{{classHref}}\">{{i18n.k3}}</a></sc-if><sc-if value=\"{{isAdmin}}\" hint-placeholder-val=\"{{ false }}\"><a class=\"nl\" href=\"/admin\">{{i18n.k4}}</a></sc-if><a class=\"nl\" href=\"/upload\">{{i18n.k5}}</a><div class=\"sp\"></div><sc-if value=\"{{hasMe}}\" hint-placeholder-val=\"{{ true }}\"><span class=\"{{roleCls}}\">{{roleLbl}}</span></sc-if><div class=\"lang\" onClick=\"{{toggleLang}}\">{{langLbl}}</div><sc-if value=\"{{hasMe}}\" hint-placeholder-val=\"{{ true }}\"><div class=\"me\" onClick=\"{{togMenu}}\"><b style=\"{{avBg}}\">{{ini}}</b>{{meName}}<span style=\"opacity:.7;font-size:10px\">\u25be</span></div></sc-if></div><sc-if value=\"{{menuOn}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"menu\"><div class=\"mhd\"><b class=\"av2\" style=\"{{avBg}}\">{{ini}}</b><span class=\"mtx\"><b>{{meName}}</b><small>{{meId}}</small></span></div><div onClick=\"{{goSettings}}\">\u2699 {{i18n.k6}}</div><sc-if value=\"{{hasAccts}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"msec\">{{i18n.k7}}</div><sc-for list=\"{{accts}}\" as=\"x\"><div class=\"macc\" onClick=\"{{x.go}}\"><b class=\"av2 b2\">{{x.ini}}</b><span class=\"mtx\"><b>{{x.name}}</b><small>{{x.roleLbl}} \u00b7 {{x.u}}</small></span></div></sc-for></sc-if><div onClick=\"{{addAcct}}\">\uff0b {{i18n.k8}}</div><div class=\"msep\"></div><div onClick=\"{{logoutFn}}\">{{i18n.k9}}</div><sc-if value=\"{{hasAccts}}\" hint-placeholder-val=\"{{ false }}\"><div onClick=\"{{logoutAllFn}}\">{{i18n.k10}}</div></sc-if><div class=\"dg\" onClick=\"{{askDereg}}\">{{i18n.k11}}</div></div></sc-if>\n<sc-if value=\"{{ok}}\" hint-placeholder-val=\"{{ true }}\"><div class=\"main full\" style=\"padding:30px 64px 60px\">\n <div style=\"font-size:32px;font-weight:800;margin-bottom:20px\">{{i18n.k12}}</div>\n <div style=\"display:grid;grid-template-columns:420px 1fr;gap:26px;align-items:start\">\n  <div class=\"card col\" style=\"gap:14px\">\n   <div class=\"row\" style=\"gap:8px\"><span class=\"{{kPart}}\" style=\"cursor:pointer\" onClick=\"{{pickPart}}\">{{i18n.k13}}</span><span class=\"{{kBoard}}\" style=\"cursor:pointer\" onClick=\"{{pickBoard}}\">{{i18n.k14}}</span></div>\n   <div><div class=\"lbl\">{{i18n.k15}}</div><input class=\"inp\" value=\"{{name}}\" onChange=\"{{onName}}\" placeholder=\"{{i18n.k16}}\"></div>\n   <div><div class=\"lbl\">{{i18n.k17}}</div>\n    <sc-if value=\"{{noPhoto}}\" hint-placeholder-val=\"{{ true }}\"><label class=\"drop\"><input type=\"file\" accept=\"image/*\" onChange=\"{{onFile}}\" style=\"display:none\"><svg viewBox=\"0 0 24 24\" width=\"30\" height=\"30\" fill=\"none\" stroke=\"#E8833A\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><circle cx=\"9\" cy=\"11\" r=\"2\"/><path d=\"M21 16l-5-5-8 8\"/></svg><b>{{i18n.k18}}</b></label></sc-if>\n    <sc-if value=\"{{hasPhoto}}\" hint-placeholder-val=\"{{ false }}\"><div style=\"position:relative\"><img src=\"{{photo}}\" alt=\"\" style=\"width:100%;border-radius:14px;display:block;max-height:240px;object-fit:contain;background:#2D2215\"><span class=\"bt\" style=\"position:absolute;right:8px;top:8px;padding:6px 12px\" onClick=\"{{clearPhoto}}\">{{i18n.k19}}</span></div></sc-if></div>\n   <div><div class=\"lbl\">{{i18n.k20}}</div><textarea class=\"inp\" style=\"height:96px;resize:none\" onChange=\"{{onNote}}\">{{note}}</textarea></div>\n   <div class=\"bt pri big\" onClick=\"{{send}}\">{{i18n.k21}}</div>\n  </div>\n  <div>\n   <div class=\"row\" style=\"margin-bottom:14px;gap:8px\"><h2 style=\"margin:0;font-size:20px\">{{i18n.k22}}</h2><div class=\"sp\"></div><span class=\"{{sortV}}\" style=\"cursor:pointer\" onClick=\"{{pickV}}\">{{i18n.k23}}</span><span class=\"{{sortN}}\" style=\"cursor:pointer\" onClick=\"{{pickN}}\">{{i18n.k24}}</span></div>\n   <sc-if value=\"{{noW}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"empty\">{{i18n.k25}}</div></sc-if>\n   <div style=\"display:grid;grid-template-columns:1fr 1fr;gap:16px\"><sc-for list=\"{{wishes}}\" as=\"w\" hint-placeholder-count=\"2\"><div class=\"card\" style=\"padding:0;overflow:hidden;display:flex;flex-direction:column\">\n    <sc-if value=\"{{w.hasPhoto}}\" hint-placeholder-val=\"{{ true }}\"><img src=\"{{w.photo}}\" alt=\"\" style=\"width:100%;height:150px;object-fit:cover;display:block\"></sc-if>\n    <sc-if value=\"{{w.noPhoto}}\" hint-placeholder-val=\"{{ false }}\"><div style=\"height:90px;background:#E8833A\"></div></sc-if>\n    <div style=\"padding:14px 16px;display:flex;flex-direction:column;gap:6px;flex:1\"><div class=\"row\" style=\"gap:6px\"><b style=\"font-size:16px\">{{w.n}}</b><div class=\"sp\"></div><span class=\"{{w.stc}}\">{{w.stt}}</span></div><div class=\"sub\" style=\"font-size:12px\">{{w.kind}}\u3000\u00b7\u3000{{w.by}}</div>\n     <sc-if value=\"{{w.hasNote}}\" hint-placeholder-val=\"{{ true }}\"><div style=\"font-size:13.5px;line-height:1.55;color:#60503E\">{{w.note}}</div></sc-if>\n     <div class=\"row\" style=\"margin-top:auto;padding-top:8px\"><div class=\"{{w.vcls}}\" onClick=\"{{w.vote}}\"><svg viewBox=\"0 0 20 20\" width=\"15\" height=\"15\" fill=\"currentColor\"><path d=\"M10 3l7 11H3z\"/></svg>{{w.cnt}}</div></div></div></div></sc-for></div>\n  </div></div>\n</div></sc-if>\n<sc-if value=\"{{gateOn}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"main full\" style=\"display:flex;align-items:center;justify-content:center\"><div class=\"card\" style=\"width:460px;text-align:center;padding:34px\"><h2>{{i18n.k26}}</h2><div class=\"sub\" style=\"margin-bottom:18px\">{{gateMsg}}</div><a class=\"bt pri big\" href=\"/login\">{{i18n.k27}}</a></div></div></sc-if>\n<sc-if value=\"{{hasToast}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"toast\">{{toast}}</div></sc-if>\n<sc-if value=\"{{deregOn}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"scrim\" style=\"z-index:60\" onClick=\"{{deregCancel}}\"></div><div class=\"dlg\" style=\"width:500px;z-index:61\">\n <sc-if value=\"{{dereg1}}\" hint-placeholder-val=\"{{ false }}\"><h2>{{i18n.k28}}</h2><div class=\"hint warn\">{{i18n.k29}}</div><div class=\"row\"><div class=\"bt big\" onClick=\"{{deregCancel}}\">{{i18n.k30}}</div><div class=\"sp\"></div><div class=\"bt red big\" onClick=\"{{deregNext}}\">{{i18n.k31}}</div></div></sc-if>\n <sc-if value=\"{{dereg2}}\" hint-placeholder-val=\"{{ false }}\"><h2>{{i18n.k32}}</h2><div class=\"sub\">{{i18n.k33}} <b class=\"mono\">{{deregWant}}</b></div><input class=\"inp mono\" value=\"{{deregTxt}}\" onChange=\"{{onDeregTxt}}\"><div class=\"row\"><div class=\"bt big\" onClick=\"{{deregCancel}}\">{{i18n.k30}}</div><div class=\"sp\"></div><div class=\"bt red big\" onClick=\"{{deregGo}}\">{{i18n.k34}}</div></div></sc-if>\n <sc-if value=\"{{deregDone}}\" hint-placeholder-val=\"{{ false }}\"><h2>{{i18n.k35}}</h2><a class=\"bt pri big\" href=\"/login\">{{i18n.k36}}</a></sc-if></div></sc-if></div>\n";(window.__pwReady||Promise.resolve()).then(function(){window.__boot()});</script></body></html>
+</script><script>window.__tpl="\n\n<div class=\"app\">\n<div class=\"top\"><div class=\"logo\"><i>ESP</i>ESP32 \u5be6\u9a57\u5ba4</div><div class=\"sp\"></div><a class=\"bt\" href=\"/\">\u56de\u4e3b\u5de5\u4f5c\u5340</a><a class=\"bt\" href=\"/projects\">\u6211\u7684\u5c08\u6848</a><a class=\"bt\" href=\"/boards\">\u958b\u767c\u677f</a><a class=\"bt\" href=\"/parts\">\u5143\u4ef6\u5eab</a></div>\n<div class=\"stp\"><sc-for list=\"{{steps}}\" as=\"s\" hint-placeholder-count=\"4\"><div class=\"{{s.cls}}\"><i>{{s.num}}</i>{{s.t}}</div></sc-for></div>\n<div class=\"pn2\" style=\"left:24px;width:420px\"><h3><i>1</i>\u7167\u7247\u8207\u8173\u4f4d</h3>\n <div style=\"display:flex;gap:8px\"><div class=\"bt fl\">\u9078\u64c7\u7167\u7247\u6a94<input type=\"file\" accept=\"image/*\" onChange=\"{{onFile}}\"></div><div class=\"bt\" onClick=\"{{pickSample}}\">\u7528\u7bc4\u4f8b\u7167\u7247</div><div class=\"bt\" onClick=\"{{reup}}\">\u6e05\u9664</div></div>\n <div class=\"dz\">\n  <sc-if value=\"{{noPhoto}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"empty\"><div style=\"font-size:34px\">\ud83d\udcf7</div>\u9078\u4e00\u5f35\u5143\u4ef6\u7684\u7167\u7247<br><small style=\"font-weight:600\">\u6216\u6309\u300c\u7528\u7bc4\u4f8b\u7167\u7247\u300d\u5148\u770b\u6d41\u7a0b</small></div></sc-if>\n  <sc-if value=\"{{hasPhoto}}\" hint-placeholder-val=\"{{ true }}\"><div class=\"ph\" style=\"height:{{photoH}}px\" onClick=\"{{clickPhoto}}\"><img src=\"{{photo}}\" alt=\"\">\n   <sc-for list=\"{{marks}}\" as=\"m\" hint-placeholder-count=\"3\"><div class=\"mk\" style=\"left:{{m.l}}%;top:{{m.t}}%;background:#E5484D\" onClick=\"{{m.pick}}\">{{m.n}}</div></sc-for>\n  </div></sc-if>\n </div>\n <div class=\"tipb\">{{tip}}</div>\n <div><div class=\"lbl\">\u5143\u4ef6\u540d\u7a31</div><input class=\"nin\" value=\"{{name}}\" onChange=\"{{onName}}\" placeholder=\"\u4f8b\u5982\uff1aGY-521 \u52a0\u901f\u5ea6\uff0b\u9640\u87ba\u5100\"></div>\n <div><div class=\"lbl\">\u985e\u578b</div><div class=\"chips\"><sc-for list=\"{{kinds}}\" as=\"k\" hint-placeholder-count=\"6\"><span class=\"{{k.cls}}\" onClick=\"{{k.pick}}\">{{k.k}}</span></sc-for></div></div>\n</div>\n<div class=\"pn2\" style=\"left:460px;width:480px\"><h3><i>2</i>\u6bcf\u96bb\u8173\u662f\u4ec0\u9ebc <span class=\"tag\" style=\"background:#DDF6E9;color:#17744D\">{{nPins}} \u96bb</span></h3>\n <sc-if value=\"{{noPins}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"tipb\" style=\"margin-top:6px\">\u9084\u6c92\u6709\u8173\u4f4d\u3002\u5230\u5de6\u908a\u7167\u7247\u4e0a\uff0c\u9ede\u6bcf\u4e00\u96bb\u8173\u7684\u4f4d\u7f6e\uff0c\u9019\u88e1\u5c31\u6703\u591a\u4e00\u5217\uff0c\u53ef\u4ee5\u6539\u540d\u7a31\u3001\u9ede\u53f3\u908a\u7684\u985e\u578b\u6a19\u7c64\u63db\u985e\u578b\u3002</div></sc-if>\n <div class=\"plist\"><sc-for list=\"{{pins}}\" as=\"p\" hint-placeholder-count=\"4\"><div class=\"pr\"><b class=\"pn\">{{p.n}}</b><input value=\"{{p.name}}\" onChange=\"{{p.onName}}\"><input class=\"ds\" value=\"{{p.desc}}\" onChange=\"{{p.onDesc}}\" placeholder=\"\u8aaa\u660e\uff08\u53ef\u4e0d\u586b\uff09\"><span class=\"ty\" style=\"background:{{p.tbg}};color:{{p.tc}}\" onClick=\"{{p.cyc}}\">{{p.ty}}</span><i class=\"x\" onClick=\"{{p.del}}\">\u00d7</i></div></sc-for></div>\n <div style=\"display:flex;gap:8px\"><div class=\"bt\" onClick=\"{{addPin}}\">\uff0b \u591a\u4e00\u96bb\u8173</div><div class=\"bt\" onClick=\"{{clearPins}}\">\u6e05\u9664\u5168\u90e8\u8173\u4f4d</div></div>\n <div style=\"margin-top:auto\"><div class=\"lbl\">\u4f9b\u96fb\u96fb\u58d3</div><div class=\"chips\"><sc-for list=\"{{volts}}\" as=\"v\" hint-placeholder-count=\"4\"><span class=\"{{v.cls}}\" onClick=\"{{v.pick}}\">{{v.v}}</span></sc-for></div></div>\n</div>\n<div class=\"pn2\" style=\"left:956px;width:460px\"><h3><i>3</i>\u5916\u89c0\u9810\u89bd\uff08\u6211\u5011\u6703\u7167\u9019\u500b\u505a\uff09</h3>\n <div class=\"pvb\"><sc-if value=\"{{ready}}\" hint-placeholder-val=\"{{ true }}\"><img src=\"{{pv}}\" width=\"{{pvW}}\" height=\"{{pvH}}\" alt=\"\"></sc-if><sc-if value=\"{{noPhoto}}\" hint-placeholder-val=\"{{ false }}\"><span style=\"color:#6B7C90;font-weight:700;font-size:13px\">\u653e\u597d\u7167\u7247\u5f8c\u9019\u88e1\u6703\u51fa\u73fe\u5143\u4ef6</span></sc-if></div>\n <div style=\"display:flex;gap:10px;align-items:center;flex-wrap:wrap\"><sc-for list=\"{{zooms}}\" as=\"z\" hint-placeholder-count=\"3\"><span class=\"{{z.cls}}\" onClick=\"{{z.pick}}\">{{z.t}}</span></sc-for><sc-for list=\"{{styles}}\" as=\"s\" hint-placeholder-count=\"2\"><span class=\"{{s.cls}}\" onClick=\"{{s.pick}}\">{{s.t}}</span></sc-for><span style=\"width:6px\"></span><sc-for list=\"{{colors}}\" as=\"c\" hint-placeholder-count=\"6\"><i class=\"{{c.cls}}\" style=\"background:{{c.c}}\" onClick=\"{{c.pick}}\"></i></sc-for></div>\n <h3 style=\"margin-top:4px\"><i>4</i>\u9001\u51fa\u9858\u671b</h3>\n <sc-if value=\"{{notSent}}\" hint-placeholder-val=\"{{ true }}\"><div style=\"display:flex;flex-direction:column;gap:10px\">\n  <div class=\"tipb\">\u627e\u4e0d\u5230\u7684\u5143\u4ef6\uff0c\u628a\u7167\u7247\u3001\u8173\u4f4d\u548c\u8aaa\u660e\u9001\u7d66\u6211\u5011\uff0c\u6211\u5011\u6703\u5e6b\u4f60\u52a0\u9032\u5143\u4ef6\u5eab\uff0c\u52a0\u597d\u5f8c\u6703\u901a\u77e5\u4f60\u3002</div>\n  <div><div class=\"lbl\">\u578b\u865f\u6216\u5546\u54c1\u9023\u7d50\uff08\u9078\u586b\uff09</div><input class=\"nin\" style=\"font-size:13px;padding:8px 12px\" value=\"{{link}}\" onChange=\"{{onLink}}\" placeholder=\"\u4f8b\u5982\uff1a\u8766\u76ae\uff0f\u6dd8\u5bf6\u9023\u7d50\u3001\u6216 GY-521\"></div>\n  <div><div class=\"lbl\">\u60f3\u88dc\u5145\u7684\u8a71\uff08\u9078\u586b\uff09</div><input class=\"nin\" style=\"font-size:13px;padding:8px 12px\" value=\"{{note}}\" onChange=\"{{onNote}}\" placeholder=\"\u4f8b\u5982\uff1a\u7167\u7247\u662f\u6211\u81ea\u5df1\u62cd\u7684\u3001\u8173\u4f4d\u6a19\u5728\u80cc\u9762\"></div>\n </div></sc-if>\n <sc-if value=\"{{isSent}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"sent\">\n  <div class=\"sh\"><span class=\"ok\">\u2713</span><b>\u9858\u671b\u5df2\u9001\u51fa</b><span class=\"tag\" style=\"background:#E6F2FC;color:#1E6FBF\">{{reqId}}</span></div>\n  <div class=\"tl\"><sc-for list=\"{{tl}}\" as=\"t\" hint-placeholder-count=\"3\"><div class=\"{{t.cls}}\"><i>{{t.i}}</i>{{t.t}}</div></sc-for></div>\n  <div style=\"font-size:12px;color:#6B7C90;font-weight:700;line-height:1.6\">\u5be9\u6838\u901a\u904e\u5f8c\uff0c\u5143\u4ef6\u6703\u51fa\u73fe\u5728\u4e3b\u5de5\u4f5c\u5340\u7684\u5143\u4ef6\u6e05\u55ae\uff0c\u5230\u6642\u6703\u901a\u77e5\u4f60\u3002</div>\n </div></sc-if>\n <div class=\"row\" style=\"margin-top:auto\"><div class=\"bt big\" onClick=\"{{reup}}\">\u91cd\u65b0\u958b\u59cb</div><sc-if value=\"{{notSent}}\" hint-placeholder-val=\"{{ true }}\"><div class=\"{{saveCls}}\" onClick=\"{{saveFn}}\">\u9001\u51fa\u9858\u671b</div></sc-if><sc-if value=\"{{isSent}}\" hint-placeholder-val=\"{{ false }}\"><a class=\"bt pri big\" href=\"/\">\u56de\u4e3b\u5de5\u4f5c\u5340</a></sc-if></div>\n</div>\n<sc-if value=\"{{hasToast}}\" hint-placeholder-val=\"{{ false }}\"><div class=\"toast\">{{toast}}</div></sc-if>\n</div>\n";(window.__pwReady||Promise.resolve()).then(function(){window.__boot()});</script></body></html>

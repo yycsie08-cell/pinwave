@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=1440"><title>學生 · PINWAVE</title>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>學生 · PINWAVE</title>
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
@@ -104,9 +104,31 @@ body{background:#231A0F}
 .gbtn{display:flex;align-items:center;justify-content:center;gap:10px;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:11px 14px;font:800 14px 'Nunito',sans-serif;color:#2D2215;cursor:pointer;user-select:none}.gbtn:hover{background:#FFFBF7;border-color:#FFDEB9}
 .divl{display:flex;align-items:center;gap:12px;color:var(--mute);font-weight:800;font-size:12px}.divl:before,.divl:after{content:'';flex:1;height:1px;background:var(--line)}
 .pv{font-size:11px;font-weight:800;color:#8A5A00;background:#FFF0CC;border-radius:99px;padding:3px 9px}
+
+@media (max-width:900px){
+.app{width:100%!important;height:auto!important;min-height:100vh;overflow:visible!important}
+.top{position:sticky!important;top:0;width:100%!important;height:auto!important;min-height:56px;flex-wrap:wrap;padding:8px 12px!important;gap:6px!important;z-index:30}
+.top .nl,.top .sp{display:none}
+.top .logo{font-size:15px}
+.side{position:static!important;width:100%!important;height:auto!important;flex-direction:row!important;overflow-x:auto;padding:8px 10px!important;border-right:0!important;border-bottom:1px solid #F2E0CB;gap:6px!important}
+.side .sec{display:none}.side .nav{white-space:nowrap;padding:8px 12px!important;flex:none}
+.main,.main.full{position:static!important;left:0!important;width:100%!important;height:auto!important;overflow:visible!important;padding:16px 14px 70px!important}
+h1{font-size:22px!important}
+.stats{grid-template-columns:repeat(2,1fr)!important}
+.grid4{grid-template-columns:repeat(2,1fr)!important}
+.tbl{overflow-x:auto}.tbl .tr{min-width:680px}
+.scrim{position:fixed!important}.dlg{position:fixed!important;width:calc(100vw - 20px)!important;max-height:88vh!important}
+.toast{position:fixed!important;top:64px!important}
+.demo{position:fixed!important}
+[style*="grid-template-columns"]{grid-template-columns:1fr!important}
+[style*="repeat(3,1fr)"],[style*="repeat(4,1fr)"],[style*="repeat(2,1fr)"]{grid-template-columns:repeat(2,1fr)!important}
+.row{flex-wrap:wrap}
+img,svg,canvas{max-width:100%}
+input,select,textarea{max-width:100%}
+}
 </style>
-<style>html,body{margin:0;background:#FCF5ED}#root{width:1440px;margin:0 auto}</style></head><body><div id="root"></div>
-<script>(function(){var m=false;function f(){var r=document.getElementById("root");if(!r)return;var w=window.innerWidth;r.style.zoom=(w<1440&&!(m&&w<=900))?String(w/1440):""}window.addEventListener("resize",f);document.addEventListener("DOMContentLoaded",f);f()})()</script><script src="/prefs.js"></script><script src="/pwdb.js"></script><script src="/i18n.js"></script><script src="/runtime.js"></script>
+<style>html,body{margin:0;background:#FCF5ED}@media(max-width:900px){#root{width:100%!important}}#root{width:1440px;margin:0 auto}</style></head><body><div id="root"></div>
+<script>(function(){var m=true;function f(){var r=document.getElementById("root");if(!r)return;var w=window.innerWidth;r.style.zoom=(w<1440&&!(m&&w<=900))?String(w/1440):""}window.addEventListener("resize",f);document.addEventListener("DOMContentLoaded",f);f()})()</script><script src="/prefs.js"></script><script src="/pwdb.js"></script><script src="/i18n.js"></script><script src="/runtime.js"></script>
 <script>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = { view: 'home', cid: null, tab: 'stream', tid: null, flt: 'assigned', cf: null, cm: '', old: '', np1: '', np2: '', perr: '', pok: '', toast: '', tick: 0, menu: false, dereg: 0, jo: false, jc: '', js: '', jerr: '', jbusy: false }; }

@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=1440"><title>元件庫</title>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>元件庫</title>
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
@@ -74,9 +74,21 @@
 .note{font-size:12px;color:#8E7F6D;font-weight:600;line-height:1.5}
 .add{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:13px;font-weight:800;font-size:15px;background:#D18023;color:#fff;box-shadow:0 3px 0 #975D1A;cursor:pointer;user-select:none}
 .add.ok{background:#22A06B;box-shadow:0 3px 0 #167A50}
+
+@media (max-width:900px){
+.app{width:100%!important;height:auto!important;min-height:100vh;overflow:visible!important;display:flex;flex-direction:column}
+.top{position:relative!important;width:100%!important;height:auto!important;min-height:52px;flex-wrap:wrap;padding:8px 12px;gap:6px 8px}
+.top .cr{display:none}
+.sd{position:relative!important;top:0!important;width:100%!important;height:auto!important;flex-direction:row!important;flex-wrap:nowrap;overflow-x:auto!important;overflow-y:hidden!important;border-right:0;border-bottom:1px solid #F2E0CB;padding:8px!important;gap:6px!important}
+.sd .ct{white-space:nowrap;flex:0 0 auto}.sd .sdh{display:none}
+.mn,.mn.hd{position:relative!important;left:0!important;right:0!important;top:0!important;height:auto!important;padding:12px!important}
+.dt{position:fixed!important;left:0;right:0;bottom:0;top:auto!important;width:100%!important;height:70vh!important;z-index:50;border-left:0;border-top:1px solid #F2E0CB}
+[style*="grid-template-columns"]{grid-template-columns:repeat(2,1fr)!important}
+.srch{max-width:none!important;flex:1 1 100%!important}
+}
 </style>
-<style>html,body{margin:0;background:#FCF5ED}#root{width:1440px;margin:0 auto}</style></head><body><div id="root"></div>
-<script>(function(){var m=false;function f(){var r=document.getElementById("root");if(!r)return;var w=window.innerWidth;r.style.zoom=(w<1440&&!(m&&w<=900))?String(w/1440):""}window.addEventListener("resize",f);document.addEventListener("DOMContentLoaded",f);f()})()</script><script src="/prefs.js"></script><script src="/pwdb.js"></script><script src="/three.umd.js"></script><script src="/esp-fx.js"></script><script src="/runtime.js"></script>
+<style>html,body{margin:0;background:#FCF5ED}@media(max-width:900px){#root{width:100%!important}}#root{width:1440px;margin:0 auto}</style></head><body><div id="root"></div>
+<script>(function(){var m=true;function f(){var r=document.getElementById("root");if(!r)return;var w=window.innerWidth;r.style.zoom=(w<1440&&!(m&&w<=900))?String(w/1440):""}window.addEventListener("resize",f);document.addEventListener("DOMContentLoaded",f);f()})()</script><script src="/prefs.js"></script><script src="/pwdb.js"></script><script src="/three.umd.js"></script><script src="/esp-fx.js"></script><script src="/runtime.js"></script>
 <script>
 class Component extends DCLogic {
   lib() {
