@@ -4940,7 +4940,7 @@ class Component extends DCLogic {
   CPPLEX() {
     if (Component._cpplex) return Component._cpplex;
     const CE = (m, ln) => { const e = new Error(m); e.cpp = true; e.ln = ln || 0; e.kind = '編譯錯誤'; return e; };
-    const OPS = ['<<=', '>>=', '...', '->', '++', '--', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '==', '!=', '<=', '>=', '&&', '||', '<<', '>>', '::'];
+    const OPS = ['##', '<<=', '>>=', '...', '->', '++', '--', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '==', '!=', '<=', '>=', '&&', '||', '<<', '>>', '::'];
     const ESC = { n: 10, r: 13, t: 9, '0': 0, a: 7, b: 8, f: 12, v: 11, '\\': 92, "'": 39, '"': 34, '?': 63 };
     function stripComments(src) {
       let o = '', i = 0; const n = src.length;
@@ -4997,6 +4997,8 @@ class Component extends DCLogic {
       const out = []; hide = hide || {};
       for (let i = 0; i < toks.length; i++) {
         const t = toks[i];
+        if (t.t === 'id' && t.v === '__LINE__' && !macros.__LINE__) { out.push({ t: 'num', v: t.ln || 0, fl: false, f: false, u: false, l: 0, hex: false, ln: t.ln }); continue; }
+        if (t.t === 'id' && t.v === '__FILE__' && !macros.__FILE__) { out.push({ t: 'str', v: 'sketch.ino', ln: t.ln }); continue; }
         if (t.t !== 'id' || !macros[t.v] || hide[t.v]) { out.push(t); continue; }
         const m = macros[t.v];
         if (!m.params) { const h2 = Object.assign({}, hide); h2[t.v] = 1; expand(m.body.map(b => Object.assign({}, b, { ln: t.ln })), macros, depth + 1, h2).forEach(x => out.push(x)); continue; }
@@ -5007,7 +5009,8 @@ class Component extends DCLogic {
         const ex = args.map(a => expand(a, macros, depth + 1, hide));
         const body = [];
         const rawTxt = (a) => a.map(x => x.t === 'str' ? JSON.stringify(x.v) : x.t === 'chr' ? "'" + String.fromCharCode(x.v) + "'" : String(x.v)).join(' ').replace(/ ([,;)\]]) /g, '$1 ').replace(/ ?([.()\[\]]) ?/g, '$1');
-        for (let bi = 0; bi < m.body.length; bi++) { const b = m.body[bi]; if (b.t === 'op' && b.v === '#' && m.body[bi + 1] && m.body[bi + 1].t === 'id' && m.params.indexOf(m.body[bi + 1].v) >= 0) { body.push({ t: 'str', v: rawTxt(args[m.params.indexOf(m.body[bi + 1].v)] || []), ln: t.ln }); bi++; continue; } const k = b.t === 'id' ? m.params.indexOf(b.v) : -1; if (k >= 0) { (ex[k] || []).forEach(x => body.push(x)); } else body.push(Object.assign({}, b, { ln: t.ln })); }
+        for (let bi = 0; bi < m.body.length; bi++) { const b = m.body[bi]; if (b.t === 'op' && b.v === '#' && m.body[bi + 1] && m.body[bi + 1].t === 'id' && m.params.indexOf(m.body[bi + 1].v) >= 0) { body.push({ t: 'str', v: rawTxt(args[m.params.indexOf(m.body[bi + 1].v)] || []), ln: t.ln }); bi++; continue; } if (b.t === 'op' && b.v === '##' && body.length && m.body[bi + 1]) { /* 記號相接：a##b */ const L = body.pop(); const nb = m.body[bi + 1]; const nk = nb.t === 'id' ? m.params.indexOf(nb.v) : -1; const R = nk >= 0 ? (args[nk] || [])[0] : nb; const rest = nk >= 0 ? (args[nk] || []).slice(1) : []; bi++; if (R) { const txt = String(L.v) + String(R.v); if (/^\d/.test(txt) && !isNaN(Number(txt))) body.push({ t: 'num', v: Number(txt), fl: txt.indexOf('.') >= 0, f: false, u: false, l: 0, hex: false, ln: t.ln }); else body.push({ t: 'id', v: txt, ln: t.ln }); } else body.push(L); rest.forEach(x => body.push(x)); continue; }
+          const k = b.t === 'id' ? m.params.indexOf(b.v) : -1; if (k >= 0) { const nxt = m.body[bi + 1]; ((nxt && nxt.t === 'op' && nxt.v === '##') ? (args[k] || []) : (ex[k] || [])).forEach(x => body.push(x)); } else body.push(Object.assign({}, b, { ln: t.ln })); }
         const h2 = Object.assign({}, hide); h2[t.v] = 1;
         expand(body, macros, depth + 1, h2).forEach(x => out.push(x));
         i = j - 1;
@@ -6102,7 +6105,9 @@ class Component extends DCLogic {
       def('min fmin', ar2, (a) => (a[0] < a[1] ? a[0] : a[1])); def('max fmax', ar2, (a) => (a[0] > a[1] ? a[0] : a[1]));
       def('abs labs', (t) => (isF(arg0(t)) ? arg0(t) : promote(arg0(t))), (a) => Math.abs(a[0]));
       def('sq', (t) => (isF(arg0(t)) ? arg0(t) : promote(arg0(t))), (a) => a[0] * a[0]);
-      ['sqrt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'exp', 'log', 'log10', 'log2', 'floor', 'ceil', 'round', 'trunc', 'fabs', 'sinh', 'cosh', 'tanh', 'cbrt'].forEach((nm) => { def(nm + (nm.length > 1 ? ' ' + nm + 'f' : ''), 'double', (a) => { let r = Math[nm](a[0]); if (nm === 'round') r = a[0] < 0 ? -Math.round(-a[0]) : Math.round(a[0]); return r; }); });
+      ['sqrt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'exp', 'log', 'log10', 'log2', 'floor', 'ceil', 'round', 'trunc', 'fabs', 'sinh', 'cosh', 'tanh', 'cbrt'].forEach((nm) => { def(nm + (nm.length > 1 ? ' ' + nm + 'f' : ''), 'double', (a) => { let r = Math[nm === 'fabs' ? 'abs' : nm](a[0]); if (nm === 'round') r = a[0] < 0 ? -Math.round(-a[0]) : Math.round(a[0]); return r; }); });
+      def('lround lroundf llround llroundf', 'long', (a) => (a[0] < 0 ? -Math.round(-a[0]) : Math.round(a[0])) | 0); def('lrint lrintf rint rintf nearbyint', 'double', (a) => { const r = Math.round(a[0]); return Math.abs(a[0] % 1) === 0.5 && r % 2 ? r - 1 : r; });
+      def('fminf', 'double', (a) => Math.min(a[0], a[1])); def('fmaxf', 'double', (a) => Math.max(a[0], a[1])); def('copysign copysignf', 'double', (a) => Math.abs(a[0]) * (a[1] < 0 || Object.is(a[1], -0) ? -1 : 1)); def('fdim', 'double', (a) => Math.max(a[0] - a[1], 0)); def('fma', 'double', (a) => a[0] * a[1] + a[2]); def('expm1', 'double', (a) => Math.expm1(a[0])); def('log1p', 'double', (a) => Math.log1p(a[0])); def('asinh', 'double', (a) => Math.asinh(a[0])); def('acosh', 'double', (a) => Math.acosh(a[0])); def('atanh', 'double', (a) => Math.atanh(a[0]));
       def('pow powf', 'double', (a) => Math.pow(a[0], a[1])); def('atan2 atan2f', 'double', (a) => Math.atan2(a[0], a[1])); def('fmod fmodf', 'double', (a) => a[0] % a[1]); def('hypot', 'double', (a) => Math.hypot(a[0], a[1]));
       def('radians', 'double', (a) => (a[0] * Math.PI) / 180); def('degrees', 'double', (a) => (a[0] * 180) / Math.PI);
       def('isnan', 'bool', (a) => (a[0] !== a[0] ? 1 : 0)); def('isinf', 'bool', (a) => (Math.abs(a[0]) === Infinity ? 1 : 0));
