@@ -1710,7 +1710,7 @@ class Component extends DCLogic {
     if (!pn0 || pn0.length < 4) {
       /* 零件庫沒有腳位名稱：用同系列有標名稱的零件所用的排列（VCC GND SCL SDA…） */
       const DEF = [[/BMP280|BME280/, ['VCC', 'GND', 'SCL', 'SDA']], [/BH1750/, ['VCC', 'GND', 'SCL', 'SDA', 'ADDR']], [/INA219/, ['VCC', 'GND', 'SCL', 'SDA', 'VIN+', 'VIN−']],
-        [/MPU6050/, ['VCC', 'GND', 'SCL', 'SDA', 'XDA', 'XCL', 'AD0', 'INT']], [/SHT31/, ['VCC', 'GND', 'SCL', 'SDA']], [/VL53L0X/, ['VIN', 'GND', 'SCL', 'SDA', 'GPIO1', 'XSHUT']]];
+        [/MPU6050/, ['VCC', 'GND', 'SCL', 'SDA', 'XDA', 'XCL', 'AD0', 'INT']], [/SHT3[015]|SHT4[015]/, ['VCC', 'GND', 'SCL', 'SDA']], [/VL53L0X/, ['VIN', 'GND', 'SCL', 'SDA', 'GPIO1', 'XSHUT']]];
       const d = DEF.find(x => x[0].test(z)); if (!d) return null; pn0 = d[1]; guess = true;
     }
     const pl = pn0.slice(), vcc = ixr(pl, /^(VCC|VIN|VDD)$/), gnd = ixr(pl, /^GND$/), sda = ixr(pl, /^SDA$/), scl = ixr(pl, /^SCL$/);
@@ -1736,9 +1736,14 @@ class Component extends DCLogic {
       return Object.assign(B, { t: 'mpu', nm: 'MPU6050', ad, vmin: 3, vmax: 5.5, vburn: 6,
         lv: { lab: '傾角 roll（繞 X 軸）', min: -90, max: 90, def: 0, unit: '°' }, lv2: { lab: '傾角 pitch（繞 Y 軸）', min: -90, max: 90, def: 0, unit: '°' }, lv3: { lab: 'Z 軸轉速', min: -250, max: 250, def: 0, unit: '°/s' } });
     }
-    if (/SHT31/.test(z)) {
+    if (/SHT4[015]/.test(z)) {
+      /* SHT4x（Sensirion 資料手冊）：位址 0x44、命令 0xFD、T = −45 + 175 × S/65535、RH = −6 + 125 × S/65535；裸晶片供電 1.08～3.6 V，模組板上有穩壓才能接 5 V */
+      const bare = pl.some((x) => /^VCC$/.test(x)); const nm = (/SHT4[015]/.exec(z) || ['SHT4x'])[0];
+      return Object.assign(B, { t: 'sht', nm, v4: true, ad: -1, rst: -1, vmin: bare ? 1.08 : 2.4, vmax: bare ? 3.6 : 5.5, vburn: 6, lv: { lab: '溫度', min: -40, max: 125, def: 25, unit: '°C' }, lv2: { lab: '濕度', min: 0, max: 100, def: 50, unit: '%' } });
+    }
+    if (/SHT3[015]/.test(z)) {
       const ad = ixr(pl, /^ADR$/), rst = ixr(pl, /^RST$/); if (ad >= 0) B.pd.push(ad); if (rst >= 0) B.pu.push(rst);
-      return Object.assign(B, { t: 'sht', nm: 'SHT31', ad, rst, vmin: 2.4, vmax: 5.5, vburn: 6, lv: { lab: '溫度', min: -40, max: 125, def: 25, unit: '°C' }, lv2: { lab: '濕度', min: 0, max: 100, def: 50, unit: '%' } });
+      return Object.assign(B, { t: 'sht', nm: (/SHT3[015]/.exec(z) || ['SHT31'])[0], ad, rst, vmin: 2.4, vmax: 5.5, vburn: 6, lv: { lab: '溫度', min: -40, max: 125, def: 25, unit: '°C' }, lv2: { lab: '濕度', min: 0, max: 100, def: 50, unit: '%' } });
     }
     if (/VL53L0X/.test(z)) {
       const xs = ixr(pl, /^XSHUT$/); if (xs >= 0) B.pu.push(xs);
@@ -2190,7 +2195,7 @@ class Component extends DCLogic {
     if (sp.t === 'bh') return 'I2C 位址 ' + ad + '（ADDR 低 = 0x23，高 = 0x5C）· ' + v.lux + ' lx' + warn + gs + ' · 裸晶片只能 2.4～3.6 V，市售 GY-30/GY-302 模組內有穩壓器才能接 5 V';
     if (sp.t === 'ina') return 'I2C 位址 0x40 · 匯流排電壓 ' + (v.vbus || 0).toFixed(2) + ' V · 分流電壓 ' + ((v.vsh || 0) * 1000).toFixed(2) + ' mV → 電流約 ' + ((v.vsh || 0) / .1 * 1000).toFixed(1) + ' mA（0.1 Ω 分流電阻串在 VIN+ 與 VIN− 之間，電流由 VIN+ 流向 VIN−）' + gs;
     if (sp.t === 'mpu') return 'I2C 位址 ' + ad + '（AD0 低 = 0x68，高 = 0x69）· roll ' + v.roll + '° · pitch ' + v.pitch + '° · Z 轉速 ' + v.gz + ' °/s' + ((sn.st && sn.st.reg && (sn.st.reg[0x6B] & 0x40) === 0) ? '' : ' · 睡眠中：上電預設是睡眠，要把 PWR_MGMT_1(0x6B) 寫 0 或呼叫 initialize() 才會有資料') + warn + gs;
-    if (sp.t === 'sht') return 'I2C 位址 ' + ad + '（ADR 低 = 0x44，高 = 0x45）· ' + v.t + ' °C · ' + v.h + ' %RH' + warn + gs;
+    if (sp.t === 'sht') return 'I2C 位址 ' + ad + (sp.v4 ? '（固定 0x44）· ' : '（ADR 低 = 0x44，高 = 0x45）· ') + v.t + ' °C · ' + v.h + ' %RH' + warn + gs;
     if (sp.t === 'rtc') { const st2 = sn.st || {}, d = sn.rtcNow ? new Date(sn.rtcNow()) : null, p2 = (n) => String(n).padStart(2, '0'); return 'I2C 位址 0x68 · 時間 ' + (d ? d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()) + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ':' + p2(d.getUTCSeconds()) : '--') + (sp.ds3231 ? ' · 溫度 ' + v.temp + ' °C · ' + ((st2.regs && (st2.regs[0x0F] & 0x80)) ? '振盪器停止旗標（OSF）= 1，程式要 adjust() 設時間' : '時間已設定') : (sn.rtcHalted && sn.rtcHalted() ? ' · 時鐘停止中（CH = 1），要寫入時間才會開始走' : ' · 走時中')) + ' · 模擬器每次重新執行等於重新通電，沒有電池備份所以時間會回到 2000-01-01（程式要重新 adjust）· 只支援 24 小時制' + warn + gs; }
     if (sp.t === 'ads') { const a = v.a || [0, 0, 0, 0]; return 'I2C 位址 ' + ad + '（ADDR 接 GND = 0x48、VDD = 0x49、SDA = 0x4A、SCL = 0x4B）· ' + sp.bits + ' 位元 · A0 ' + a[0].toFixed(3) + ' V · A1 ' + a[1].toFixed(3) + ' V · A2 ' + a[2].toFixed(3) + ' V · A3 ' + a[3].toFixed(3) + ' V（相對 GND）· ALERT/RDY 腳沒有模擬，比較器不動作' + warn + gs; }
     if (sp.t === 'pca') { const rg = sn.st && sn.st.regs; if (!rg || !sn.pcaDuty) return 'I2C 位址 0x40（模組上的位址跳線沒有模擬）· 尚未設定'; const act = []; for (let i = 0; i < 16; i++) { const d = sn.pcaDuty(i); if (d > 0) act.push('CH' + i + ' ' + Math.round(d * 100) + '%'); } return 'I2C 位址 0x40（模組上的位址跳線沒有模擬）· PWM 頻率 ' + sn.pcaFreq().toFixed(1) + ' Hz · ' + (sn.pcaOff ? ((rg[0] & 0x10) ? '睡眠中（MODE1 SLEEP = 1，輸出關閉）' : 'OE 接高電位，輸出全關') : (act.length ? '輸出：' + act.join('、') : '所有通道目前輸出 0')) + ' · 輸出電壓 = VCC × 工作比（平均值）；V+ 腳只是伺服電源端，沒有負載模擬' + warn + gs; }
@@ -2527,6 +2532,13 @@ class Component extends DCLogic {
       readBoth: (s, a) => { const d = s.ok && devAt(s.addr, 'sht'); put(a[0], d ? d.v.t : NaN); put(a[1], d ? d.v.h : NaN); return d ? 1 : 0; },
       heater: () => { }, isHeaterEnabled: () => 0, reset: () => { }, readStatus: () => 0
     }, r: { begin: 'bool', readTemperature: 'float', readHumidity: 'float', readBoth: 'bool', isHeaterEnabled: 'bool', readStatus: 'int' } };
+    /* ---- SHT4x（Adafruit_SHT4x：getEvent(&humidity, &temp)） ---- */
+    libs.Adafruit_SHT4x = { ctor: () => ({ __lib: 'Adafruit_SHT4x', ok: false, prec: 0, heat: 0 }), m: {
+      begin: (s, a, t, ln) => { need(ln); s.ok = !!devAt(0x44, 'sht'); return s.ok ? 1 : 0; },
+      getEvent: (s, a) => { const d = s.ok && devAt(0x44, 'sht'); if (!d) return 0; const set = (o, k, x) => { const t = o && o.a !== undefined && o.i !== undefined ? o.a[o.i] : o; if (t && typeof t === 'object') t[k] = x; }; set(a[0], 'relative_humidity', Math.max(0, Math.min(100, d.v.h))); set(a[1], 'temperature', d.v.t); return 1; },
+      setPrecision: (s, a) => { s.prec = a[0] | 0; }, getPrecision: (s) => s.prec, setHeater: (s, a) => { s.heat = a[0] | 0; }, getHeater: (s) => s.heat, readSerial: () => 0
+    }, r: { begin: 'bool', getEvent: 'bool', getPrecision: 'int', getHeater: 'int', readSerial: 'ulong' } };
+    Object.assign(dconsts, { SHT4X_HIGH_PRECISION: 0, SHT4X_MED_PRECISION: 1, SHT4X_LOW_PRECISION: 2, SHT4X_NO_HEATER: 0, SHT4X_HIGH_HEATER_1S: 1, SHT4X_HIGH_HEATER_100MS: 2, SHT4X_MED_HEATER_1S: 3, SHT4X_MED_HEATER_100MS: 4, SHT4X_LOW_HEATER_1S: 5, SHT4X_LOW_HEATER_100MS: 6 });
     /* ---- VL53L0X（Pololu） ---- */
     libs.VL53L0X = { ctor: () => ({ __lib: 'VL53L0X', addr: 0x29, ok: false, to: 0 }), m: {
       init: (s, a, t, ln) => { need(ln); s.ok = !!devAt(s.addr, 'tof'); return s.ok ? 1 : 0; },
