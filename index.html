@@ -601,6 +601,9 @@ class Component extends DCLogic {
     if (/^(IR 接收 VS1838B|IR 接收 TSOP4838)$/.test(z)) return { kind: 'IRRX', pins: ['OUT', 'GND', 'VCC'], ix: { out: 0, gnd: 1, vcc: 2 } };
     if (/^(IR 接收模組 KY-022|紅外線接收模組)$/.test(z)) return { kind: 'IRRX', pins: ['S', '+', '−'], ix: { out: 0, vcc: 1, gnd: 2 } };
     if (/^IR 遙控器/.test(z)) { const n44 = /44/.test(z); return { kind: 'IRTX', pins: [], n44, lv: { lab: '按鍵（0 = 沒按）', min: 0, max: n44 ? 44 : 21, def: 0, unit: ' 號' } }; }
+    // ---- 旋轉編碼器模組 KY-040（CLK／DT／SW／+／GND；模組上 CLK、DT、SW 各有 10 kΩ 上拉到 +）與只有 A、B、C 三腳的裸編碼器 ----
+    if (/^(旋轉編碼器 KY-040|旋轉編碼器 模組 5 腳)$/.test(z)) return { kind: 'ENC', pins: ['CLK', 'DT', 'SW', '+', 'GND'], r: { clk: 0, dt: 1, sw: 2, vcc: 3, gnd: 4 }, tog: true, lv: { lab: '旋鈕位置（每 1 格 = 轉一個刻度）', min: 0, max: 100, def: 50, unit: ' 格' } };
+    if (/^磁編碼 EC11 旋轉編碼器 模組$/.test(z)) return { kind: 'ENC', bare: true, pins: ['A', 'B', 'C'], r: { clk: 0, dt: 1, sw: -1, vcc: -1, gnd: 2 }, lv: { lab: '旋鈕位置（每 1 格 = 轉一個刻度）', min: 0, max: 100, def: 50, unit: ' 格' } };
     // ---- 電阻類 ----
     if (cat === '電阻、電容、電感') {
       if (has(/^(電阻 1\/4W|金屬膜電阻|大功率電阻)$/)) return { kind: 'R', pins: ['1', '2'] };
@@ -761,6 +764,26 @@ class Component extends DCLogic {
   }
   fmtCap(c) { if (c >= 1) return +c.toFixed(2) + ' F'; if (c >= 1e-3) return +(c * 1e3).toFixed(2) + ' mF'; if (c >= 1e-6) return +(c * 1e6).toFixed(2) + ' µF'; if (c >= 1e-9) return +(c * 1e9).toFixed(2) + ' nF'; return +(c * 1e12).toFixed(2) + ' pF'; }
   parseCap(t) { const m = /^\s*([\d.]+)\s*(p|n|u|µ|μ|m)?\s*f?\s*$/i.exec(String(t)); if (!m) return NaN; const k = { p: 1e-12, n: 1e-9, u: 1e-6, 'µ': 1e-6, 'μ': 1e-6, m: 1e-3 }[(m[2] || '').toLowerCase()] || 1; return parseFloat(m[1]) * k; }
+  /* 旋轉編碼器的兩相狀態：順時針 = CLK 先變低、DT 再變低、CLK 先回高、DT 再回高（資料手冊／Wokwi 文件的說法） */
+  encState(o) {
+    const e = this._enc && this._enc[o.id]; if (!e || !e.i) return { clk: 1, dt: 1 };
+    const cw = [[1, 1], [0, 1], [0, 0], [1, 0], [1, 1]], ccw = [[1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]; const q = (e.dir > 0 ? cw : ccw)[e.i];
+    return { clk: q[0], dt: q[1] };
+  }
+  encTick(dt) {
+    const s = this.S(); if (!s.running) { this._enc = null; return false; }
+    this._enc = this._enc || {}; let ch = false;
+    s.placed.forEach((o) => {
+      if (o.k === 'b') return; const nm = (this.img(o).z || ''); if (!/編碼器/.test(nm)) return;
+      const ki = this.kindOf(o); if (!ki || ki.kind !== 'ENC') return;
+      const tg = Math.round(this.partLv(o, ki)); let e = this._enc[o.id]; if (!e) e = this._enc[o.id] = { cur: tg, i: 0, dir: 1, t: 0 };
+      if (e.cur === tg && !e.i) return;
+      /* 每次（40 ms）只走一個相位，這樣 MCU 每次取樣都看得到每個邊緣 */
+      if (!e.i) { e.dir = tg > e.cur ? 1 : -1; e.i = 1; } else if (e.i < 4) e.i++; else { e.i = 0; e.cur += e.dir; }
+      ch = true;
+    });
+    return ch;
+  }
   partLv(o, ki) { const L = ki.lv || { min: 0, max: 100, def: 50 }; const v = o.lv === undefined || o.lv === null ? L.def : +o.lv; return Math.max(L.min, Math.min(L.max, isNaN(v) ? L.def : v)); }
   partLv2(o, ki) { const L = ki.lv2 || { min: 0, max: 100, def: 50 }; const v = o.lv2 === undefined || o.lv2 === null ? L.def : +o.lv2; return Math.max(L.min, Math.min(L.max, isNaN(v) ? L.def : v)); }
   partLv3(o, ki) { const L = ki.lv3 || { min: 0, max: 100, def: 50 }; const v = o.lv3 === undefined || o.lv3 === null ? L.def : +o.lv3; return Math.max(L.min, Math.min(L.max, isNaN(v) ? L.def : v)); }
@@ -772,6 +795,11 @@ class Component extends DCLogic {
     const vcc = (i, g) => (mv[o.id] || 0);
     const K = ki.kind;
     if (K === 'R') E.push({ t: 'R', a: P(0), b: P(1), r: Math.max(.01, o.val || 1000), id, nm, o });
+    else if (K === 'ENC') {
+      const r = ki.r, st = this.encState(o); const sw = (a, b, nm2) => E.push({ t: 'R', a: P(a), b: P(b), r: 10, id: id + nm2, nm, o });
+      if (!ki.bare) { if (!run) return; [r.clk, r.dt, r.sw].forEach((x, n) => E.push({ t: 'R', a: P(x), b: P(r.vcc), r: 10000, id: id + 'u' + n, nm, o })); E.push({ t: 'R', a: P(r.vcc), b: P(r.gnd), r: 100000, id: id + 'p', nm, o }); }
+      if (!st.clk) sw(r.clk, r.gnd, 'a'); if (!st.dt) sw(r.dt, r.gnd, 'b'); if (!ki.bare && o.on) sw(r.sw, r.gnd, 'c');
+    }
     else if (K === 'IRRX') { const ix = ki.ix; E.push({ t: 'R', a: P(ix.out), b: P(ix.vcc), r: 30000, id: id + 'u', nm, o }); E.push({ t: 'R', a: P(ix.vcc), b: P(ix.gnd), r: 12500, id: id + 's', nm, o }); }
     else if (K === 'POT') { const R = Math.max(1, o.val || 10000), p = this.partLv(o, ki) / 100; E.push({ t: 'R', a: P(0), b: P(1), r: Math.max(.5, R * p), id: id + 'a', nm, o }); E.push({ t: 'R', a: P(1), b: P(2), r: Math.max(.5, R * (1 - p)), id: id + 'b', nm, o }); }
     else if (K === 'SENR') { const l = this.partLv(o, ki); const R = ki.sens === 'ldr' ? 1e6 * Math.pow(1e-3, l / 100) : 10000 * Math.exp(3950 * (1 / (l + 273.15) - 1 / 298.15)); E.push({ t: 'R', a: P(0), b: P(1), r: Math.max(1, R), id, nm, o }); }
@@ -1072,6 +1100,7 @@ class Component extends DCLogic {
     if (SIM.burnt[id]) return '燒掉了';
     const lv = k.lv ? this.partLv(o, k) : 0, ls = k.lv ? (k.lv.lab + ' ' + lv + k.lv.unit) : '';
     switch (k.kind) {
+      case 'ENC': { const r = k.r; if (!k.bare) { const pw = A(r.vcc) - A(r.gnd); if (pw < 2.5) return '沒電：+ 腳要接 3.3～5 V、GND 接地（目前 ' + pw.toFixed(1) + ' V）'; } const st = this.encState(o); return '旋鈕位置 ' + this.partLv(o, k) + ' 格（順時針 = 數字變大）· CLK ' + (st.clk ? '高' : '低') + '、DT ' + (st.dt ? '高' : '低') + (!k.bare ? ' · 按鍵 ' + (o.on ? '按下（SW 接地）' : '放開') : '') + ' · 轉一格約 160 ms（每 40 ms 走一個相位，程式要在這段時間內讀到）'; }
       case 'IRTX': { const kn = this.partLv(o, k); return kn > 0 ? '按下：' + this.irKeyName(kn, k.n44) + (k.n44 ? '（模擬器自訂編碼，不是實體 44 鍵遙控器的真實碼）' : '（NEC 位址 0x00，指令 0x' + this.irCode(kn, k.n44).cmd.toString(16).toUpperCase().padStart(2, '0') + '）') : '沒有按鍵被按下（拉滑桿選按鍵；要再按同一鍵，先拉回 0）'; }
       case 'IRRX': { const pw = A(k.ix.vcc) - A(k.ix.gnd); return pw < 2.5 ? '沒電（VCC 要 2.5–5.5 V）' : pw > 5.5 ? '電壓太高（超過 5.5 V）' : '有電，等待遙控器訊號 · 輸出 ' + (A(k.ix.out) - A(k.ix.gnd)).toFixed(2) + ' V（平常是高電位）'; }
       case 'KPAD': { const dn = [this.partLv(o, k), this.partLv2(o, k)].filter((n) => n > 0); return dn.length ? '按下：' + dn.map((n) => '「' + k.labels[n - 1] + '」').join(' + ') : '沒有按鍵被按下 · ' + k.rows + ' 列 × ' + k.cols + ' 行 · 建議用 Keypad 函式庫；自己掃描時換列後要等 50 ms 以上（電路每 40 ms 更新一次）'; }
@@ -2636,7 +2665,7 @@ class Component extends DCLogic {
       { const R0 = this._mr && this._mr.base; if (R0) { R0.us = []; R0.mots = []; } }
       s.placed.forEach(o => {
         const ki = kinds[o.id]; if (!ki) return; const A = (i) => 'A:' + o.id + ':' + i;
-        if (ki.kind === 'AMOD' || ki.kind === 'JOY' || ki.kind === 'AACC' || ki.kind === 'SHARP') this._mv[o.id] = vOf(A(ki.r.vcc)) - vOf(A(ki.r.gnd));
+        if (ki.kind === 'AMOD' || ki.kind === 'JOY' || (ki.kind === 'ENC' && !ki.bare) || ki.kind === 'AACC' || ki.kind === 'SHARP') this._mv[o.id] = vOf(A(ki.r.vcc)) - vOf(A(ki.r.gnd));
         else if (ki.kind === 'TSENS') this._mv[o.id] = vOf(A(0)) - vOf(A(2));
         else if (ki.kind === 'DSP' || ki.kind === 'IC' || ki.kind === 'SEN') this.partSense(o, ki, s, f, vOf, A, burnt);
         else if (ki.kind === 'ULTRA' || ki.kind === 'DHT' || ki.kind === 'NEOP' || ki.kind === 'ULNB' || ki.kind === 'HBR' || ki.kind === 'STEPD' || ki.kind === 'STEPM' || ki.kind === 'STEPB' || ki.kind === 'KPAD' || ki.kind === 'IRRX' || ki.kind === 'IRTX') this.partSense(o, ki, s, f, vOf, A, burnt);
@@ -6417,7 +6446,7 @@ class Component extends DCLogic {
     }, 300);
     this._iv = setInterval(() => { if (this.S().running) this.forceUpdate(); }, 500);
     this._cm = setInterval(() => { const c = this.pcamEl && this.pcamEl.current; if (c && window.ESPFX && window.ESPFX.piCam && !c._fx) { const o = this.S().placed.find(q => q.id === this.S().piOpen); c._fx = window.ESPFX.piCam(c, () => ({ on: !!o && this.piPhase(o) === 'on' && this.piHasCam(this.S()) })); this._stops.push(c._fx); } }, 400);
-    this._pv = setInterval(() => { try { this.piTick(); } catch (e) { /* keep UI alive */ } try { const nw = performance.now(), dt = Math.min(.2, (nw - (this._mt0 || nw)) / 1000); this._mt0 = nw; if (this.mcuTick(dt)) this.forceUpdate(); } catch (e) { /* keep UI alive */ } }, 40);
+    this._pv = setInterval(() => { try { this.piTick(); } catch (e) { /* keep UI alive */ } try { if (this.encTick(Math.min(.2, (performance.now() - (this._et0 || performance.now())) / 1000 || 0.01) ) | 0) this.forceUpdate(); this._et0 = performance.now(); } catch (e) { /* keep UI alive */ } try { const nw = performance.now(), dt = Math.min(.2, (nw - (this._mt0 || nw)) / 1000); this._mt0 = nw; if (this.mcuTick(dt)) this.forceUpdate(); } catch (e) { /* keep UI alive */ } }, 40);
   }
   componentWillUnmount() { window.removeEventListener('resize', this._rz); clearInterval(this._as); clearInterval(this._sv); try { this.projSave(false); } catch (e) { /* 略過 */ } document.removeEventListener('mousemove', this._dmv); document.removeEventListener('mouseup', this._dup); clearInterval(this._iv); clearInterval(this._fxw); clearInterval(this._pv); clearInterval(this._cm); this._stops.forEach(x => x && x.stop && x.stop()); }
   /* ---------- render ---------- */
