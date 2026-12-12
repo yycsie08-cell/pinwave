@@ -657,6 +657,8 @@ class Component extends DCLogic {
       if (has(/^LED 模組 2 腳/)) return { kind: 'LEDM', pins: ['+', '−'], ci: 0, two: 1 };
       if (!/^(WS2812|NeoPixel|SK6812|WS2813|WS2815|TM1637 四位顯示|點矩陣 MAX7219)/.test(z)) return null;
     }
+    // ---- 五向導航按鍵：上／下／左／右／中間 各自接到 COM，按下時導通（純開關，無上拉電阻）----
+    if (z === '五向導航按鍵模組') return { kind: 'KPAD', pins: ['UP', 'DWN', 'LFT', 'RHT', 'MID', 'COM'], keys: [[0, 5], [1, 5], [2, 5], [3, 5], [4, 5]], labels: '上下左右中', rows: 0, cols: 0, lv: { lab: '按下的方向（0 = 沒按；1 上、2 下、3 左、4 右、5 中間）', min: 0, max: 5, def: 0, unit: ' 號' }, lv2: { lab: '同時按下的第二個方向（0 = 沒有）', min: 0, max: 5, def: 0, unit: ' 號' } };
     // ---- 矩陣／薄膜鍵盤（行列掃描；用滑桿指定按下哪個鍵）----
     { const kp = /^(矩陣鍵盤|薄膜鍵盤) (\d)×(\d)$/.exec(z); if (kp) {
       const T = { '矩陣鍵盤 3×4': [4, 3], '矩陣鍵盤 4×4': [4, 4], '矩陣鍵盤 2×2': [2, 2], '薄膜鍵盤 4×4': [4, 4], '薄膜鍵盤 3×4': [4, 3], '薄膜鍵盤 1×4': [1, 4] }[z];
@@ -1107,7 +1109,7 @@ class Component extends DCLogic {
       case 'ENC': { const r = k.r; if (!k.bare) { const pw = A(r.vcc) - A(r.gnd); if (pw < 2.5) return '沒電：+ 腳要接 3.3～5 V、GND 接地（目前 ' + pw.toFixed(1) + ' V）'; } const st = this.encState(o); return '旋鈕位置 ' + this.partLv(o, k) + ' 格（順時針 = 數字變大）· CLK ' + (st.clk ? '高' : '低') + '、DT ' + (st.dt ? '高' : '低') + (!k.bare ? ' · 按鍵 ' + (o.on ? '按下（SW 接地）' : '放開') : '') + ' · 轉一格約 160 ms（每 40 ms 走一個相位，程式要在這段時間內讀到）'; }
       case 'IRTX': { const kn = this.partLv(o, k); return kn > 0 ? '按下：' + this.irKeyName(kn, k.n44) + (k.n44 ? '（模擬器自訂編碼，不是實體 44 鍵遙控器的真實碼）' : '（NEC 位址 0x00，指令 0x' + this.irCode(kn, k.n44).cmd.toString(16).toUpperCase().padStart(2, '0') + '）') : '沒有按鍵被按下（拉滑桿選按鍵；要再按同一鍵，先拉回 0）'; }
       case 'IRRX': { const pw = A(k.ix.vcc) - A(k.ix.gnd); return pw < 2.5 ? '沒電（VCC 要 2.5–5.5 V）' : pw > 5.5 ? '電壓太高（超過 5.5 V）' : '有電，等待遙控器訊號 · 輸出 ' + (A(k.ix.out) - A(k.ix.gnd)).toFixed(2) + ' V（平常是高電位）'; }
-      case 'KPAD': { const dn = [this.partLv(o, k), this.partLv2(o, k)].filter((n) => n > 0); return dn.length ? '按下：' + dn.map((n) => '「' + k.labels[n - 1] + '」').join(' + ') : '沒有按鍵被按下 · ' + k.rows + ' 列 × ' + k.cols + ' 行 · 建議用 Keypad 函式庫；自己掃描時換列後要等 50 ms 以上（電路每 40 ms 更新一次）'; }
+      case 'KPAD': { const dn = [this.partLv(o, k), this.partLv2(o, k)].filter((n) => n > 0); return dn.length ? '按下：' + dn.map((n) => '「' + k.labels[n - 1] + '」').join(' + ') : (k.rows ? '沒有按鍵被按下 · ' + k.rows + ' 列 × ' + k.cols + ' 行 · 建議用 Keypad 函式庫；自己掃描時換列後要等 50 ms 以上（電路每 40 ms 更新一次）' : '沒有按鍵被按下（各方向按下時接到 COM；INPUT_PULLUP 讀到 LOW = 按下）'); }
       case 'POT': return ls + ' · 1→W ' + (A(0) - A(1)).toFixed(2) + ' V · W→2 ' + (A(1) - A(2)).toFixed(2) + ' V';
       case 'SENR': { const R = (SIM.cur[id] ? Math.abs(d / SIM.cur[id]) : 0); return ls + (R ? ' · 電阻約 ' + this.fmtOhm(Math.round(R)) : ''); }
       case 'CAP': return '電容 ' + this.fmtCap(o.cap || 1e-7) + ' · 目前跨壓 ' + (((this._cv || {})[o.id]) || 0).toFixed(2) + ' V' + (SIM.burnt[id] ? '' : '');
@@ -2527,7 +2529,8 @@ class Component extends DCLogic {
     if (/電源供應器/.test(z)) return { kind: 'PSU', pins: ['+', '−'] };
     if (cat === '電源' && /^(18650 鋰電池|AA 電池|AA ×4 電池盒|鈕扣電池 CR2032|鋰聚合物電池|9V 電池)$/.test(z)) return { kind: 'BAT', pins: ['+', '−'] };
     if (cat === 'LED 與發光' && /^LED (紅|綠|黃|藍|白|橘)$/.test(z)) return { kind: 'LED', pins: ['+ 長腳', '− 短腳'] };
-    if (cat === '按鈕與開關' && /^(輕觸開關 12mm|輕觸開關 6mm 2 腳|街機按鈕|金屬按鈕|帶燈按鈕|蘑菇頭按鈕)/.test(z)) return { kind: 'SW', pins: ['1', '2'], latch: false };
+    if (cat === '按鈕與開關' && /^(輕觸開關 12mm|輕觸開關 6mm 2 腳|街機按鈕|金屬按鈕|帶燈按鈕|蘑菇頭按鈕|按鈕模組 2 腳（直插板）|MX 軸座 按鍵模組|薄膜按鍵模組 1 鍵)/.test(z)) return { kind: 'SW', pins: ['1', '2'], latch: false };
+    if (cat === '按鈕與開關' && z === '緊急停止按鈕模組') return { kind: 'ESTOP', pins: ['NC', 'COM', 'NO'], latch: true };
     if (cat === '按鈕與開關' && /^(撥動開關 SPST|滑動開關 SPST|船型開關|自鎖按鈕|迷你撥動開關)/.test(z)) return { kind: 'SW', pins: ['1', '2'], latch: true };
     if (/^有源蜂鳴器 (5V|12mm|9mm|貼片)/.test(z) && !/模組/.test(z)) return { kind: 'BUZ', pins: ['+', '−'] };
     return this.partKind(o, it, z, cat);
@@ -2658,6 +2661,7 @@ class Component extends DCLogic {
       else if (ki.kind === 'BAT') { if (run) E.push({ t: 'V', a, b, v: this.vClamp(o, 3), r: o.rin || .3, id, nm, o }); }
       else if (ki.kind === 'PSU') { if (run) E.push({ t: 'V', a, b, v: this.vClamp(o, 5), r: .1, id, nm, o }); }
       else if (ki.kind === 'SW') { const closed = ki.latch ? !!o.on : s.press === o.id; if (closed) E.push({ t: 'R', a, b, r: .05, id, nm, o }); }
+      else if (ki.kind === 'ESTOP') { const c = 'A:' + o.id + ':1'; E.push({ t: 'R', a: c, b: 'A:' + o.id + (o.on ? ':2' : ':0'), r: .05, id, nm, o }); }
       else if (ki.kind === 'BUZ') E.push({ t: 'R', a, b, r: 150, id, nm, o });
       else this.partPush(o, ki, E, { run, LEDS, dt: _dt, burnt });
     });
@@ -6645,6 +6649,7 @@ class Component extends DCLogic {
       if (k.kind === 'R') return d.toFixed(2) + ' V · ' + ma(I) + ' · ' + (d * I * 1000).toFixed(1) + ' mW';
       if (k.kind === 'LED') return I > .0005 ? '亮著 · ' + ma(I) : '熄滅 · ' + d.toFixed(2) + ' V';
       if (k.kind === 'PSU' || k.kind === 'BAT') return '輸出 ' + (+this.vClamp(o, k.kind === 'PSU' ? 5 : 3).toFixed(2)) + ' V · 電流 ' + ma(I);
+      if (k.kind === 'ESTOP') return o.on ? '已按下（鎖住）· COM–NO 導通、COM–NC 斷開' : '未按下 · COM–NC 導通、COM–NO 斷開';
       if (k.kind === 'SW') return (k.latch ? o.on : s.press === o.id) ? '導通（按下）' : '斷開';
       if (k.kind === 'BUZ') return d > 2.5 ? '發聲中 · ' + d.toFixed(1) + ' V' : '沒聲音 · ' + d.toFixed(1) + ' V';
       return this.partInfo(o, k, SIM, s, ma);
