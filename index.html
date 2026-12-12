@@ -1144,7 +1144,7 @@ class Component extends DCLogic {
         if (sp.t === 'tm' || sp.t === 'mx') { if (!sn.on) return '沒電：VCC 要接 ' + (sp.t === 'mx' ? '5 V（資料手冊 4.0～5.5 V）' : '5 V（模組多半 3.3～5 V 都能動）') + '、GND 接地（目前 ' + (pw || 0).toFixed(1) + ' V）'; if (sp.t === 'tm') return sn.dv ? '亮度 ' + sn.dv.br + '/7' + (sn.dv.on ? '' : '（關閉）') : '程式還沒送資料給它（TM1637Display 的 setSegments／showNumberDec）'; return sn.dv ? (sn.dv.sd ? '還在省電模式：要呼叫 lc.shutdown(0, false) 才會亮' : '亮度 ' + sn.dv.inten + '/15') : '程式還沒初始化它（LedControl）'; }
         if (!sn.on) { if (sp.t === 'lcd') { if (pw < 4.5) return '沒電：VDD 要接 5 V、VSS 接 GND（目前 ' + (pw || 0).toFixed(1) + ' V）· HD44780 在 3.3 V 通常看不清楚'; if (sn.rwHigh) return 'RW 腳要接 GND（只寫入不讀取）'; } return '沒電：VCC 要接 ' + (sp.dev === 'lcd' ? '5 V' : '3.3 V 或 5 V') + '、GND 接地（目前 ' + (pw || 0).toFixed(1) + ' V）'; }
         if (sp.t === 'lcd') return (sn.vis ? '' : '看不到字：V0（對比）電壓太高（' + sn.v0.toFixed(1) + ' V），要接 GND 或電位器中間腳 · ') + (sn.bl ? '背光亮' : '背光沒亮（A 接 5 V、K 接 GND）') + (sn.dv ? ' · 目前游標位置 ' + (sn.dv.ac & 127) : ' · 程式還沒初始化它（LiquidCrystal.begin）');
-        if (sp.t === 'tft') return sp.ctl + ' · ' + sp.w + '×' + sp.h + ' 像素（RGB565 彩色）' + (sn.dv ? ' · SPI 已接上程式' : ' · 程式還沒初始化它（init／begin），或 SCK／MOSI／DC／CS／RES 沒接對腳位（程式裡指定的腳位要和接線一樣）');
+        if (sp.t === 'tft') return sp.ctl + ' · ' + sp.w + '×' + sp.h + (sp.mono ? ' 像素（單色 OLED，SPI）' : ' 像素（RGB565 彩色）') + (sn.dv ? ' · SPI 已接上程式' : ' · 程式還沒初始化它（init／begin），或 SCK／MOSI／DC／CS／RES 沒接對腳位（程式裡指定的腳位要和接線一樣）');
         return (sp.dev === 'lcd' ? 'I2C 位址 0x' + sp.addr.toString(16).toUpperCase() + '（PCF8574 背板常見 0x27，另一種是 0x3F）' : 'I2C 位址 0x' + sp.addr.toString(16).toUpperCase() + ' · ' + sp.w + '×' + sp.h + ' 像素' + (sn.dv ? '' : ' · 程式還沒初始化它')); }
       case 'STEPM': { const a = this.stepAngle(o, k), sn = this._us && this._us[o.id]; return sn && sn.src ? '轉角 ' + (a || 0).toFixed(1) + '°（一圈 4096 個半步，減速比 1/64）' : '還沒有接到會驅動它的線路（用 ULN2003 步進驅動板，藍粉黃橙紅 5 條線都要接）'; }
       case 'STEPB': { const a = this.stepAngle(o, k), sn = this._us && this._us[o.id]; return sn && sn.src ? '轉角 ' + (a || 0).toFixed(1) + '°（每步 1.8°，一圈 200 步）' : '還沒有接到驅動器：A+ A− 接同一組輸出，B+ B− 接另一組'; }
@@ -1220,6 +1220,12 @@ class Component extends DCLogic {
         const f = (re) => pins.findIndex((n) => re.test(n)), gnd = f(/^GND$/), vcc = f(/^(VCC|VIN|3V3)$/), sck = f(/^(SCL|SCK|CLK)$/), mosi = f(/^(SDA|MOSI|DIN)$/), dc = f(/^(DC|A0|RS)$/);
         if (gnd < 0 || vcc < 0 || sck < 0 || mosi < 0 || dc < 0) return null;
         return { t: 'tft', ctl: tm[1], w: +tm[2], h: +tm[3], pins: pins.slice(), ix: { gnd, vcc, sck, mosi, dc, res: f(/^(RES|RESET|RST)$/), cs: f(/^CS$/), blk: f(/^(BLK|LED|BL)$/) }, nm: z.replace(/^TFT /, ''), vmin: 2.8 };
+      } }
+    /* ---- SPI 單色 OLED（SSD1306／SH1106／SSD1309，7 腳 GND VCC SCL SDA RES DC CS）：和 TFT 同一套 SPI 接線，畫面是 1 位元 ---- */
+    { const so = /^OLED ([\d.]+" )?(SSD1306|SH1106|SSD1309) .*(SPI|7 腳)|^OLED [\d.]+" SSD1309 \(SPI\)|^OLED SSD1309 [\d.]+" \(SPI\)/.exec(z);
+      if (so && !/I2C/.test(z) && pins.join() === 'GND,VCC,SCL,SDA,RES,DC,CS') {
+        const f = (re) => pins.findIndex((n) => re.test(n));
+        return { t: 'tft', mono: 1, dev: 'oled', ctl: /SH1106/.test(z) ? 'SH1106' : /SSD1309/.test(z) ? 'SSD1309' : 'SSD1306', w: 128, h: 64, pins: pins.slice(), ix: { gnd: f(/^GND$/), vcc: f(/^VCC$/), sck: f(/^SCL$/), mosi: f(/^SDA$/), dc: f(/^DC$/), res: f(/^RES$/), cs: f(/^CS$/), blk: -1 }, nm: z.replace(/^OLED /, ''), vmin: 2.8, vmax: 5.5 };
       } }
     const oled = /^(OLED (SSD1306|SH1106)|OLED [\d.]+" (SSD1306|SH1106)|SSD1306 OLED 0\.96)/.exec(z);
     if (oled && !/SPI|7 腳|透明|圓形/.test(z)) {
@@ -1368,7 +1374,8 @@ class Component extends DCLogic {
       if (L) { const q = this.dspLcdPix(L, true, sn.vis !== false); aux.bl = sn.bl !== false && L.bl ? 1 : 0; img = this.dspPng(q.W, q.H, q.px, aux.bl ? '#EAF0FF' : '#B8BFD4', aux.bl ? '#2B58E8' : '#3E4A66'); key = 'l' + (L.on ? 1 : 0) + q.W + this.dspHash(q.px) + aux.bl; }
     } else if (sp.t === 'tft') {
       const D = on && sn.dv ? sn.dv : null;
-      if (D) { img = this.dspPngC(D.w, D.h, D.fb, D.inv); key = 't' + D.w + this.dspHash(D.fb) + D.inv; }
+      if (D && sp.mono) { const fb = D.inv ? D.fb.map(v => v ^ 1) : D.fb; const fg = D.dim ? '#7FB5D8' : '#D9EEFF'; img = this.dspPng(D.w, D.h, D.on === false ? new Uint8Array(D.w * D.h) : fb, fg, '#000000'); key = 'om' + D.w + (D.on === false ? 'x' : this.dspHash(fb)) + D.dim; }
+      else if (D) { img = this.dspPngC(D.w, D.h, D.fb, D.inv); key = 't' + D.w + this.dspHash(D.fb) + D.inv; }
       else if (on) { img = this.dspPngC(2, 2, new Uint16Array(4).fill(0xDEFB), 0); key = 'tw'; }
     } else {
       const D = on && sn.dv ? sn.dv : null;
@@ -3974,26 +3981,37 @@ class Component extends DCLogic {
       write: (s, a) => { gtxt(s, a[0] & 255); return 1; },
       print: (s, a, t) => { const x = strOf(s, a, t); for (let i = 0; i < x.length; i++) gtxt(s, x.charCodeAt(i)); return x.length; },
       println: (s, a, t) => { const x = a.length ? strOf(s, a, t) : ''; for (let i = 0; i < x.length; i++) gtxt(s, x.charCodeAt(i)); gtxt(s, 10); return x.length + 2; },
-      invertDisplay: (s, a) => { const d = wfind(s.addr); if (d && d.dv) { d.dv.inv = a[0] ? 1 : 0; d.dv.ver++; } },
-      dim: (s, a) => { const d = wfind(s.addr); if (d && d.dv) { d.dv.dim = a[0] ? 1 : 0; d.dv.ver++; } },
-      ssd1306_command: (s, a) => { const d = wfind(s.addr); if (!d || !d.dv) return; const c = a[0] & 255; if (c === 0xAE) d.dv.on = false; else if (c === 0xAF) d.dv.on = true; else if (c === 0xA6) d.dv.inv = 0; else if (c === 0xA7) d.dv.inv = 1; d.dv.ver++; },
-      display: (s) => { const d = wfind(s.addr); if (!d) return; const dv = d.dv || (d.dv = { w: d.w, h: d.h, fb: new Uint8Array(d.w * d.h), inv: 0, dim: 0, on: true, ver: 0 }); dv.fb.fill(0); for (let y = 0; y < Math.min(s.h, dv.h); y++) for (let x = 0; x < Math.min(s.w, dv.w); x++) dv.fb[y * dv.w + x] = s.buf[y * s.w + x]; dv.ver++; R.dirty = 1; },
-      begin: (s, a, t, ln) => { if (!wbus.begun) wbegin(ln); let addr; if (s.sh) addr = a.length && a[0] > 0 ? a[0] : 0x3C; else addr = a.length > 1 && a[1] > 0 ? a[1] : 0x3C; s.addr = addr & 127; const d = wfind(s.addr); if (d) d.dv = { w: d.w, h: d.h, fb: new Uint8Array(d.w * d.h), inv: 0, dim: 0, on: true, ver: 0 }; return d ? 1 : 0; },
+      invertDisplay: (s, a) => { const d = odev(s); if (d && d.dv) { d.dv.inv = a[0] ? 1 : 0; d.dv.ver++; } },
+      dim: (s, a) => { const d = odev(s); if (d && d.dv) { d.dv.dim = a[0] ? 1 : 0; d.dv.ver++; } },
+      ssd1306_command: (s, a) => { const d = odev(s); if (!d || !d.dv) return; const c = a[0] & 255; if (c === 0xAE) d.dv.on = false; else if (c === 0xAF) d.dv.on = true; else if (c === 0xA6) d.dv.inv = 0; else if (c === 0xA7) d.dv.inv = 1; d.dv.ver++; },
+      display: (s) => { const d = odev(s); if (!d) return; const dv = d.dv || (d.dv = { w: d.w || d.sp.w, h: d.h || d.sp.h, fb: new Uint8Array((d.w || d.sp.w) * (d.h || d.sp.h)), inv: 0, dim: 0, on: true, ver: 0 }); dv.fb.fill(0); for (let y = 0; y < Math.min(s.h, dv.h); y++) for (let x = 0; x < Math.min(s.w, dv.w); x++) dv.fb[y * dv.w + x] = s.buf[y * s.w + x]; dv.ver++; R.dirty = 1; },
+      begin: (s, a, t, ln) => { if (s.spi) { const d = tftFind(s, ln, 1); s.dev = d; if (d) d.dv = { w: d.sp.w, h: d.sp.h, fb: new Uint8Array(d.sp.w * d.sp.h), inv: 0, dim: 0, on: true, ver: 0 }; return 1; } if (!wbus.begun) wbegin(ln); let addr; if (s.sh) addr = a.length && a[0] > 0 ? a[0] : 0x3C; else addr = a.length > 1 && a[1] > 0 ? a[1] : 0x3C; s.addr = addr & 127; const d = wfind(s.addr); if (d) d.dv = { w: d.w, h: d.h, fb: new Uint8Array(d.w * d.h), inv: 0, dim: 0, on: true, ver: 0 }; return d ? 1 : 0; },
       cp437: () => { }, setFont: (s, a, t, ln) => { throw RE('模擬器的 OLED 只有內建的 5×7 字型，還不支援 setFont() 載入其它字型', ln); }
     };
-    const gfxCtor = (name, sh) => (a, rt) => { const w = (a[0] | 0) || 128, h = (a[1] | 0) || 64; return { __lib: name, rt, w, h, buf: new Uint8Array(w * h), cx: 0, cy: 0, ts: 1, fg: 1, bg: 0, bgOn: 0, wrap: 1, rot: 0, addr: 0x3C, sh }; };
+    const isSpiObj = (x) => !!x && typeof x === 'object' && (x.__lib === 'SPI' || (x.a && x.a[x.i || 0] && x.a[x.i || 0].__lib === 'SPI'));
+    const gfxCtor = (name, sh) => (a, rt, ln) => {
+      const w = (a[0] | 0) || 128, h = (a[1] | 0) || 64, s = { __lib: name, rt, w, h, buf: new Uint8Array(w * h), cx: 0, cy: 0, ts: 1, fg: 1, bg: 0, bgOn: 0, wrap: 1, rot: 0, addr: 0x3C, sh, spi: 0, dev: null, cs: -1, dc: -1, rst: -1, sw: 0, sck: -1, mosi: -1 };
+      /* SPI 版建構子（Adafruit 函式庫）：(w, h, &SPI, DC, RST, CS[, 速率]) 或軟體 SPI (w, h, MOSI, CLK, DC, RST, CS) */
+      const okp = (x) => typeof x === 'number' && x >= -1 && x <= 48;
+      /* &SPI／&Wire 在模擬器裡都變成 0，所以用參數個數與範圍分辨：硬體 SPI 版 (w,h,&SPI,DC,RST,CS) 三個都是腳位編號；Wire 版第 5、6 個是時脈（幾十萬） */
+      if (a.length >= 6 && (isSpiObj(a[2]) || a[2] === 0) && a[3] >= 0 && okp(a[3]) && okp(a[4]) && okp(a[5])) { s.spi = 1; s.dc = a[3] | 0; s.rst = a[4] | 0; s.cs = a[5] | 0; }
+      else if (a.length >= 7 && typeof a[2] === 'number') { s.spi = 1; s.sw = 1; s.mosi = a[2] | 0; s.sck = a[3] | 0; s.dc = a[4] | 0; s.rst = a[5] | 0; s.cs = a[6] | 0; }
+      if (s.spi) [s.cs, s.dc, s.rst, s.sck, s.mosi].forEach((x) => { if (x >= 0) { pe(x, ln); P(x).m = 'o'; } });
+      return s;
+    };
+    const odev = (s) => s.spi ? (s.dev || (s.dev = tftFind(s, 0, 1))) : wfind(s.addr);
     libs.Adafruit_SSD1306 = { ctor: gfxCtor('Adafruit_SSD1306', 0), m: gfxM, r: { width: 'int', height: 'int', begin: 'bool', getCursorX: 'int', getCursorY: 'int', getRotation: 'int', print: 'int', println: 'int', write: 'int' } };
     libs.Adafruit_SH1106G = { ctor: gfxCtor('Adafruit_SH1106G', 1), m: gfxM, r: libs.Adafruit_SSD1306.r };
     libs.Adafruit_SH110X = libs.Adafruit_SH1106G;
     const dconsts = { SSD1306_WHITE: 1, SSD1306_BLACK: 0, SSD1306_INVERSE: 2, SSD1306_SWITCHCAPVCC: 2, SSD1306_EXTERNALVCC: 1, SH110X_WHITE: 1, SH110X_BLACK: 0, SH110X_INVERSE: 2, WHITE: 1, BLACK: 0, INVERSE: 2 };
     /* ---------- 彩色 TFT（SPI）：Adafruit_ST7789／ST7735／ILI9341（Adafruit_GFX）與 TFT_eSPI；畫面直接寫進螢幕元件的記憶體 ---------- */
     const spiNow = () => R.spiPins || (fam.spi ? { sck: fam.spi[0], miso: fam.spi[1], mosi: fam.spi[2], ss: fam.spi[3] } : null);
-    const tftFind = (s, ln) => {
+    const tftFind = (s, ln, kd) => {
       if (!R.us || !R.netOf) return null;
       const sp = s.sw ? { sck: s.sck, mosi: s.mosi } : spiNow();
       if (!sp) throw RE('這塊板子沒有已查證的預設 SPI 腳位：請先呼叫 SPI.begin(SCK, MISO, MOSI, SS)，或用 Adafruit 函式庫的軟體 SPI 建構子（cs, dc, mosi, sclk, rst）', ln);
       const nS = nOf(sp.sck), nM = nOf(sp.mosi), nD = s.dc >= 0 ? nOf(s.dc) : null, nC = s.cs >= 0 ? nOf(s.cs) : null, nR = s.rst >= 0 ? nOf(s.rst) : null;
-      return R.us.find((x) => x.k === 'tft' && x.on && x.nsck === nS && x.nmosi === nM && (s.dc < 0 || x.ndc === nD) && (x.ncs == null || nC == null || x.ncs === nC) && (x.nres == null || nR == null || x.nres === nR)) || null;
+      return R.us.find((x) => x.k === 'tft' && !!x.sp.mono === !!kd && x.on && x.nsck === nS && x.nmosi === nM && (s.dc < 0 || x.ndc === nD) && (x.ncs == null || nC == null || x.ncs === nC) && (x.nres == null || nR == null || x.nres === nR)) || null;
     };
     const tftAny = () => { if (!R.us || !R.netOf) return null; const pins = []; for (let i = 0; i < 49; i++) pins.push(i); const nets = {}; pins.forEach((i) => { try { nets[R.netOf(i)] = 1; } catch (e) { /* 沒有這支腳 */ } }); return R.us.find((x) => x.k === 'tft' && x.on && nets[x.nmosi] && nets[x.nsck]) || null; };
     const tftBind = (s, ln) => { const d = s.eSPI ? tftAny() : tftFind(s, ln); s.dev = d; if (d) { s.w = d.sp.w; s.h = d.sp.h; if (!d.dv) d.dv = { w: d.sp.w, h: d.sp.h, fb: new Uint16Array(d.sp.w * d.sp.h), inv: 0, ver: 0 }; } return d; };
