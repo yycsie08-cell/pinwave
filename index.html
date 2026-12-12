@@ -4167,12 +4167,14 @@ class Component extends DCLogic {
     const ach = (n) => (fam.fam === 'avr' && n >= 0 && n < 8 ? n + 14 : n);
     const adcMax = () => Math.pow(2, R.adcRes || fam.adc) - 1;
     R.inHook = (n, v, p) => { if (!R.us || !R.netOf) return; const nn = R.netOf(n); for (const x of R.us) { if (!x.innets || !x.onin) continue; for (let i = 0; i < x.innets.length; i++) if (x.innets[i] === nn) x.onin(i, v ? 1 : 0, p.v ? 1 : 0); } };
+    /* pinMode 之後（例如 INPUT_PULLUP）電路還沒重算，馬上 digitalRead 會讀到舊值：讀之前先同步重算一次 */
+    const fresh = () => { R.stale = 0; try { self.sim(self.S()); } catch (e) { /* 重算失敗就用舊值 */ } };
     const hw = {
-      pinMode: (n, m, ln) => { pe(n, ln); const p = P(n); p.m = m === 1 ? 'o' : 'i'; p.pull = m === 2 ? 'u' : m === 3 ? 'd' : null; p.pwm = null; p.tone = 0; R.dirty = 1; },
+      pinMode: (n, m, ln) => { pe(n, ln); const p = P(n); p.m = m === 1 ? 'o' : 'i'; p.pull = m === 2 ? 'u' : m === 3 ? 'd' : null; p.pwm = null; p.tone = 0; R.dirty = 1; R.stale = 1; },
       pulseSensor: (n, lvl) => { if (!lvl || !R.us || !R.netOf) return null; const nn = R.netOf(n), sn = R.us.find(x => x.k === 'us' && x.enet === nn); if (!sn || sn.fire == null) return null; const clk = R.prog && R.prog.rt ? R.prog.rt.clk : R.vt, wait = Math.max(0, sn.fire - clk); sn.fire = null; if (sn.dist > 9000) return { wait: 25, us: 0 }; return { wait, us: sn.dist * 58 }; },
       digitalWrite: (n, v, ln) => { pe(n, ln); const p = P(n); R.inHook(n, v, p); { if (R.us && R.netOf) { const nn = R.netOf(n), sn = R.us.find(x => x.k === 'us' && x.on && x.tnet === nn); if (sn) { const clk = R.prog && R.prog.rt ? R.prog.rt.clk : R.vt; if (v) sn.tHigh = clk; else { if (sn.tHigh != null && clk - sn.tHigh >= .0095 && (sn.fire == null)) sn.fire = clk + .35; sn.tHigh = null; } } } } if (p.m !== 'o') { if (fam.fam === 'avr') { p.pull = v ? 'u' : null; R.dirty = 1; } return; } if (p.v !== v || p.pwm != null || p.tone) R.dirty = 1; p.v = v; p.pwm = null; p.tone = 0; },
-      digitalRead: (n, ln) => { pe(n, ln); const p = P(n); return p.m === 'o' ? p.v : rd(n); },
-      analogRead: (n0, ln) => { const n = ach(n0); pe(n, ln); const p = P(n); if (p.m === 'o') return p.v ? adcMax() : 0; const v = Math.max(0, Math.min(fam.vref, R.v[n] || 0)); return Math.round(v / fam.vref * adcMax()); },
+      digitalRead: (n, ln) => { pe(n, ln); const p = P(n); if (R.stale) fresh(); return p.m === 'o' ? p.v : rd(n); },
+      analogRead: (n0, ln) => { const n = ach(n0); pe(n, ln); const p = P(n); if (R.stale) fresh(); if (p.m === 'o') return p.v ? adcMax() : 0; const v = Math.max(0, Math.min(fam.vref, R.v[n] || 0)); return Math.round(v / fam.vref * adcMax()); },
       analogReadMilliVolts: (n0, ln) => { const n = ach(n0); pe(n, ln); const p = P(n); if (p.m === 'o') return p.v ? Math.round(fam.vref * 1000) : 0; return Math.round(Math.max(0, Math.min(fam.vref, R.v[n] || 0)) * 1000); },
       analogWrite: (n, v, ln) => { pe(n, ln); const p = P(n); p.m = 'o'; const mx = Math.pow(2, R.wres || 8) - 1; p.pwm = Math.max(0, Math.min(1, v / mx)); p.tone = 0; R.dirty = 1; },
       tone: (n, f, d, ln) => { pe(n, ln); const p = P(n); p.m = 'o'; p.tone = f; p.pwm = .5; R.dirty = 1; if (d) R.toneEnd = R.toneEnd || {}, R.toneEnd[n] = R.vt + d; },
@@ -4464,6 +4466,40 @@ class Component extends DCLogic {
       display: (s) => { const d = s.dev || (s.dev = tftFind(s, 0, 1)); if (!d) return; const dv = d.dv || (d.dv = { w: d.sp.w, h: d.sp.h, fb: new Uint8Array(d.sp.w * d.sp.h), inv: 0, dim: 0, on: true, ver: 0 }); dv.fb.set(s.buf.subarray(0, dv.fb.length)); dv.ver++; R.dirty = 1; }
     }), r: { width: 'int', height: 'int', getCursorX: 'int', getCursorY: 'int', getRotation: 'int', print: 'int', println: 'int', write: 'int' } };
     const dconsts = { SSD1306_WHITE: 1, SSD1306_BLACK: 0, SSD1306_INVERSE: 2, SSD1306_SWITCHCAPVCC: 2, SSD1306_EXTERNALVCC: 1, SH110X_WHITE: 1, SH110X_BLACK: 0, SH110X_INVERSE: 2, WHITE: 1, BLACK: 0, INVERSE: 2 };
+    /* ---- Bounce2（Bounce／Bounce2::Button）與 ezButton：純軟體去彈跳，只靠 pinMode / digitalRead / millis ---- */
+    {
+      const pmode = (n, m, ln) => { pe(n, ln); const p = P(n); p.m = m === 1 ? 'o' : 'i'; p.pull = m === 2 ? 'u' : m === 3 ? 'd' : null; p.pwm = null; p.tone = 0; R.dirty = 1; R.stale = 1; };
+      const pread = (n) => { const p = P(n); if (R.stale) { R.stale = 0; try { this.sim(this.S()); } catch (e) { /* 用舊值 */ } } return p.m === 'o' ? (p.v ? 1 : 0) : ((R.v[n] || 0) > fam.thr ? 1 : 0); };
+      Object.assign(dconsts, { COUNT_FALLING: 0, COUNT_RISING: 1, COUNT_BOTH: 2, EXTERNAL_PULLUP: 4, EXTERNAL_PULLDOWN: 5 });
+      const bAttach = (s, pin, mode, ln) => { if (mode !== undefined) pmode(pin, mode, ln); else pe(pin, ln); s.pin = pin; const v = pread(pin); s.dbs = v; s.uns = v; s.chg = 0; s.now = s.rt.clk; s.prev = s.rt.clk; s.chgT = s.rt.clk; s.durPrev = 0; };
+      const bUpdate = (s) => {
+        if (s.pin < 0) return 0; s.chg = 0; const cur = pread(s.pin), now = s.rt.clk;
+        if (cur !== s.uns) { s.prev = now; s.uns = cur; }
+        else if (now - s.prev >= s.iv && cur !== s.dbs) { s.prev = now; s.dbs = cur; s.chg = 1; s.durPrev = now - s.chgT; s.chgT = now; }
+        return s.chg;
+      };
+      const bm = {
+        attach: (s, a, t, ln) => { bAttach(s, a[0], a[1], ln); }, interval: (s, a) => { s.iv = a[0]; }, update: (s) => bUpdate(s), read: (s) => s.dbs, changed: (s) => s.chg,
+        fell: (s) => (s.chg && !s.dbs ? 1 : 0), rose: (s) => (s.chg && s.dbs ? 1 : 0), fallingEdge: (s) => (s.chg && !s.dbs ? 1 : 0), risingEdge: (s) => (s.chg && s.dbs ? 1 : 0),
+        getPin: (s) => s.pin, currentDuration: (s) => s.rt.clk - s.chgT, previousDuration: (s) => s.durPrev, duration: (s) => s.rt.clk - s.chgT, setPinMode: (s, a, t, ln) => { if (s.pin >= 0) pmode(s.pin, a[0], ln); },
+        setPressedState: (s, a) => { s.ps = a[0] ? 1 : 0; }, getPressedState: (s) => s.ps, isPressed: (s) => (s.dbs === s.ps ? 1 : 0), pressed: (s) => (s.chg && s.dbs === s.ps ? 1 : 0), released: (s) => (s.chg && s.dbs !== s.ps ? 1 : 0)
+      };
+      const br = { update: 'bool', read: 'bool', changed: 'bool', fell: 'bool', rose: 'bool', fallingEdge: 'bool', risingEdge: 'bool', getPin: 'int', currentDuration: 'uint', previousDuration: 'uint', duration: 'uint', getPressedState: 'bool', isPressed: 'bool', pressed: 'bool', released: 'bool' };
+      libs.Bounce = { ctor: (a, rt, ln) => { const s = { __lib: 'Bounce', rt, pin: -1, iv: 10, dbs: 0, uns: 0, chg: 0, prev: 0, chgT: 0, durPrev: 0, ps: 1 }; if (a.length >= 1) { bAttach(s, a[0], undefined, ln); if (a.length >= 2) s.iv = a[1]; } return s; }, m: bm, r: br };
+      libs.Button = { ctor: (a, rt) => ({ __lib: 'Button', rt, pin: -1, iv: 10, dbs: 0, uns: 0, chg: 0, prev: 0, chgT: 0, durPrev: 0, ps: 1 }), m: bm, r: br };
+      libs.Debouncer = libs.Bounce;
+      libs.ezButton = { ctor: (a, rt, ln) => {
+        const pin = a[0], mode = a[1] === undefined ? 2 : a[1]; if (mode !== 2 && mode !== 4 && mode !== 5) throw RE('ezButton(腳位, 模式)：模式只能是 INPUT_PULLUP、EXTERNAL_PULLUP 或 EXTERNAL_PULLDOWN', ln);
+        pmode(pin, mode === 2 ? 2 : 0, ln); const v = pread(pin);
+        return { __lib: 'ezButton', rt, pin, db: 0, prevS: v, lastS: v, flick: v, lastT: rt.clk, cnt: 0, cm: 0, press: mode === 5 ? 1 : 0 };
+      }, m: {
+        setDebounceTime: (s, a) => { s.db = a[0]; },
+        loop: (s) => { const cur = pread(s.pin), now = s.rt.clk; if (cur !== s.flick) { s.lastT = now; s.flick = cur; } if (now - s.lastT >= s.db) { s.prevS = s.lastS; s.lastS = cur; } if (s.prevS !== s.lastS) { if (s.cm === 2) s.cnt++; else if (s.cm === 0) { if (s.prevS === 1 && s.lastS === 0) s.cnt++; } else if (s.prevS === 0 && s.lastS === 1) s.cnt++; } },
+        getState: (s) => s.lastS, getStateRaw: (s) => pread(s.pin),
+        isPressed: (s) => (s.prevS !== s.press && s.lastS === s.press ? 1 : 0), isReleased: (s) => (s.prevS === s.press && s.lastS !== s.press ? 1 : 0),
+        setCountMode: (s, a) => { s.cm = a[0]; }, getCount: (s) => s.cnt, resetCount: (s) => { s.cnt = 0; }
+      }, r: { getState: 'int', getStateRaw: 'int', isPressed: 'bool', isReleased: 'bool', getCount: 'uint' } };
+    }
     /* ---------- U8g2（olikraus）：SSD1306／SH1106／SSD1309 單色 OLED（I2C 與 4 線 SPI）。
        建構子名稱與參數照官方 wiki（u8g2setupcpp）。字型的字形資料沒有內建：用 5×7 點陣放大近似，並在元件狀態列註明 ---------- */
     Object.assign(dconsts, { U8G2_R0: 0, U8G2_R1: 1, U8G2_R2: 2, U8G2_R3: 3, U8G2_MIRROR: 4, U8X8_PIN_NONE: 255, U8G2_DRAW_UPPER_RIGHT: 1, U8G2_DRAW_UPPER_LEFT: 2, U8G2_DRAW_LOWER_LEFT: 4, U8G2_DRAW_LOWER_RIGHT: 8, U8G2_DRAW_ALL: 15 });
@@ -4902,11 +4938,12 @@ class Component extends DCLogic {
     const vm = () => R.vm;
     const P = (n) => R.P[n] || (R.P[n] = { m: null, v: 0, pwm: null, pull: null, tone: 0, dac: null });
     const pn = (x) => { const n = x && x.__obj && x.o.__pin !== undefined ? x.o.__pin : x; if (typeof n !== 'number' || !(n in PI.map)) throw PE('Pin(' + (x && x.__obj ? x.o.__pin : x) + ')：這塊板子沒有這支腳', vm().ln, 'ValueError'); return n; };
-    const lvl = (n) => ((R.v[n] || 0) > fam.thr ? 1 : 0);
+    const fresh = () => { R.stale = 0; try { self.sim(self.S()); } catch (e) { /* 重算失敗就用舊值 */ } };
+    const lvl = (n) => { if (R.stale) fresh(); return (R.v[n] || 0) > fam.thr ? 1 : 0; };
     const IN = 1, OUT = 3, PU = 2, PD = 1;
     const pinCls = { __cls0: 1, s: { IN: 0, OUT: 1, OPEN_DRAIN: 2, PULL_UP: 1, PULL_DOWN: 2, IRQ_RISING: 1, IRQ_FALLING: 2 }, mk: (a, kw) => {
       const n = pn(a[0]), g = P(n); const ob = { __pin: n };
-      const setup = (a2, kw2) => { const mode = a2[0] !== undefined ? a2[0] : kw2.mode, pull = a2[1] !== undefined ? a2[1] : kw2.pull, val = kw2.value; if (mode !== undefined && mode !== null) { g.m = mode === 1 ? 'o' : 'i'; g.pwm = null; g.tone = 0; } if (pull !== undefined) g.pull = pull === 1 ? 'u' : pull === 2 ? 'd' : null; if (val !== undefined && g.m === 'o') g.v = val ? 1 : 0; R.dirty = 1; };
+      const setup = (a2, kw2) => { const mode = a2[0] !== undefined ? a2[0] : kw2.mode, pull = a2[1] !== undefined ? a2[1] : kw2.pull, val = kw2.value; if (mode !== undefined && mode !== null) { g.m = mode === 1 ? 'o' : 'i'; g.pwm = null; g.tone = 0; } if (pull !== undefined) g.pull = pull === 1 ? 'u' : pull === 2 ? 'd' : null; if (val !== undefined && g.m === 'o') g.v = val ? 1 : 0; R.dirty = 1; R.stale = 1; };
       setup(a.slice(1), kw);
       ob.init = N((b, k) => { setup(b, k); return null; });
       ob.value = N((b) => { if (b.length) { if (g.m !== 'o') { if (g.m === null) g.m = 'o'; else return null; } g.v = b[0] ? 1 : 0; g.pwm = null; R.dirty = 1; return null; } return g.m === 'o' ? g.v : lvl(n); });
@@ -5536,7 +5573,7 @@ class Component extends DCLogic {
       /* ---- 前處理：namespace / std:: 展平（名字不分命名空間） ---- */
       {
         const nss = new Set(); let usingStd = false;
-        for (let i = 0; i < T.length - 3; i++) { if (T[i].t === 'id' && T[i].v === 'using' && T[i + 1].v === 'namespace' && T[i + 2].v === 'std') usingStd = true; if (T[i].t === 'id' && T[i].v === 'namespace' && T[i + 1].t === 'id' && T[i + 2].v === '{') nss.add(T[i + 1].v); }
+        for (let i = 0; i < T.length - 3; i++) { if (T[i].t === 'id' && T[i].v === 'using' && T[i + 1].v === 'namespace' && T[i + 2].v === 'std') usingStd = true; if (T[i].t === 'id' && T[i].v === 'namespace' && T[i + 1].t === 'id' && T[i + 2].v === '{') nss.add(T[i + 1].v); if (T[i].t === 'id' && T[i].v === 'Bounce2' && T[i + 1].v === '::') nss.add('Bounce2'); }
         if (nss.size || usingStd || T.some((t) => t.t === 'id' && t.v === 'std')) {
           const out = []; const stack = []; let depth = 0;
           for (let i = 0; i < T.length; i++) {
