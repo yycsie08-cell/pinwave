@@ -1222,20 +1222,25 @@ class Component extends DCLogic {
         if (gnd < 0 || vcc < 0 || sck < 0 || mosi < 0 || dc < 0) return null;
         return { t: 'tft', ctl: tm[1], w: +tm[2], h: +tm[3], pins: pins.slice(), ix: { gnd, vcc, sck, mosi, dc, res: f(/^(RES|RESET|RST)$/), cs: f(/^CS$/), blk: f(/^(BLK|LED|BL)$/) }, nm: z.replace(/^TFT /, ''), vmin: 2.8 };
       } }
+    /* ---- Nokia 5110（PCD8544）84×48 單色 LCD，4 線 SPI；腳位看元件上標的名字 ---- */
+    if (/^LCD Nokia 5110 PCD8544$/.test(z) && pins.join() === 'RST,CE,DC,DIN,CLK,VCC,BL,GND') {
+      const f = (re) => pins.findIndex((n) => re.test(n));
+      return { t: 'tft', mono: 1, dev: 'pcd', ctl: 'PCD8544', w: 84, h: 48, pins: pins.slice(), ix: { gnd: f(/^GND$/), vcc: f(/^VCC$/), sck: f(/^CLK$/), mosi: f(/^DIN$/), dc: f(/^DC$/), res: f(/^RST$/), cs: f(/^CE$/), blk: f(/^BL$/) }, nm: 'Nokia 5110 PCD8544', vmin: 2.7, vmax: 5.5 };
+    }
     /* ---- SPI 單色 OLED（SSD1306／SH1106／SSD1309，7 腳 GND VCC SCL SDA RES DC CS）：和 TFT 同一套 SPI 接線，畫面是 1 位元 ---- */
     { const so = /^OLED ([\d.]+" )?(SSD1306|SH1106|SSD1309) .*(SPI|7 腳)|^OLED [\d.]+" SSD1309 \(SPI\)|^OLED SSD1309 [\d.]+" \(SPI\)/.exec(z);
       if (so && !/I2C/.test(z) && pins.join() === 'GND,VCC,SCL,SDA,RES,DC,CS') {
         const f = (re) => pins.findIndex((n) => re.test(n));
         return { t: 'tft', mono: 1, dev: 'oled', ctl: /SH1106/.test(z) ? 'SH1106' : /SSD1309/.test(z) ? 'SSD1309' : 'SSD1306', w: 128, h: 64, pins: pins.slice(), ix: { gnd: f(/^GND$/), vcc: f(/^VCC$/), sck: f(/^SCL$/), mosi: f(/^SDA$/), dc: f(/^DC$/), res: f(/^RES$/), cs: f(/^CS$/), blk: -1 }, nm: z.replace(/^OLED /, ''), vmin: 2.8, vmax: 5.5 };
       } }
-    const oled = /^(OLED (SSD1306|SH1106)|OLED [\d.]+" (SSD1306|SH1106)|SSD1306 OLED 0\.96)/.exec(z);
+    const oled = /^(OLED (SSD1306|SH1106|SSD1309)|OLED [\d.]+" (SSD1306|SH1106|SSD1309)|SSD1306 OLED 0\.96)/.exec(z);
     if (oled && !/SPI|7 腳|透明|圓形/.test(z)) {
       let p = pins.slice(); if (p.length === 0) p = ['GND', 'VCC', 'SCL', 'SDA'];
       if (p.length !== 4 || p.indexOf('SDA') < 0 || p.indexOf('SCL') < 0) return null;
       const gnd = p.indexOf('GND'), vcc = Math.max(p.indexOf('VCC'), p.indexOf('VIN')), sda = p.indexOf('SDA'), scl = p.indexOf('SCL');
       if (gnd < 0 || vcc < 0) return null;
       let w = 128, h = 64; if (/128x32/.test(z)) h = 32; else if (/0\.42/.test(z)) { w = 72; h = 40; } else if (/0\.49/.test(z)) { w = 64; h = 32; } else if (/0\.66/.test(z)) { w = 64; h = 48; }
-      return { t: 'i2c', dev: 'oled', w, h, addr: 0x3C, pins: p, ix: { gnd, vcc, sda, scl }, ctl: /SH1106/.test(z) ? 'SH1106' : 'SSD1306', nm: z.replace(/^OLED /, ''), vmin: 2.8, vmax: 5.5 };
+      return { t: 'i2c', dev: 'oled', w, h, addr: 0x3C, pins: p, ix: { gnd, vcc, sda, scl }, ctl: /SH1106/.test(z) ? 'SH1106' : /SSD1309/.test(z) ? 'SSD1309' : 'SSD1306', nm: z.replace(/^OLED /, ''), vmin: 2.8, vmax: 5.5 };
     }
     return null;
   }
@@ -4004,6 +4009,20 @@ class Component extends DCLogic {
     libs.Adafruit_SSD1306 = { ctor: gfxCtor('Adafruit_SSD1306', 0), m: gfxM, r: { width: 'int', height: 'int', begin: 'bool', getCursorX: 'int', getCursorY: 'int', getRotation: 'int', print: 'int', println: 'int', write: 'int' } };
     libs.Adafruit_SH1106G = { ctor: gfxCtor('Adafruit_SH1106G', 1), m: gfxM, r: libs.Adafruit_SSD1306.r };
     libs.Adafruit_SH110X = libs.Adafruit_SH1106G;
+    /* ---------- Nokia 5110（Adafruit_PCD8544，84×48）：軟體 SPI (sclk, din, dc, cs, rst)、硬體 SPI (dc, cs, rst) 或 (&SPI, dc, cs, rst) ---------- */
+    libs.Adafruit_PCD8544 = { ctor: (a, rt, ln) => {
+      const s = { __lib: 'Adafruit_PCD8544', rt, w: 84, h: 48, buf: new Uint8Array(84 * 48), cx: 0, cy: 0, ts: 1, fg: 1, bg: 0, bgOn: 0, wrap: 1, rot: 0, spi: 1, dev: null, cs: -1, dc: -1, rst: -1, sw: 0, sck: -1, mosi: -1, pcd: 1 };
+      if (a.length >= 5) { s.sw = 1; s.sck = a[0] | 0; s.mosi = a[1] | 0; s.dc = a[2] | 0; s.cs = a[3] | 0; s.rst = a[4] | 0; }
+      else if (a.length === 4 && a[0] === 0) { s.dc = a[1] | 0; s.cs = a[2] | 0; s.rst = a[3] | 0; } /* (&SPI, DC, CS, RST)：&SPI 在模擬器裡是 0 */
+      else if (a.length === 4) { s.sw = 1; s.sck = a[0] | 0; s.mosi = a[1] | 0; s.dc = a[2] | 0; s.rst = a[3] | 0; } /* 軟體 SPI，CS 接地：(SCLK, DIN, DC, RST) */
+      else { s.dc = a[0] | 0; s.cs = a[1] | 0; s.rst = a[2] | 0; }
+      [s.cs, s.dc, s.rst, s.sck, s.mosi].forEach((x) => { if (x >= 0) { pe(x, ln); P(x).m = 'o'; } });
+      return s;
+    }, m: Object.assign({}, gfxM, {
+      begin: (s, a, t, ln) => { const d = tftFind(s, ln, 1); s.dev = d; if (d) d.dv = { w: d.sp.w, h: d.sp.h, fb: new Uint8Array(d.sp.w * d.sp.h), inv: 0, dim: 0, on: true, ver: 0 }; s.ok = 1; },
+      setContrast: (s, a) => { const d = s.dev; if (d && d.dv) { d.dv.dim = (a[0] & 127) < 30 ? 1 : 0; d.dv.ver++; R.dirty = 1; } }, setBias: () => { }, command: () => { }, data: () => { },
+      display: (s) => { const d = s.dev || (s.dev = tftFind(s, 0, 1)); if (!d) return; const dv = d.dv || (d.dv = { w: d.sp.w, h: d.sp.h, fb: new Uint8Array(d.sp.w * d.sp.h), inv: 0, dim: 0, on: true, ver: 0 }); dv.fb.set(s.buf.subarray(0, dv.fb.length)); dv.ver++; R.dirty = 1; }
+    }), r: { width: 'int', height: 'int', getCursorX: 'int', getCursorY: 'int', getRotation: 'int', print: 'int', println: 'int', write: 'int' } };
     const dconsts = { SSD1306_WHITE: 1, SSD1306_BLACK: 0, SSD1306_INVERSE: 2, SSD1306_SWITCHCAPVCC: 2, SSD1306_EXTERNALVCC: 1, SH110X_WHITE: 1, SH110X_BLACK: 0, SH110X_INVERSE: 2, WHITE: 1, BLACK: 0, INVERSE: 2 };
     /* ---------- U8g2（olikraus）：SSD1306／SH1106／SSD1309 單色 OLED（I2C 與 4 線 SPI）。
        建構子名稱與參數照官方 wiki（u8g2setupcpp）。字型的字形資料沒有內建：用 5×7 點陣放大近似，並在元件狀態列註明 ---------- */
@@ -4321,6 +4340,7 @@ class Component extends DCLogic {
         const PY = this.PY(), vm = PY.create(code, this.mcuPyMods(id, host), { print: (t, nl) => { host.serial.write(0, t + (nl ? '\n' : '')); } });
         vm.vt = 0; vm.wake = 0; vm.clk = 0; vm.done = false; R.vm = vm;
       } else {
+        if (/Adafruit_PCD8544\.h/.test(code) && host.consts) { host.consts.BLACK = 1; host.consts.WHITE = 0; } /* Adafruit_PCD8544.h 定義 BLACK = 1（像素亮／深色）、WHITE = 0 */
         const prog = this.CPPRUN().compile(code, host); R.prog = prog; R.gen = prog.start();
         (prog.notes.inc || []).forEach(h => { if (h.msg) R.ser.out += '[提醒] ' + h.msg + '\n'; });
       }
