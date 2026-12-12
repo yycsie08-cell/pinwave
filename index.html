@@ -5012,7 +5012,7 @@ class Component extends DCLogic {
         }
         if (t.t === 'id' && t.v === 'sizeof') { p++; if (isOp('(')) { const save = p; p++; if (isTypeStart()) { const sp = declSpec(); const pt = ptrs(sp.ty); need(')'); return { t: 'sizeofT', ty: pt.ty, ln: t.ln }; } p = save; } return { t: 'sizeofE', e: unary(), ln: t.ln }; }
         if (t.t === 'id' && t.v === 'new') { p++; const sp = declSpec(); if (!sp) throw CE('new 後面要接型別，例如 new int[10]', t.ln); const pt = ptrs(sp.ty); let size = null, ar = null; if (eat('[')) { size = assign(); need(']'); } else if (isOp('(')) { p++; ar = args(); } return { t: 'new', ty: pt.ty, size, args: ar, ln: t.ln }; }
-        if (t.t === 'id' && t.v === 'delete') { p++; if (isOp('[')) { p++; need(']'); } return { t: 'delete', e: unary(), ln: t.ln }; }
+        if (t.t === 'id' && t.v === 'delete') { p++; let ar = false; if (isOp('[')) { p++; need(']'); ar = true; } return { t: 'delete', e: unary(), arr: ar, ln: t.ln }; }
         return postfix();
       }
       function args() { const a = []; if (!isOp(')')) { do { a.push(assign()); } while (eat(',')); } need(')'); return a; }
@@ -5134,24 +5134,29 @@ class Component extends DCLogic {
             case 'goto': throw CE('模擬器還不支援 goto', t.ln);
             case 'try': case 'catch': case 'throw': throw CE('Arduino 不支援例外處理（try／catch／throw）', t.ln);
           }
-          if (isTypeStart()) { const sp = declSpec(); if (sp) { const vars = declarators(sp); need(';'); return { t: 'decl', vars, st: sp.st, cn: sp.cn, ln: t.ln }; } }
+          if (isTypeStart() && !(classes[T[p].v] && T[p + 1].v === '::' && T[p + 2].t === 'id' && T[p + 3] && T[p + 3].v === '(')) { const sp = declSpec(); if (sp) { const vars = declarators(sp); need(';'); return { t: 'decl', vars, st: sp.st, cn: sp.cn, ln: t.ln }; } }
           if (T[p + 1] && T[p + 1].t === 'id' && !['else', 'case', 'default', 'delete', 'return', 'new'].includes(t.v) && T[p + 2] && T[p + 2].t === 'op' && ['=', ';', '(', '['].includes(T[p + 2].v)) throw CE("'" + t.v + "' 不是已知的型別。模擬器沒有內建這個函式庫（或忘了 #include）。支援的函式庫請看「函式庫」按鈕", t.ln);
         }
         const e = commaExpr(); need(';'); return { t: 'expr', e, ln: t.ln };
       }
       function commaExpr() { let e = assign(); while (isOp(',')) { const c = nx(); e = { t: 'comma', a: e, b: assign(), ln: c.ln }; } return e; }
       /* ---- 最上層 ---- */
+      function opName() { p++; let nm = 'operator'; if (isOp('(') && T[p + 1].v === ')') { p += 2; return nm + '()'; } if (isOp('[') && T[p + 1].v === ']') { p += 2; return nm + '[]'; } while (!isOp('(')) { nm += tokTxt(nx()); } return nm; }
       function classBody(name, isStruct) {
-        const cls = { name, fields: [], methods: [], ctors: [], statics: [], ln: T[p].ln }; classes[name] = cls; types[name] = { k: 'struct', name };
+        const cls = { name, fields: [], methods: [], ctors: [], statics: [], bases: [], ln: T[p].ln }; classes[name] = cls; types[name] = { k: 'struct', name };
+        if (eat(':')) { do { while (isId('public') || isId('private') || isId('protected') || isId('virtual')) p++; const bn = ident(); if (!classes[bn]) throw CE('基底類別 ' + bn + ' 還沒有定義（要寫在這個類別的上面）', T[p].ln); cls.bases.push(bn); } while (eat(',')); }
         need('{');
         while (!isOp('}')) {
           if (T[p].t === 'eof') throw CE('class／struct 的大括號沒有結束', cls.ln);
           if ((isId('public') || isId('private') || isId('protected')) && T[p + 1].v === ':') { p += 2; continue; }
-          if (isOp('~')) { p++; ident(); params(); if (isOp('{')) block(); else need(';'); continue; }
-          if (T[p].t === 'id' && T[p].v === name && T[p + 1].v === '(') { const ln = T[p].ln; p++; const ps = params(); const init = []; if (eat(':')) { do { const f = ident(); need('('); const a = args(); init.push({ f, a }); } while (eat(',')); } let body = null; if (isOp('{')) body = block(); else need(';'); cls.ctors.push({ params: ps, init, body, ln }); continue; }
+          if (isId('virtual') && T[p + 1].v === '~') p++;
+          if (isOp('~')) { p++; ident(); params(); while (isId('override') || isId('final') || isId('noexcept')) p++; if (eat('=')) { p++; need(';'); } else if (isOp('{')) { const dl = T[p].ln; cls.dtor = { body: block(), ln: dl }; } else need(';'); continue; }
+          if (T[p].t === 'id' && T[p].v === name && T[p + 1].v === '(') { const ln = T[p].ln; p++; const ps = params(); const init = []; if (eat(':')) { do { const f = ident(); need('('); const a = args(); init.push({ f, a }); } while (eat(',')); } let body = null; if (eat('=')) { p++; need(';'); } else if (isOp('{')) body = block(); else need(';'); cls.ctors.push({ params: ps, init, body, ln }); continue; }
+          let virt = false; for (let q = p; q < T.length && T[q].t === 'id' && (T[q].v === 'virtual' || T[q].v === 'static' || T[q].v === 'inline' || T[q].v === 'const' || T[q].v === 'constexpr' || T[q].v === 'explicit'); q++) if (T[q].v === 'virtual') virt = true;
           const sp = declSpec(); if (!sp) throw CE('class／struct 裡面看不懂「' + tokTxt(T[p]) + '」', T[p].ln);
           const pre = p; const ps0 = ptrs(sp.ty);
-          if (T[p].t === 'id' && T[p + 1].v === '(') { const ln = T[p].ln; const nm = nx().v; const ps = params(); while (isId('const')) p++; let body = null; if (isOp('{')) body = block(); else need(';'); cls.methods.push({ name: nm, ret: ps0.ty, params: ps, body, ln, cls: name, st: sp.st }); continue; }
+          const opn = isId('operator') ? opName() : null;
+          if (opn || (T[p].t === 'id' && T[p + 1].v === '(')) { const ln = T[p].ln; const nm = opn || nx().v; const ps = params(); while (isId('const') || isId('override') || isId('final') || isId('noexcept')) { if (isId('override')) virt = true; p++; } let body = null; let pure = false; if (eat('=')) { const z = nx(); pure = z.v === 0 || z.v === '0'; if (z.v === 'delete') { need(';'); continue; } need(';'); } else if (isOp('{')) body = block(); else need(';'); cls.methods.push({ name: nm, ret: ps0.ty, params: ps, body, ln, cls: name, st: sp.st, virt, pure }); continue; }
           p = pre; const vars = []; 
           do { const pt = ptrs(sp.ty); const ln = T[p].ln; const nm = ident(); const dims = []; while (eat('[')) { dims.push(isOp(']') ? null : assign()); need(']'); } let init = null; if (eat('=')) init = assign(); vars.push({ name: nm, ty: pt.ty, dims, init, ln }); } while (eat(','));
           need(';'); vars.forEach(v => { if (sp.st) cls.statics.push(v); else cls.fields.push(v); });
@@ -5176,7 +5181,7 @@ class Component extends DCLogic {
           }
           if (t.v === 'template') throw CE('模擬器還不支援 template（樣板）', t.ln);
           if (t.v === 'typedef') { p++; if ((isId('struct') || isId('class')) && (T[p + 1].v === '{' || (T[p + 1].t === 'id' && T[p + 2].v === '{'))) { const isS = T[p].v; p++; let nm = T[p].t === 'id' ? nx().v : null; const tmpName = nm || ('__anon' + p); const cls = classBody(tmpName); const al = ident(); need(';'); classes[al] = cls; types[al] = { k: 'struct', name: tmpName }; classes[tmpName] = cls; return; } const sp = declSpec(); const pt = ptrs(sp.ty); if (isFnPtrAt()) { const fp = fnPtrTail(pt.ty); need(';'); types[fp.nm] = fp.ty; return; } const nm = ident(); need(';'); types[nm] = pt.ty; return; }
-          if ((t.v === 'struct' || t.v === 'class' || t.v === 'union') && T[p + 1].t === 'id' && (T[p + 2].v === '{' || T[p + 2].v === ':')) { p++; const nm = nx().v; if (eat(':')) { while (!isOp('{')) p++; } const cls = classBody(nm); if (T[p].t === 'id' && !isOp(';')) { /* struct X {...} var; */ const sp = { ty: { k: 'struct', name: nm }, st: false }; const vars = declarators(sp); need(';'); items.push({ t: 'decl', vars, ln: t.ln }); return; } need(';'); return; }
+          if ((t.v === 'struct' || t.v === 'class' || t.v === 'union') && T[p + 1].t === 'id' && (T[p + 2].v === '{' || T[p + 2].v === ':')) { p++; const nm = nx().v; const cls = classBody(nm); if (T[p].t === 'id' && !isOp(';')) { /* struct X {...} var; */ const sp = { ty: { k: 'struct', name: nm }, st: false }; const vars = declarators(sp); need(';'); items.push({ t: 'decl', vars, ln: t.ln }); return; } need(';'); return; }
           if (t.v === 'enum') {
             const save = p; p++; let scoped = false; if (isId('class') || isId('struct')) { scoped = true; p++; }
             let nm = null; if (T[p].t === 'id') nm = nx().v; if (eat(':')) { declSpec(); }
@@ -5190,6 +5195,10 @@ class Component extends DCLogic {
           throw CE('這裡看不懂：「' + tokTxt(t) + '」（最上層只能放變數、函式、struct 等宣告）', t.ln);
         }
         const pre = p; const ps0 = ptrs(sp.ty);
+        if (T[p].t === 'id' && T[p + 1].v === '::' && T[p + 2].t === 'id' && (T[p + 3].v === '=' || T[p + 3].v === ';' || T[p + 3].v === '[' || T[p + 3].v === '{') && !(T[p + 3].v === '[' && false)) {
+          const cn = T[p].v, vn = T[p + 2].v, cl0 = classes[cn]; const sv = cl0 && cl0.statics.find((v) => v.name === vn);
+          if (sv) { p += 3; while (isOp('[')) { while (!isOp(']')) p++; p++; } if (isOp('=')) { p++; sv.init = assign(); } else if (isOp('{')) { sv.init = { t: 'list', items: (() => { p++; const it = []; if (!isOp('}')) { do { if (isOp('}')) break; it.push(assign()); } while (eat(',')); } need('}'); return it; })(), ln }; } need(';'); return; }
+        }
         // 函式？
         let fname = null;
         if (T[p].t === 'id') { let nm = T[p].v; if (T[p + 1].v === '::' && T[p + 2].t === 'id') { fname = { cls: nm, name: T[p + 2].v }; if (T[p + 3].v === '(') p += 3; else fname = null; } else if (T[p + 1].v === '(' ) { const q = T[p + 2]; const looksParams = (q.t === 'op' && q.v === ')') || (q.t === 'id' && (isTypeName(q.v) || QUAL.has(q.v)) && !(T[p + 3] && T[p + 3].v === '::')); if (looksParams || !(ps0.ty.k === 'lib' || ps0.ty.k === 'struct' || ps0.ty.k === 'str')) { fname = { name: nm }; p += 1; } } }
@@ -5561,7 +5570,7 @@ class Component extends DCLogic {
       if (flEnums) Object.keys(flEnums).forEach((k) => { ast.enums['CRGB::' + k] = flEnums[k]; });
       const rt = { clk: 0, n: 0, rv: undefined, host, notes, util: { toS, fmtPrintf, cstrOf, fix } };
       const hc = host.consts || {}, H = host.hw || {};
-      const G = [], gvars = {}, funcs = {}, tmplFuncs = {}, classes = ast.classes, enums = ast.enums;
+      let hasOps = false; const G = [], gvars = {}, funcs = {}, tmplFuncs = {}, classes = ast.classes, enums = ast.enums;
       const coC = {}; const co = (ty) => { if (!ty) return null; const key = JSON.stringify(ty); if (!(key in coC)) coC[key] = coFn(ty); return coC[key]; };
       const idn = (x) => x;
       const tyOf = (s) => (typeof s === 'string' && s.indexOf('lib:') === 0 ? { k: 'lib', name: s.slice(4) } : ({ int: mkI(IB), uint: mkI(IB, true), long: mkI(32), ulong: mkI(32, true), byte: mkI(8, true), u16: mkI(16, true), i16: mkI(16), float: FLT, double: DBL, bool: BOOL, char: mkI(8, false, true), str: STR, cstr: CSTR, void: VOID })[s] || mkI(IB));
@@ -5625,7 +5634,7 @@ class Component extends DCLogic {
       const newFx = (fn, cls) => ({ scopes: [{}], nslots: 0, fn, cls, loops: 0 });
       const addVar = (fx, name, ty, extra) => { const slot = fx.nslots++; const v = Object.assign({ kind: 'l', slot, ty }, extra || {}); fx.scopes[fx.scopes.length - 1][name] = v; return v; };
       function look(name, fx) {
-        if (fx) { for (let i = fx.scopes.length - 1; i >= 0; i--) { const v = fx.scopes[i][name]; if (v) return v; } if (fx.cls) { const cl = classes[fx.cls]; const f = cl && cl.fieldMap[name]; if (f) return { kind: 'f', ty: f.ty, name, dims: f.dims }; if (cl && cl.staticMap[name]) return gvars[fx.cls + '::' + name]; } }
+        if (fx) { for (let i = fx.scopes.length - 1; i >= 0; i--) { const v = fx.scopes[i][name]; if (v) return v; } if (fx.cls) { const cl = classes[fx.cls]; const f = cl && cl.fieldMap[name]; if (f) return { kind: 'f', ty: f.ty, name, dims: f.dims }; if (cl && cl.staticMap[name]) return gvars[((cl.staticOwner && cl.staticOwner[name]) || fx.cls) + '::' + name]; } }
         return gvars[name] || null;
       }
       const SOBJ = (n) => !!objs[n];
@@ -5646,18 +5655,19 @@ class Component extends DCLogic {
           case 'asg': return ceAsg(n, fx);
           case 'cond': { const c = ce({ t: 'cnd', e: n.c }, fx), a = ce(n.a, fx), b = ce(n.b, fx); let ty = a.ty; if (isN(a.ty) && isN(b.ty) && a.ty.k !== 'bool') ty = arith(a.ty, b.ty); const aa = isN(ty) && a.ty.k !== ty.k ? conv(a, ty, n.ln) : a, bb = isN(ty) && b.ty.k !== ty.k ? conv(b, ty, n.ln) : b; if (!c.g && !aa.g && !bb.g) { const cf = c.f, af = aa.f, bf = bb.f; return { f: (fr) => (cf(fr) ? af(fr) : bf(fr)), g: false, ty }; } return { g: true, ty, f: function* (fr) { const cv = c.g ? yield* c.f(fr) : c.f(fr); const x = cv ? aa : bb; return x.g ? yield* x.f(fr) : x.f(fr); } }; }
           case 'call': return ceCall(n, fx);
-          case 'idx': { const e = ce(n.e, fx), i = ce(n.i, fx); const t = e.ty; if (VEC.is(t)) return mk([e, i], (b, k) => VEC.get(b, k), t.el); if (t.k === 'lib' && PJ.isJ(t.name)) return mk([e, i], (b, k) => PJ.child(b, k), { k: 'lib', name: 'JsonVariant' }); let ty = t.k === 'arr' ? t.of : t.k === 'ptr' ? t.to : (t.k === 'cstr' || t.k === 'str') ? mkI(8, false, true) : null; if (!ty) throw CE('這個東西不是陣列，不能用 [ ] 取值', n.ln); const ln = n.ln; return mk([e, i], (p, k) => load2(p, k, ln), ty); }
+          case 'idx': { if (hasOps) { const ov = opOvl(n.e, 'operator[]', [n.i], fx, n.ln); if (ov) return ov; } const e = ce(n.e, fx), i = ce(n.i, fx); const t = e.ty; if (VEC.is(t)) return mk([e, i], (b, k) => VEC.get(b, k), t.el); if (t.k === 'lib' && PJ.isJ(t.name)) return mk([e, i], (b, k) => PJ.child(b, k), { k: 'lib', name: 'JsonVariant' }); let ty = t.k === 'arr' ? t.of : t.k === 'ptr' ? t.to : (t.k === 'cstr' || t.k === 'str') ? mkI(8, false, true) : null; if (!ty) throw CE('這個東西不是陣列，不能用 [ ] 取值', n.ln); const ln = n.ln; return mk([e, i], (p, k) => load2(p, k, ln), ty); }
           case 'mem': return ceMem(n, fx);
           case 'cast': { let c = ce(n.e, fx); const ty = n.ty; if (c.ty && c.ty.k === 'lib' && PJ.isJ(c.ty.name) && (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float')) c = conv(c, ty, n.ln); if (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float') { if (c.ty.k === 'str') throw CE('String 不能直接轉型成數字，要用 .toInt()', n.ln); const f = co(ty); return f ? mk([c], f, ty) : { f: c.f, g: c.g, ty }; } return { f: c.f, g: c.g, ty }; }
           case 'sizeofT': return konst(sizeOfT(n.ty), mkI(IB, true));
           case 'new': {
             const ty = n.ty, ln = n.ln, pty = ty.k === 'int' && ty.ch ? { k: 'cstr' } : { k: 'ptr', to: ty };
             if (n.size) { const c = ce(n.size, fx); return mk([c], (cnt) => { if (cnt < 0 || cnt > 65536) throw RE('new 的大小 ' + cnt + ' 不合理', ln); const a = new Array(cnt); for (let i = 0; i < cnt; i++) a[i] = zeroOf(ty); return { a, i: 0 }; }, pty); }
-            if (ty.k === 'struct' && n.args && n.args.length) throw CE('new ' + ty.name + '(參數)：模擬器的 new 只支援基本型別、基本型別陣列、不帶參數的 struct／class。請改成 new ' + ty.name + '() 之後再設定成員', ln);
+            if (ty.k === 'struct' && classes[ty.name] && !n.size && ((n.args && n.args.length) || classes[ty.name].ctors.length || (classes[ty.name].bases || []).length)) { const cl = classes[ty.name], cargs = (n.args || []).map((x) => ce(x, fx)); return { g: true, ty: pty, f: function* (fr) { const vals = []; for (const c of cargs) vals.push(c.g ? yield* c.f(fr) : c.f(fr)); const o = yield* construct(cl, vals, ln); return { a: [o], i: 0 }; } }; }
+            if (ty.k === 'struct' && n.args && n.args.length) throw CE('new ' + ty.name + '(參數)：這個型別沒有可用的建構子', ln);
             if (n.args && n.args.length === 1 && (ty.k === 'int' || ty.k === 'float' || ty.k === 'bool')) { const c = ce(n.args[0], fx); const cv = co(ty); return mk([c], (v) => ({ a: [cv ? cv(v) : v], i: 0 }), pty); }
             return mk([], () => ({ a: [zeroOf(ty)], i: 0 }), pty);
           }
-          case 'delete': { const c = ce(n.e, fx); return mk([c], () => 0, VOID); }
+          case 'delete': { const c = ce(n.e, fx); if (c.ty && c.ty.k === 'ptr' && c.ty.to && c.ty.to.k === 'struct' && !n.arr) return { g: true, ty: VOID, f: function* (fr) { const r = c.g ? yield* c.f(fr) : c.f(fr); const o = r && r.a ? r.a[r.i] : null; if (o && o.__c) yield* destroy(o); return 0; } }; return mk([c], () => 0, VOID); }
           case 'sizeofE': { const c = ce(n.e, fx); return konst(sizeOfT(c.ty), mkI(IB, true)); }
           case 'comma': { const a = ce(n.a, fx), b = ce(n.b, fx); return mk([a, b], (x, y) => y, b.ty); }
           case 'list': throw CE('這裡不能用 { } 清單（只能用在宣告時給初始值）', n.ln);
@@ -5700,6 +5710,7 @@ class Component extends DCLogic {
       function ceUn(n, fx) {
         const op = n.op;
         if (op === '&') { if (n.e.t === 'id' && funcs[n.e.n] && !look(n.e.n, fx)) return { f: () => ({ __fn: funcs[n.e.n][0] }), g: false, ty: { k: 'fnptr', fn: funcs[n.e.n][0] } }; return addrOf(n.e, fx, n.ln); }
+        if (op === '*' && n.e.t === 'this') return ce(n.e, fx);
         const c = ce(n.e, fx);
         if (op === '!') { if (c.ty && c.ty.k === 'lib') return mk([c], (v) => (PJ.truthy(v) ? 0 : 1), BOOL); return mk([c], (v) => (v ? 0 : 1), BOOL); }
         if (op === '*') { const t = c.ty; const ty = t.k === 'ptr' ? t.to : t.k === 'cstr' ? mkI(8, false, true) : t.k === 'arr' ? t.of : null; if (!ty) throw CE('* 只能用在指標上', n.ln); const ln = n.ln; return mk([c], (p) => deref(p, ln), ty); }
@@ -5748,6 +5759,7 @@ class Component extends DCLogic {
         return mk([lv.base, rhs], (o, v) => { const ob = lv.arrow ? objOf(o, ln) : o; ob[lv.key.c] = v; return v; }, lv.ty);
       }
       function ceAsg(n, fx) {
+        if (hasOps && n.op !== '=') { const ov = opOvl(n.l, 'operator' + n.op, [n.r], fx, n.ln); if (ov) return ov; }
         if (n.l.t === 'idx') { const jb = ce(n.l.e, fx); if (jb.ty && jb.ty.k === 'lib' && PJ.isJ(jb.ty.name)) { const jk = ce(n.l.i, fx); let jr = ce(n.r, fx); if (n.op !== '=') { const jl = ce({ t: 'idx', e: n.l.e, i: n.l.i, ln: n.ln }, fx); jr = ceBin({ t: 'bin', op: n.op.slice(0, -1), l: n.l, r: n.r, ln: n.ln }, fx); } const rty = jr.ty; return mk([jb, jk, jr], (b, k, v) => { PJ.child(b, k).set(PJ.norm(v, rty)); return v; }, rty); } }
         const lv = lvalue(n.l, fx); let rhs;
         if (n.op === '=') { rhs = ce(n.r, fx); }
@@ -5765,8 +5777,15 @@ class Component extends DCLogic {
         if (lv.kind === 'i') return mk([lv.base, lv.key], (b, k) => { const o = load2(b, k, ln), nv = step(o); store2(b, k, nv, ln); return post ? o : nv; }, lv.ty);
         return mk([lv.base], (o) => { const ob = lv.arrow ? objOf(o, ln) : o; const ov = ob[lv.key.c], nv = step(ov); ob[lv.key.c] = nv; return post ? ov : nv; }, lv.ty);
       }
+      /* 運算子多載：左邊是 struct／class 且有 operator+ 之類的方法時，改成呼叫它 */
+      function opOvl(l, opn, args, fx, ln) {
+        if (!hasOps) return null; let lt; try { lt = ce(l, fx).ty; } catch (e) { return null; }
+        if (!lt || lt.k !== 'struct' || !classes[lt.name] || !classes[lt.name].methodMap[opn]) return null;
+        return ce({ t: 'call', f: { t: 'mem', e: l, name: opn, arrow: false, ln }, args, ln }, fx);
+      }
       function ceBin(n, fx) {
         const op = n.op, ln = n.ln;
+        if (hasOps) { const ov = opOvl(n.l, 'operator' + op, [n.r], fx, ln); if (ov) return ov; if (op === '!=') { const eq = opOvl(n.l, 'operator==', [n.r], fx, ln); if (eq) return mk([eq], (v) => (v ? 0 : 1), BOOL); } }
         if (op === '&&' || op === '||') {
           const a = ce({ t: 'cnd', e: n.l }, fx), b = ce({ t: 'cnd', e: n.r }, fx), and = op === '&&';
           if (!a.g && !b.g) { const af = a.f, bf = b.f; return and ? { f: (fr) => (af(fr) && bf(fr) ? 1 : 0), g: false, ty: BOOL } : { f: (fr) => (af(fr) || bf(fr) ? 1 : 0), g: false, ty: BOOL }; }
@@ -6035,7 +6054,7 @@ class Component extends DCLogic {
         if (!best) { const c = cands[0]; throw CE('呼叫 ' + name + '() 的參數不對：它需要 ' + c.params.length + ' 個參數，你給了 ' + args.length + ' 個（或型別不合）', ln); }
         return best;
       }
-      function userCall(fn, n, fx, recv) {
+      function userCall(fn, n, fx, recv, noVirt) {
         const ln = n.ln; const raw = argsOf(n, fx);
         const args = [];
         fn.params.forEach((p, i) => {
@@ -6051,10 +6070,11 @@ class Component extends DCLogic {
         const anyG = all.some((c) => c.g);
         return {
           g: true, ty: fn.ret, f: function* (fr) {
-            const nf = new Array(fn.nslots || all.length);
+            let fn2 = fn, nf = new Array(fn.nslots || all.length);
             for (let i = 0; i < all.length; i++) { const c = all[i]; nf[i] = c.g ? yield* c.f(fr) : c.f(fr); }
+            if (fn.virt && !noVirt && fn.hasThis && nf[0] && nf[0].__c && nf[0].__c !== fn.cls) { const rc = classes[nf[0].__c], alts = rc && rc.methodMap[fn.name]; const alt = alts && alts.find((e) => e.params.length === fn.params.length); if (alt && alt !== fn) { fn2 = alt; if (alt.nslots > nf.length) nf.length = alt.nslots; } }
             if (++rt.depth > 1500) { rt.depth = 0; throw RE('函式呼叫層數太多（遞迴沒有結束條件？）。真實板子的記憶體會被用光而當機', ln); }
-            const b = fn.body, r = b.g ? yield* b.f(nf) : b.f(nf);
+            const b = fn2.body, r = b.g ? yield* b.f(nf) : b.f(nf);
             rt.depth--;
             if (r === RET) { const v = rt.rv; rt.rv = undefined; return v; }
             return fn.ret.k === 'void' ? undefined : 0;
@@ -6115,7 +6135,7 @@ class Component extends DCLogic {
       function callScope(n, fx) {
         const s = n.f, ln = n.ln;
         if (libs[s.a] && libs[s.a].statics && libs[s.a].statics[s.b]) { const raw = argsOf(n, fx), st = libs[s.a].statics[s.b]; return mk(raw, (...a) => st.f(a, ln), tyOf(st.t)); }
-        const cl = classes[s.a]; if (cl && cl.methodMap[s.b]) { const raw = argsOf(n, fx); const fn = pickFn(cl.methodMap[s.b], raw, ln, s.b); return userCall(fn, n, fx, null); }
+        const cl = classes[s.a]; if (cl && cl.methodMap[s.b]) { const raw = argsOf(n, fx); const fn = pickFn(cl.methodMap[s.b], raw, ln, s.b); const rc = fn.hasThis && fx && fx.cls ? { f: (fr) => fr[0], g: false, ty: { k: 'struct', name: fx.cls } } : null; if (fn.hasThis && !rc) throw CE(s.a + '::' + s.b + '() 是一般成員函式，要用在類別的方法裡面（或寫成 物件.' + s.b + '()）', ln); return userCall(fn, n, fx, rc, true); }
         throw CE('模擬器不認得 ' + s.a + '::' + s.b + '()', ln);
       }
       ['strcpy', 'strlen', 'strcmp', 'strncpy', 'strcat', 'strncmp', 'strstr', 'strchr', 'strcasecmp', 'strncat', 'sprintf', 'snprintf', 'printf'].forEach((nm) => { if (BF[nm] && !BF[nm + '_P']) BF[nm + '_P'] = BF[nm]; });
@@ -6335,15 +6355,26 @@ class Component extends DCLogic {
         const dv = args.length > 1 ? conv(args[1], el, ln) : null;
         return mk(dv ? [args[0], dv] : [args[0]], (n, d) => { if (n < 0 || n > 1e6) throw RE('vector 大小不合理：' + n, ln); const a = []; for (let i = 0; i < n; i++) a.push(d === undefined ? VEC.zero(el) : (VEC.is(el) ? VEC.clone(d) : d)); return VEC.mk(el, a); }, ty);
       }
-      function* construct(cl, vals, ln) {
-        const o = cl.newObj(); const cands = cl.ctors.filter((c) => c.params.length >= vals.length && c.params.filter((p) => !p.def).length <= vals.length);
+      function* constructInto(cl, o, vals, ln) {
+        const cands = cl.ctors.filter((c) => c.params.length >= vals.length && c.params.filter((p) => !p.def).length <= vals.length).sort((a, b) => a.params.length - b.params.length);
         if (cands.length) {
           const ct = cands[0]; const nf = new Array(ct.nslots || 1 + vals.length); nf[0] = o; for (let i = 0; i < vals.length; i++) { const c = co(ct.params[i].ty); nf[i + 1] = c ? c(vals[i]) : vals[i]; }
+          for (const bn of cl.bases || []) { const bi = ct.baseInit && ct.baseInit[bn]; const bv = []; if (bi) for (const c of bi) bv.push(c.g ? yield* c.f(nf) : c.f(nf)); yield* constructInto(classes[bn], o, bv, ln); }
           for (const il of ct.initC) { const x = il.c.g ? yield* il.c.f(nf) : il.c.f(nf); o[il.f] = x; }
           if (ct.body) { const r = ct.body.g ? yield* ct.body.f(nf) : ct.body.f(nf); }
-        } else if (vals.length) { cl.fields.forEach((f, i) => { if (i < vals.length) o[f.name] = vals[i]; }); }
-        return o;
+        } else {
+          for (const bn of cl.bases || []) yield* constructInto(classes[bn], o, [], ln);
+          if (vals.length) { cl.fields.forEach((f, i) => { if (i < vals.length) o[f.name] = vals[i]; }); }
+        }
       }
+      /* 解構函式：衍生類別先、基底類別後；delete 與區域物件離開 { } 時會呼叫 */
+      function hasDtor(cl) { return !!cl && (!!cl.dtor || (cl.bases || []).some((b) => hasDtor(classes[b]))); }
+      function* destroyAs(cl, o) {
+        if (cl.dtor) { if (!cl.dtorE) { const e = { name: '~' + cl.name, params: [], ret: VOID, nslots: 1, hasThis: true, body: null, def: cl.dtor, cls: cl.name }; const fx = newFx(e, cl.name); fx.nslots = 1; e.body = cs(cl.dtor.body, fx); e.nslots = fx.nslots; cl.dtorE = e; } const e = cl.dtorE, nf = new Array(e.nslots || 1); nf[0] = o; const r = e.body.g ? yield* e.body.f(nf) : e.body.f(nf); }
+        for (let i = (cl.bases || []).length - 1; i >= 0; i--) yield* destroyAs(classes[cl.bases[i]], o);
+      }
+      function* destroy(o) { if (o.__dead) return; o.__dead = 1; const cl = classes[o.__c]; if (cl) yield* destroyAs(cl, o); }
+      function* construct(cl, vals, ln) { const o = cl.newObj(); yield* constructInto(cl, o, vals, ln); return o; }
       /* ---------- 陳述句 ---------- */
       const LOOPQ = 200, QMS = 0.2;
       function seq(L) {
@@ -6354,9 +6385,17 @@ class Component extends DCLogic {
       const asBool = (c) => c;
       function cs(n, fx) {
         switch (n.t) {
-          case 'blk': { fx.scopes.push({}); const L = n.body.map((s) => cs(s, fx)); fx.scopes.pop(); return seq(L); }
+          case 'blk': {
+            fx.scopes.push({}); fx.dtl = fx.dtl || []; fx.dtl.push([]); const L = n.body.map((s) => cs(s, fx)); const dl = fx.dtl.pop(); fx.scopes.pop(); const body = seq(L);
+            if (!dl.length) return body;
+            return { g: true, f: function* (fr) { for (const sl of dl) fr[sl] = undefined; const r = body.g ? yield* body.f(fr) : body.f(fr); const sv = rt.rv; for (let i = dl.length - 1; i >= 0; i--) { const o = fr[dl[i]]; if (o && o.__c) yield* destroy(o); } rt.rv = sv; return r; } };
+          }
           case 'expr': { const e = ce(n.e, fx); if (!e.g) { const f = e.f; return { f: (fr) => { f(fr); }, g: false }; } return { g: true, f: function* (fr) { yield* e.f(fr); } }; }
-          case 'decl': { const parts = n.vars.map((v) => declVar(v, fx, n.st, n.cn, false)); return seq(parts); }
+          case 'decl': {
+            const parts = n.vars.map((v) => declVar(v, fx, n.st, n.cn, false));
+            if (fx.dtl && fx.dtl.length && !n.st) n.vars.forEach((v) => { const vv = fx.scopes[fx.scopes.length - 1][v.name]; if (vv && vv.kind === 'l' && !vv.ref && vv.ty && vv.ty.k === 'struct' && (!v.dims || !v.dims.length) && hasDtor(classes[vv.ty.name])) fx.dtl[fx.dtl.length - 1].push(vv.slot); });
+            return seq(parts);
+          }
           case 'if': {
             const c = ce({ t: 'cnd', e: n.c }, fx); const a = cs(n.a, fx), b = n.b ? cs(n.b, fx) : null;
             if (!c.g && !a.g && !(b && b.g)) { const cf = c.f, af = a.f, bf = b && b.f; return b ? { f: (fr) => (cf(fr) ? af(fr) : bf(fr)), g: false } : { f: (fr) => { if (cf(fr)) return af(fr); }, g: false }; }
@@ -6398,20 +6437,38 @@ class Component extends DCLogic {
         throw CE('模擬器還不支援這種陳述句（' + n.t + '）', n.ln);
       }
       /* ---------- 類別、函式、全域 ---------- */
+      /* ---------- 繼承：把基底類別的欄位／靜態成員放到衍生類別前面（名字相同的由衍生類別蓋掉） ---------- */
+      const inhDone = {};
+      function flatFields(cl) {
+        if (inhDone[cl.name]) return; inhDone[cl.name] = 1;
+        const fs = [], ss = [];
+        (cl.bases || []).forEach((bn) => { const b = classes[bn]; flatFields(b); b.fields.forEach((f) => { if (!fs.some((x) => x.name === f.name) && !cl.fields.some((x) => x.name === f.name)) fs.push(f); }); b.statics.forEach((f) => { if (!ss.some((x) => x.name === f.name)) { ss.push(f); cl.staticOwner = cl.staticOwner || {}; cl.staticOwner[f.name] = (b.staticOwner && b.staticOwner[f.name]) || b.name; } }); (b.inhStatics || []).forEach((f) => { if (!ss.some((x) => x.name === f.name)) { ss.push(f); cl.staticOwner = cl.staticOwner || {}; cl.staticOwner[f.name] = b.staticOwner[f.name]; } }); });
+        cl.fields = fs.concat(cl.fields); cl.inhStatics = ss;
+      }
+      Object.keys(classes).forEach((nm) => flatFields(classes[nm]));
       Object.keys(classes).forEach((nm) => {
         const cl = classes[nm]; if (cl.__done) return; cl.__done = 1;
         cl.fieldMap = {}; cl.staticMap = {}; cl.methodMap = {};
         cl.fields.forEach((f) => { const dims = f.dims.map((d) => (d ? cEval(d, null) : 0)); f.ty2 = dims.length ? arrTy(f.ty, dims) : f.ty; f.dimsN = dims; cl.fieldMap[f.name] = { ty: f.ty2, dims: f.dimsN }; });
         cl.statics.forEach((f) => { cl.staticMap[f.name] = 1; });
+        (cl.inhStatics || []).forEach((f) => { if (!cl.staticMap[f.name]) cl.staticMap[f.name] = 1; });
       });
       Object.keys(classes).forEach((nm) => {
         const cl = classes[nm]; if (cl.__done2) return; cl.__done2 = 1;
         cl.newObj = () => { const o = { __c: cl.name }; cl.fields.forEach((f) => { o[f.name] = f.ty2.k === 'arr' ? zeroArr(f.ty2) : zeroOf(f.ty2); if (f.initC) o[f.name] = f.initC.f(null); }); return o; };
       });
-      ast.items.filter((i) => i.t === 'func' && i.cls).forEach((i) => { const cl = classes[i.cls]; if (!cl) throw CE('找不到類別 ' + i.cls, i.ln); cl.methods.push({ name: i.name, ret: i.ret, params: i.params, body: i.body, ln: i.ln, cls: i.cls, st: i.st }); });
+      ast.items.filter((i) => i.t === 'func' && i.cls).forEach((i) => { const cl = classes[i.cls]; if (!cl) throw CE('找不到類別 ' + i.cls, i.ln); const px = cl.methods.findIndex((m) => m.name === i.name && !m.body && m.params.length === i.params.length); let vr = false; if (px >= 0) { vr = cl.methods[px].virt; cl.methods.splice(px, 1); } cl.methods.push({ name: i.name, ret: i.ret, params: i.params, body: i.body, ln: i.ln, cls: i.cls, st: i.st, virt: vr }); });
+      /* 繼承：把基底類別的方法複製到衍生類別（衍生類別有同名同參數個數的就視為覆寫；基底是 virtual 的，覆寫也是 virtual） */
+      const inhM = {};
+      function flatMethods(cl) {
+        if (inhM[cl.name]) return; inhM[cl.name] = 1;
+        (cl.bases || []).forEach((bn) => { const b = classes[bn]; flatMethods(b); b.methods.forEach((bm) => { const mine = cl.methods.find((m) => m.name === bm.name && m.params.length === bm.params.length); if (mine) { if (bm.virt) mine.virt = true; if (bm.pure && !mine.body && !mine.pure) mine.body = null; } else cl.methods.push(Object.assign({}, bm)); }); });
+      }
+      Object.keys(classes).forEach((nm) => flatMethods(classes[nm]));
       const entries = [];
-      const mkEntry = (def, cl) => { const e = { name: def.name, params: def.params, ret: def.ret, nslots: 0, hasThis: !!cl && !def.st, body: null, def, cls: cl ? cl.name : null }; entries.push(e); return e; };
-      Object.keys(classes).forEach((nm) => { const cl = classes[nm]; if (cl.__done3) return; cl.__done3 = 1; cl.methods.forEach((m) => { if (!m.body) return; (cl.methodMap[m.name] = cl.methodMap[m.name] || []).push(mkEntry(m, cl)); }); cl.ctors.forEach((c) => { c.nslots = 0; c.hasThis = true; c.ret = VOID; c.initC = []; }); });
+      hasOps = Object.keys(classes).some((c) => classes[c].methods.some((m) => /^operator/.test(m.name)));
+      const mkEntry = (def, cl) => { const e = { name: def.name, params: def.params, ret: def.ret, nslots: 0, hasThis: !!cl && !def.st, body: null, def, cls: cl ? cl.name : null, virt: !!def.virt }; entries.push(e); return e; };
+      Object.keys(classes).forEach((nm) => { const cl = classes[nm]; if (cl.__done3) return; cl.__done3 = 1; cl.methods.forEach((m) => { if (!m.body && !m.virt) return; const en = mkEntry(m, cl); if (!m.body) { en.stub = true; en.body = { g: false, f: () => { throw RE('呼叫到純虛擬函式 ' + cl.name + '::' + m.name + '（衍生類別沒有實作它）', m.ln); } }; en.nslots = 1; } (cl.methodMap[m.name] = cl.methodMap[m.name] || []).push(en); }); cl.ctors.forEach((c) => { c.nslots = 0; c.hasThis = true; c.ret = VOID; c.initC = []; }); });
       ast.items.filter((i) => i.t === 'func' && !i.cls && !i.tmpl).forEach((i) => { (funcs[i.name] = funcs[i.name] || []).push(mkEntry(i, null)); });
       ast.items.filter((i) => i.t === 'func' && i.tmpl).forEach((i) => { (tmplFuncs[i.name] = tmplFuncs[i.name] || []).push(i); });
       // 全域變數
@@ -6420,9 +6477,9 @@ class Component extends DCLogic {
       Object.keys(classes).forEach((nm) => { const cl = classes[nm]; cl.statics.forEach((v) => { const full = Object.assign({}, v, { name: cl.name + '::' + v.name }); ginit.push(declVar(full, gx, true, false, true)); }); cl.fields.forEach((f) => { if (f.init && f.init.t !== 'list') { f.initC = conv(ce(f.init, newFx(null, cl.name)), f.ty2, f.ln); } }); });
       // 函式本體
       const compileBody = (e) => { const def = e.def; const fx = newFx(e, e.cls); if (e.hasThis) fx.nslots = 1; e.params.forEach((p) => addVar(fx, p.name || '_' + fx.nslots, p.ty, { ref: p.ref })); e.body = cs(def.body, fx); e.nslots = fx.nslots; };
-      entries.forEach((e) => { if (!e.def.cap) compileBody(e); });
+      entries.forEach((e) => { if (!e.def.cap && !e.stub) compileBody(e); });
       entries.forEach((e) => { if (e.def.cap && !e.compiled) compileBody(e); });
-      Object.keys(classes).forEach((nm) => { const cl = classes[nm]; cl.ctors.forEach((c) => { const fx = newFx(c, cl.name); fx.nslots = 1; c.ret = VOID; c.params.forEach((p) => addVar(fx, p.name, p.ty, { ref: p.ref })); c.init.forEach((il) => { const fd = cl.fieldMap[il.f]; if (!fd) throw CE(nm + ' 沒有成員 ' + il.f, c.ln); c.initC.push({ f: il.f, c: conv(ce(il.a[0] || { t: 'num', v: 0, ln: c.ln }, fx), fd.ty, c.ln) }); }); c.body = c.body ? cs(c.body, fx) : { f: () => { }, g: false }; c.nslots = fx.nslots; }); });
+      Object.keys(classes).forEach((nm) => { const cl = classes[nm]; cl.ctors.forEach((c) => { const fx = newFx(c, cl.name); fx.nslots = 1; c.ret = VOID; c.params.forEach((p) => addVar(fx, p.name, p.ty, { ref: p.ref })); c.init.forEach((il) => { if ((cl.bases || []).indexOf(il.f) >= 0) { c.baseInit = c.baseInit || {}; c.baseInit[il.f] = il.a.map((x) => ce(x, fx)); return; } const fd = cl.fieldMap[il.f]; if (!fd) throw CE(nm + ' 沒有成員 ' + il.f, c.ln); c.initC.push({ f: il.f, c: conv(ce(il.a[0] || { t: 'num', v: 0, ln: c.ln }, fx), fd.ty, c.ln) }); }); c.body = c.body ? cs(c.body, fx) : { f: () => { }, g: false }; c.nslots = fx.nslots; }); });
       if (!funcs.setup) throw CE('找不到 void setup()：Arduino 程式一定要有 void setup() { } 和 void loop() { }', 1);
       if (!funcs.loop) throw CE('找不到 void loop()：Arduino 程式一定要有 void setup() { } 和 void loop() { }', 1);
       function* runFn(e, args) {
