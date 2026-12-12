@@ -4682,7 +4682,8 @@ class Component extends DCLogic {
           const t = T[p]; if (t.t !== 'op') break;
           if (t.v === '(') { p++; e = { t: 'call', f: e, args: args(), ln: t.ln }; continue; }
           if (t.v === '[') { p++; const i = expr(); need(']'); e = { t: 'idx', e, i, ln: t.ln }; continue; }
-          if (t.v === '.' || t.v === '->') { p++; const nm = ident(); e = { t: 'mem', e, name: nm, arrow: t.v === '->', ln: t.ln }; continue; }
+          if (t.v === '.' || t.v === '->') { p++; let nm = ident();
+            if ((nm === 'as' || nm === 'is' || nm === 'to') && isOp('<')) { let q = p + 1, tx = ''; while (T[q] && (T[q].t === 'id' || (T[q].t === 'op' && T[q].v === '*'))) { tx += T[q].v; q++; } if (T[q] && T[q].t === 'op' && T[q].v === '>' && T[q + 1] && T[q + 1].t === 'op' && T[q + 1].v === '(') { nm = nm + '<' + tx + '>'; p = q + 1; } } e = { t: 'mem', e, name: nm, arrow: t.v === '->', ln: t.ln }; continue; }
           if (t.v === '++' || t.v === '--') { p++; e = { t: 'post', op: t.v, e, ln: t.ln }; continue; }
           break;
         }
@@ -4879,6 +4880,7 @@ class Component extends DCLogic {
     /* 以字串顯示一個值（String(x)／print） */
     function toS(v, ty, d) {
       if (!ty) return String(v);
+      if (ty.k === 'lib' && typeof PJ !== 'undefined') return PJ.toS(v);
       if (ty.k === 'str' || ty.k === 'cstr') return typeof v === 'string' ? v : cstrOf(v);
       if (ty.k === 'int') return ty.ch ? String.fromCharCode(v) : String(v);
       if (ty.k === 'bool') return v ? '1' : '0';
@@ -4912,10 +4914,137 @@ class Component extends DCLogic {
       });
     }
 
+    /* ================= ArduinoJson：JsonDocument / JsonObject / JsonArray / JsonVariant ================= */
+    const PJ = (() => {
+      class JF { constructor(v, p) { this.v = v; this.p = p; } }
+      const isMap = (x) => x instanceof Map;
+      const isRef = (v) => !!v && v.__lib === 'JsonV';
+      const kOf = (k) => (typeof k === 'number' ? k : cstrOf(k));
+      const mkRef = (get, set) => ({ __lib: 'JsonV', get, set });
+      const newDoc = () => { const h = { v: null }; const d = mkRef(() => h.v, (x) => { h.v = x; }); d.isDoc = true; return d; };
+      const child = (r, key) => { key = kOf(key); const x = mkRef(() => { const c = r.get(); if (typeof key === 'number') return Array.isArray(c) ? c[key] : undefined; return isMap(c) ? c.get(key) : undefined; }, (v) => { let c = r.get(); if (typeof key === 'number') { if (!Array.isArray(c)) { c = []; r.set(c); } while (c.length < key) c.push(null); c[key] = v; } else { if (!isMap(c)) { c = new Map(); r.set(c); } c.set(key, v); } }); x.k = key; x.par = r; return x; };
+      const fmtF = (f) => { let v = f.v; if (v !== v || v === Infinity || v === -Infinity) return 'null'; let s = Number(v.toPrecision(f.p || 9)).toString(); if (/e/.test(s)) { const n = Number(s); s = Math.abs(n) >= 1e21 || (Math.abs(n) < 1e-6 && n !== 0) ? n.toExponential().replace('e+', 'e+') : String(n); } else if (s.indexOf('.') < 0) s += '.0'; return s; };
+      const esc = (s) => '"' + String(s).replace(/[\\"\u0000-\u001f]/g, (c) => ({ '"': '\\"', '\\': '\\\\', '\n': '\\n', '\r': '\\r', '\t': '\\t', '\b': '\\b', '\f': '\\f' }[c] || '\\u' + ('0000' + c.charCodeAt(0).toString(16)).slice(-4))) + '"';
+      function ser(v, pretty, ind) {
+        if (v === null || v === undefined) return 'null';
+        if (v instanceof JF) return fmtF(v);
+        if (typeof v === 'number') return v !== v || v === Infinity || v === -Infinity ? 'null' : String(v);
+        if (typeof v === 'boolean') return v ? 'true' : 'false';
+        if (typeof v === 'string') return esc(v);
+        const pad = pretty ? '\n' + '  '.repeat(ind + 1) : '', end = pretty ? '\n' + '  '.repeat(ind) : '';
+        if (Array.isArray(v)) { if (!v.length) return '[]'; return '[' + pad + v.map((x) => ser(x, pretty, ind + 1)).join(',' + pad) + end + ']'; }
+        if (isMap(v)) { if (!v.size) return '{}'; const o = []; v.forEach((x, k) => o.push(esc(k) + (pretty ? ': ' : ':') + ser(x, pretty, ind + 1))); return '{' + pad + o.join(',' + pad) + end + '}'; }
+        return 'null';
+      }
+      const val = (r) => (isRef(r) ? r.get() : r);
+      const plain = (x) => (x instanceof JF ? x.v : x);
+      const num = (r) => { if (r && r.__lib === 'JsonErr') return r.code; let v = plain(val(r)); if (typeof v === 'number') return v; if (typeof v === 'boolean') return v ? 1 : 0; if (typeof v === 'string') { const n = parseFloat(v); return n === n ? n : 0; } return 0; };
+      const isInt = (x) => typeof x === 'number' && Math.floor(x) === x;
+      const str = (r) => { const v = val(r); if (v === undefined || v === null) return 'null'; if (typeof v === 'string') return v; return ser(v, false, 0); };
+      const cstr = (r) => { const v = val(r); return typeof v === 'string' ? v : ''; };
+      const truthy = (r) => { if (r && r.__lib === 'JsonErr') return r.code ? 1 : 0; const v = plain(val(r)); if (typeof v === 'number') return v ? 1 : 0; if (typeof v === 'boolean') return v ? 1 : 0; if (typeof v === 'string') return v.length ? 1 : 0; if (isMap(v) || Array.isArray(v)) return 1; return 0; };
+      const toS = (v) => { if (v && v.__lib === 'JsonErr') return v.name; if (v && v.__lib === 'JsonKey') return v.s; return isRef(v) ? str(v) : String(v); };
+      /* 輸入值（依 C++ 型別）→ JSON 內部值 */
+      const norm = (v, ty) => {
+        if (isRef(v)) { const x = v.get(); return deep(x); }
+        if (!ty) return v;
+        if (ty.k === 'bool') return v ? true : false;
+        if (ty.k === 'float') return ty.d ? new JF(v, 9) : new JF(v, 7);
+        if (ty.k === 'int') return ty.ch ? v : v;
+        if (ty.k === 'str' || ty.k === 'cstr') return typeof v === 'string' ? v : cstrOf(v);
+        if (ty.k === 'arr' || ty.k === 'ptr') return cstrOf(v);
+        return v;
+      };
+      const deep = (x) => (Array.isArray(x) ? x.map(deep) : isMap(x) ? new Map(Array.from(x, ([k, y]) => [k, deep(y)])) : x);
+      /* 解析（比標準 JSON 寬鬆一點，和 ArduinoJson 類似：可用單引號）*/
+      function parse(src) {
+        let i = 0; const n = src.length; let depth = 0;
+        const E = (c) => { const e = new Error(c); e.jc = c; return e; };
+        const ws = () => { while (i < n) { const c = src[i]; if (c === ' ' || c === '\t' || c === '\n' || c === '\r') i++; else if (c === '/' && src[i + 1] === '/') { while (i < n && src[i] !== '\n') i++; } else if (c === '/' && src[i + 1] === '*') { const j = src.indexOf('*/', i + 2); if (j < 0) throw E('IncompleteInput'); i = j + 2; } else break; } };
+        const strv = () => { const q = src[i++]; let s = ''; for (;;) { if (i >= n) throw E('IncompleteInput'); const c = src[i++]; if (c === q) return s; if (c === '\\') { if (i >= n) throw E('IncompleteInput'); const d = src[i++]; if (d === 'n') s += '\n'; else if (d === 't') s += '\t'; else if (d === 'r') s += '\r'; else if (d === 'b') s += '\b'; else if (d === 'f') s += '\f'; else if (d === 'u') { const h = src.slice(i, i + 4); if (!/^[0-9a-fA-F]{4}$/.test(h)) throw E(i + 4 > n ? 'IncompleteInput' : 'InvalidInput'); s += String.fromCharCode(parseInt(h, 16)); i += 4; } else s += d; } else s += c; } };
+        const value = () => {
+          ws(); if (i >= n) throw E('IncompleteInput'); const c = src[i];
+          if (c === '{') { if (++depth > 10) throw E('TooDeep'); i++; const m = new Map(); ws(); if (src[i] === '}') { i++; depth--; return m; } for (;;) { ws(); if (i >= n) throw E('IncompleteInput'); if (src[i] !== '"' && src[i] !== "'") throw E('InvalidInput'); const k = strv(); ws(); if (i >= n) throw E('IncompleteInput'); if (src[i] !== ':') throw E('InvalidInput'); i++; m.set(k, value()); ws(); if (i >= n) throw E('IncompleteInput'); if (src[i] === ',') { i++; continue; } if (src[i] === '}') { i++; depth--; return m; } throw E('InvalidInput'); } }
+          if (c === '[') { if (++depth > 10) throw E('TooDeep'); i++; const a = []; ws(); if (src[i] === ']') { i++; depth--; return a; } for (;;) { a.push(value()); ws(); if (i >= n) throw E('IncompleteInput'); if (src[i] === ',') { i++; continue; } if (src[i] === ']') { i++; depth--; return a; } throw E('InvalidInput'); } }
+          if (c === '"' || c === "'") return strv();
+          const m = /^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(src.slice(i, i + 40));
+          if (m) { i += m[0].length; if (/[.eE]/.test(m[0])) return new JF(parseFloat(m[0]), 9); return parseInt(m[0], 10); }
+          const w = /^[A-Za-z]+/.exec(src.slice(i, i + 8)); if (w) { const t = w[0]; if (t === 'true') { i += 4; return true; } if (t === 'false') { i += 5; return false; } if (t === 'null') { i += 4; return null; } if ('true'.startsWith(t) || 'false'.startsWith(t) || 'null'.startsWith(t)) { if (i + t.length >= n) throw E('IncompleteInput'); } }
+          throw E('InvalidInput');
+        };
+        ws(); if (i >= n) throw E('EmptyInput');
+        const v = value(); return v;
+      }
+      const ERR = (name) => ({ __lib: 'JsonErr', name, code: name === 'Ok' ? 0 : ({ EmptyInput: 1, IncompleteInput: 2, InvalidInput: 3, NoMemory: 4, TooDeep: 5 }[name] || 3) });
+      const deser = (doc, src) => { try { const v = parse(src); doc.set(v); return ERR('Ok'); } catch (e) { if (e.jc) { doc.set(null); return ERR(e.jc); } throw e; } };
+      const NAMES = ['JsonDocument', 'JsonVariant', 'JsonObject', 'JsonArray', 'JsonObjectConst', 'JsonArrayConst', 'JsonVariantConst', 'JsonPair', 'DynamicJsonDocument', 'StaticJsonDocument', 'BasicJsonDocument'];
+      const isJ = (nm) => NAMES.indexOf(nm) >= 0 || nm === 'DeserializationError' || nm === 'JsonKey';
+      /* 把 JSON 值轉成某個 C++ 型別（給 as<T>、轉型、for 迴圈變數用）*/
+      const convTo = (ty) => {
+        if (!ty) return (r) => r;
+        if (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float') return (r) => (ty.k === 'bool' ? truthy(r) : num(r));
+        if (ty.k === 'str') return str; if (ty.k === 'cstr') return cstr;
+        return (r) => r;
+      };
+      const or = (r, d, ty) => {
+        const v = plain(val(r)); if (v === undefined || v === null) return d;
+        if (ty && (ty.k === 'str' || ty.k === 'cstr')) return typeof v === 'string' ? v : d;
+        if (ty && (ty.k === 'int' || ty.k === 'float')) return typeof v === 'number' || typeof v === 'boolean' ? num(r) : d;
+        if (ty && ty.k === 'bool') return typeof v === 'boolean' ? (v ? 1 : 0) : d;
+        return r;
+      };
+      const entries = (r) => { const c = val(r); if (isMap(c)) return Array.from(c.keys(), (k) => { const x = child(r, k); x.key_ = k; return x; }); if (Array.isArray(c)) return c.map((_, i) => child(r, i)); return []; };
+      const asT = (nm, t) => (s) => (nm === 'is' ? null : null);
+      const m = {}, rt_ = {};
+      const defM = (names, ret, f) => names.split(' ').forEach((nm) => { m[nm] = f; rt_[nm] = ret; });
+      const ints = ['int', 'long', 'short', 'unsignedint', 'unsignedlong', 'unsignedshort', 'uint8_t', 'uint16_t', 'uint32_t', 'int8_t', 'int16_t', 'int32_t', 'size_t', 'char', 'byte', 'longlong', 'unsignedlonglong', 'uint64_t', 'int64_t'];
+      ints.forEach((t) => { defM('as<' + t + '>', /^unsigned|^uint|^size|^byte/.test(t) ? (/long|32|64|size/.test(t) ? 'ulong' : 'uint') : (/long|32|64/.test(t) ? 'long' : 'int'), (s) => { const x = num(s); return /^unsigned|^uint|^size|^byte/.test(t) ? Math.trunc(x) >>> 0 : Math.trunc(x) | 0; }); });
+      defM('as<float>', 'float', (s) => Math.fround(num(s))); defM('as<double>', 'double', (s) => num(s));
+      defM('as<bool>', 'bool', (s) => truthy(s));
+      defM('as<String>', 'str', (s) => str(s)); defM('as<constchar*>', 'cstr', (s) => cstr(s)); defM('as<char*>', 'cstr', (s) => cstr(s));
+      ['JsonObject', 'JsonArray', 'JsonVariant', 'JsonObjectConst', 'JsonArrayConst', 'JsonVariantConst'].forEach((t) => { defM('as<' + t + '>', 'lib:JsonVariant', (s) => s); defM('to<' + t + '>', 'lib:JsonVariant', (s) => { s.set(t.indexOf('Array') >= 0 ? [] : t.indexOf('Object') >= 0 ? new Map() : null); return s; }); });
+      defM('is<int> is<long> is<short> is<unsignedint> is<unsignedlong> is<uint8_t> is<uint16_t> is<uint32_t> is<int8_t> is<int16_t> is<int32_t>', 'bool', (s) => (isInt(plain(val(s))) && !(val(s) instanceof JF) ? 1 : 0));
+      defM('is<float> is<double>', 'bool', (s) => { const v = val(s); return v instanceof JF || typeof v === 'number' ? 1 : 0; });
+      defM('is<bool>', 'bool', (s) => (typeof val(s) === 'boolean' ? 1 : 0));
+      defM('is<String> is<constchar*> is<char*>', 'bool', (s) => (typeof val(s) === 'string' ? 1 : 0));
+      defM('is<JsonObject> is<JsonObjectConst>', 'bool', (s) => (isMap(val(s)) ? 1 : 0)); defM('is<JsonArray> is<JsonArrayConst>', 'bool', (s) => (Array.isArray(val(s)) ? 1 : 0));
+      defM('is<JsonVariant>', 'bool', (s) => (val(s) !== undefined ? 1 : 0));
+      defM('isNull', 'bool', (s) => { const v = val(s); return v === undefined || v === null ? 1 : 0; });
+      defM('isUnbound', 'bool', (s) => (val(s) === undefined ? 1 : 0));
+      defM('containsKey', 'bool', (s, a) => { const c = val(s); return isMap(c) && c.has(kOf(a[0])) ? 1 : 0; });
+      defM('size', 'int', (s) => { const c = val(s); return isMap(c) ? c.size : Array.isArray(c) ? c.length : 0; });
+      defM('memoryUsage', 'int', (s) => { const c = val(s); return 16 * (isMap(c) ? c.size * 2 : Array.isArray(c) ? c.length : 0); });
+      defM('nesting', 'int', (s) => { const d = (x) => (Array.isArray(x) ? 1 + Math.max(0, ...x.map(d)) : isMap(x) ? 1 + Math.max(0, ...Array.from(x.values(), d)) : 0); return d(val(s)); });
+      defM('capacity', 'int', () => 1024); defM('overflowed', 'bool', () => 0); defM('garbageCollect', 'void', () => 0 );
+      defM('clear', 'void', (s) => { const c = val(s); if (s.isDoc) s.set(null); else if (isMap(c)) c.clear(); else if (Array.isArray(c)) c.length = 0; else s.set(null); });
+      defM('set', 'bool', (s, a, t) => { s.set(norm(a[0], t[0])); return 1; });
+      defM('add', 'lib:JsonVariant', (s, a, t) => { let c = val(s); if (c === undefined || c === null) { c = []; s.set(c); } if (!Array.isArray(c)) return a.length ? 0 : child(s, 0); c.push(a.length ? norm(a[0], t[0]) : null); return a.length ? 1 : child(s, c.length - 1); });
+      defM('createNestedObject', 'lib:JsonVariant', (s, a) => { const c = val(s); if (a.length) { const r = child(s, a[0]); r.set(new Map()); return r; } if (!Array.isArray(c)) s.set([]); const arr = val(s); arr.push(new Map()); return child(s, arr.length - 1); });
+      defM('createNestedArray', 'lib:JsonVariant', (s, a) => { const c = val(s); if (a.length) { const r = child(s, a[0]); r.set([]); return r; } if (!Array.isArray(c)) s.set([]); const arr = val(s); arr.push([]); return child(s, arr.length - 1); });
+      defM('remove', 'void', (s, a) => { const c = val(s); if (isMap(c)) c.delete(kOf(a[0])); else if (Array.isArray(c) && typeof a[0] === 'number') c.splice(a[0], 1); });
+      defM('getMember getOrAddMember getElement getOrAddElement', 'lib:JsonVariant', (s, a) => child(s, a[0]));
+      defM('key', 'lib:JsonKey', (s) => ({ __lib: 'JsonKey', s: String(s.key_ !== undefined ? s.key_ : s.k) }));
+      defM('value', 'lib:JsonVariant', (s) => s);
+      defM('c_str f_str', 'cstr', (s) => (s && s.__lib === 'JsonErr' ? s.name : s && s.__lib === 'JsonKey' ? s.s : cstr(s)));
+      defM('code', 'int', (s) => s.code);
+      defM('toString', 'str', (s) => (s && s.__lib === 'JsonKey' ? s.s : str(s)));
+      defM('length', 'int', (s) => (s && s.__lib === 'JsonKey' ? s.s.length : cstr(s).length));
+      defM('shallowCopy', 'void', (s, a) => { s.set(val(a[0])); });
+      const install = (libs, host) => {
+        NAMES.concat(['DeserializationError', 'JsonKey']).forEach((nm) => {
+          if (libs[nm]) return;
+          libs[nm] = { ctor: () => (nm === 'DeserializationError' ? ERR('Ok') : /Document$/.test(nm) ? newDoc() : mkRef(() => undefined, () => { })), m, r: rt_ };
+        });
+        const c = (host.consts = host.consts || {}); ['Ok', 'EmptyInput', 'IncompleteInput', 'InvalidInput', 'NoMemory', 'TooDeep'].forEach((k, i) => { c['DeserializationError::' + k] = i; });
+      };
+      return { install, JF, isRef, newDoc, child, ser, parse, deser, ERR, num, str, cstr, truthy, toS, norm, convTo, or, entries, isJ, NAMES, m, r: rt_, val, mkRef };
+    })();
+
     function compile(src, host) {
       const RT = mkRt(host), IB = RT.IB, arith = RT.arith, promote = RT.promote;
       const notes = { inc: [] };
       const libs = host.libs || {}, objs = Object.assign({}, host.objs || {});
+      if (/ArduinoJson|\bJson(Document|Object|Array|Variant)|DeserializationError/.test(src)) PJ.install(libs, host);
       const libCls = {}; Object.keys(libs).forEach(k => { libCls[k] = 1; });
       let toks = preprocess(src, host.macros || {}, notes);
       /* Adafruit_Sensor 的 sensors_event_t：程式沒自己定義時，補一個內建的結構（token 行號 0，不會讓錯誤行號位移） */
@@ -4971,6 +5100,7 @@ class Component extends DCLogic {
       function conv(c, ty, ln) {
         if (!ty) return c;
         const f = co(ty), sk = ty.k;
+        if (c.ty && c.ty.k === 'lib' && PJ.isJ(c.ty.name) && ty.k !== 'lib') { const cf = PJ.convTo(ty); const base = mk([c], cf, ty); return f && (sk === 'int' || sk === 'float') ? mk([base], f, ty) : base; }
         if (sk === 'str' && c.ty && c.ty.k !== 'str') { if (c.ty.k === 'cstr') return mk([c], (v) => cstrOf(v), STR); if (isN(c.ty)) return c; return c; }
         if (sk === 'int' || sk === 'bool' || sk === 'float') { if (c.ty && (c.ty.k === 'str')) throw CE('不能把 String 直接放進數字變數；要用 .toInt() 或 .toFloat()', ln); if (!f) return c; if (c.ty && c.ty.k === ty.k && c.ty.bits === ty.bits && c.ty.u === ty.u && c.ty.d === ty.d && ty.k !== 'bool') return c; return mk([c], f, ty); }
         if (sk === 'struct' && c.ty && c.ty.k === 'struct') return mk([c], cloneV, ty);
@@ -4993,15 +5123,16 @@ class Component extends DCLogic {
           case 'this': return { f: (fr) => fr[0], g: false, ty: { k: 'struct', name: fx.cls } };
           case 'id': return ceId(n, fx);
           case 'scope': return ceScope(n, fx);
+          case 'cnd': { const c = ce(n.e, fx); if (c.ty && c.ty.k === 'lib') return mk([c], (v) => PJ.truthy(v), BOOL); return c; }
           case 'un': return ceUn(n, fx);
           case 'pre': case 'post': return ceIncDec(n, fx);
           case 'bin': return ceBin(n, fx);
           case 'asg': return ceAsg(n, fx);
-          case 'cond': { const c = ce(n.c, fx), a = ce(n.a, fx), b = ce(n.b, fx); let ty = a.ty; if (isN(a.ty) && isN(b.ty) && a.ty.k !== 'bool') ty = arith(a.ty, b.ty); const aa = isN(ty) && a.ty.k !== ty.k ? conv(a, ty, n.ln) : a, bb = isN(ty) && b.ty.k !== ty.k ? conv(b, ty, n.ln) : b; if (!c.g && !aa.g && !bb.g) { const cf = c.f, af = aa.f, bf = bb.f; return { f: (fr) => (cf(fr) ? af(fr) : bf(fr)), g: false, ty }; } return { g: true, ty, f: function* (fr) { const cv = c.g ? yield* c.f(fr) : c.f(fr); const x = cv ? aa : bb; return x.g ? yield* x.f(fr) : x.f(fr); } }; }
+          case 'cond': { const c = ce({ t: 'cnd', e: n.c }, fx), a = ce(n.a, fx), b = ce(n.b, fx); let ty = a.ty; if (isN(a.ty) && isN(b.ty) && a.ty.k !== 'bool') ty = arith(a.ty, b.ty); const aa = isN(ty) && a.ty.k !== ty.k ? conv(a, ty, n.ln) : a, bb = isN(ty) && b.ty.k !== ty.k ? conv(b, ty, n.ln) : b; if (!c.g && !aa.g && !bb.g) { const cf = c.f, af = aa.f, bf = bb.f; return { f: (fr) => (cf(fr) ? af(fr) : bf(fr)), g: false, ty }; } return { g: true, ty, f: function* (fr) { const cv = c.g ? yield* c.f(fr) : c.f(fr); const x = cv ? aa : bb; return x.g ? yield* x.f(fr) : x.f(fr); } }; }
           case 'call': return ceCall(n, fx);
-          case 'idx': { const e = ce(n.e, fx), i = ce(n.i, fx); const t = e.ty; let ty = t.k === 'arr' ? t.of : t.k === 'ptr' ? t.to : (t.k === 'cstr' || t.k === 'str') ? mkI(8, false, true) : null; if (!ty) throw CE('這個東西不是陣列，不能用 [ ] 取值', n.ln); const ln = n.ln; return mk([e, i], (p, k) => load2(p, k, ln), ty); }
+          case 'idx': { const e = ce(n.e, fx), i = ce(n.i, fx); const t = e.ty; if (t.k === 'lib' && PJ.isJ(t.name)) return mk([e, i], (b, k) => PJ.child(b, k), { k: 'lib', name: 'JsonVariant' }); let ty = t.k === 'arr' ? t.of : t.k === 'ptr' ? t.to : (t.k === 'cstr' || t.k === 'str') ? mkI(8, false, true) : null; if (!ty) throw CE('這個東西不是陣列，不能用 [ ] 取值', n.ln); const ln = n.ln; return mk([e, i], (p, k) => load2(p, k, ln), ty); }
           case 'mem': return ceMem(n, fx);
-          case 'cast': { const c = ce(n.e, fx); const ty = n.ty; if (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float') { if (c.ty.k === 'str') throw CE('String 不能直接轉型成數字，要用 .toInt()', n.ln); const f = co(ty); return f ? mk([c], f, ty) : { f: c.f, g: c.g, ty }; } return { f: c.f, g: c.g, ty }; }
+          case 'cast': { let c = ce(n.e, fx); const ty = n.ty; if (c.ty && c.ty.k === 'lib' && PJ.isJ(c.ty.name) && (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float')) c = conv(c, ty, n.ln); if (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float') { if (c.ty.k === 'str') throw CE('String 不能直接轉型成數字，要用 .toInt()', n.ln); const f = co(ty); return f ? mk([c], f, ty) : { f: c.f, g: c.g, ty }; } return { f: c.f, g: c.g, ty }; }
           case 'sizeofT': return konst(sizeOfT(n.ty), mkI(IB, true));
           case 'new': {
             const ty = n.ty, ln = n.ln, pty = ty.k === 'int' && ty.ch ? { k: 'cstr' } : { k: 'ptr', to: ty };
@@ -5041,7 +5172,7 @@ class Component extends DCLogic {
         const op = n.op;
         if (op === '&') { if (n.e.t === 'id' && funcs[n.e.n] && !look(n.e.n, fx)) return { f: () => ({ __fn: funcs[n.e.n][0] }), g: false, ty: { k: 'fnptr' } }; return addrOf(n.e, fx, n.ln); }
         const c = ce(n.e, fx);
-        if (op === '!') return mk([c], (v) => (v ? 0 : 1), BOOL);
+        if (op === '!') { if (c.ty && c.ty.k === 'lib') return mk([c], (v) => (PJ.truthy(v) ? 0 : 1), BOOL); return mk([c], (v) => (v ? 0 : 1), BOOL); }
         if (op === '*') { const t = c.ty; const ty = t.k === 'ptr' ? t.to : t.k === 'cstr' ? mkI(8, false, true) : t.k === 'arr' ? t.of : null; if (!ty) throw CE('* 只能用在指標上', n.ln); const ln = n.ln; return mk([c], (p) => deref(p, ln), ty); }
         if (!isN(c.ty)) throw CE('這個運算只能用在數字上', n.ln);
         const ty = isF(c.ty) ? c.ty : promote(c.ty), f = co(ty) || idn;
@@ -5088,6 +5219,7 @@ class Component extends DCLogic {
         return mk([lv.base, rhs], (o, v) => { const ob = lv.arrow ? objOf(o, ln) : o; ob[lv.key.c] = v; return v; }, lv.ty);
       }
       function ceAsg(n, fx) {
+        if (n.l.t === 'idx') { const jb = ce(n.l.e, fx); if (jb.ty && jb.ty.k === 'lib' && PJ.isJ(jb.ty.name)) { const jk = ce(n.l.i, fx); let jr = ce(n.r, fx); if (n.op !== '=') { const jl = ce({ t: 'idx', e: n.l.e, i: n.l.i, ln: n.ln }, fx); jr = ceBin({ t: 'bin', op: n.op.slice(0, -1), l: n.l, r: n.r, ln: n.ln }, fx); } const rty = jr.ty; return mk([jb, jk, jr], (b, k, v) => { PJ.child(b, k).set(PJ.norm(v, rty)); return v; }, rty); } }
         const lv = lvalue(n.l, fx); let rhs;
         if (n.op === '=') { rhs = ce(n.r, fx); }
         else { rhs = ceBin({ t: 'bin', op: n.op.slice(0, -1), l: n.l, r: n.r, ln: n.ln }, fx); }
@@ -5107,11 +5239,15 @@ class Component extends DCLogic {
       function ceBin(n, fx) {
         const op = n.op, ln = n.ln;
         if (op === '&&' || op === '||') {
-          const a = ce(n.l, fx), b = ce(n.r, fx), and = op === '&&';
+          const a = ce({ t: 'cnd', e: n.l }, fx), b = ce({ t: 'cnd', e: n.r }, fx), and = op === '&&';
           if (!a.g && !b.g) { const af = a.f, bf = b.f; return and ? { f: (fr) => (af(fr) && bf(fr) ? 1 : 0), g: false, ty: BOOL } : { f: (fr) => (af(fr) || bf(fr) ? 1 : 0), g: false, ty: BOOL }; }
           return { g: true, ty: BOOL, f: function* (fr) { const x = a.g ? yield* a.f(fr) : a.f(fr); if (and ? !x : x) return and ? 0 : 1; const y = b.g ? yield* b.f(fr) : b.f(fr); return y ? 1 : 0; } };
         }
-        const a = ce(n.l, fx), b = ce(n.r, fx), ta = a.ty, tb = b.ty;
+        let a = ce(n.l, fx), b = ce(n.r, fx);
+        const jl = a.ty && a.ty.k === 'lib' && PJ.isJ(a.ty.name), jr = b.ty && b.ty.k === 'lib' && PJ.isJ(b.ty.name);
+        if (jl && op === '|') { const bt = b.ty; return mk([a, b], (r, d) => PJ.or(r, d, bt), bt); }
+        if (jl || jr) { const strish = (t) => t && (t.k === 'str' || t.k === 'cstr'); const sz = (c, o) => (strish(o.ty) ? mk([c], PJ.str, STR) : mk([c], PJ.num, DBL)); const na = jl ? sz(a, b) : a, nb = jr ? sz(b, a) : b; a = na; b = nb; if (jl && jr) { a = mk([a], PJ.num, DBL); } }
+        const ta = a.ty, tb = b.ty;
         if (op === '+' && (ta.k === 'str' || tb.k === 'str')) return mk([a, b], (x, y) => toS(x, ta) + toS(y, tb), STR);
         if (op === '+' && n.l.t === 'str' && isN(tb)) throw CE('字串常數 + 數字，在 C++ 不是「接起來」（會變成指標加法，印出亂碼）。要接起來請寫 String("文字") + 數字，或分成多個 Serial.print()', ln);
         if (op === '+' && n.l.t === 'str' && n.r.t === 'str') throw CE('兩個字串常數不能用 + 相加；要接起來請寫 String("甲") + "乙"，或直接寫成 "甲乙"', ln);
@@ -5433,6 +5569,19 @@ class Component extends DCLogic {
         // 本類別的成員函式（在方法裡面直接呼叫）
         if (fx && fx.cls) { const cl = classes[fx.cls]; if (cl && cl.methodMap[name] && !(fx.scopes.some((s) => s[name]))) { const raw = argsOf(n, fx); const fn = pickFn(cl.methodMap[name], raw, ln, name); return userCall(fn, n, fx, fn.hasThis ? { f: (fr) => fr[0], g: false, ty: { k: 'struct', name: fx.cls } } : null); } }
         if (funcs[name]) { const raw = argsOf(n, fx); const fn = pickFn(funcs[name], raw, ln, name); return userCall(fn, n, fx, null); }
+        if ((name === 'serializeJson' || name === 'serializeJsonPretty') && args.length >= 2) {
+          const pretty = name === 'serializeJsonPretty'; const d = ce(args[0], fx), o = ce(args[1], fx); const ot = o.ty || {};
+          if (ot.k === 'hobj') { return mk([d], (r) => { const x = PJ.ser(PJ.val(r), pretty, 0); const ob = objs[ot.name]; ob.m.print(ob.self, [x], [STR], ln); return x.length; }, mkI(32, true)); }
+          if (ot.k === 'str') { const lv = lvalue(args[1], fx); const val = mk([d], (r) => PJ.ser(PJ.val(r), pretty, 0), STR); const w = writeLv(lv, val, ln); return { f: (fr) => { w.f(fr); return 0; }, g: false, ty: mkI(32, true) }; }
+          if (ot.k === 'arr' || ot.k === 'ptr') { const cap = args.length > 2 ? ce(args[2], fx) : konst(1e9, mkI(32)); return mk([d, o, cap], (r, buf, cp) => { const x = PJ.ser(PJ.val(r), pretty, 0); const arr = Array.isArray(buf) ? buf : buf.a, off = Array.isArray(buf) ? 0 : buf.i; const lim = Math.min(cp - 1, arr.length - off - 1, x.length); for (let i = 0; i < lim; i++) arr[off + i] = x.charCodeAt(i) & 255; arr[off + lim] = 0; return lim; }, mkI(32, true)); }
+          throw CE(name + ' 的第二個參數要放 Serial、String 變數或 char 陣列', ln);
+        }
+        if ((name === 'measureJson' || name === 'measureJsonPretty') && args.length === 1) { const pretty = name === 'measureJsonPretty'; return mk([ce(args[0], fx)], (r) => PJ.ser(PJ.val(r), pretty, 0).length, mkI(32, true)); }
+        if (name === 'deserializeJson' && args.length >= 2) {
+          const d = ce(args[0], fx), o = ce(args[1], fx); const ot = o.ty || {};
+          if (ot.k === 'hobj') throw CE('deserializeJson 目前不能直接從 Serial／串流讀；請先用 readString() 或 http.getString() 取得字串再解析', ln);
+          return mk([d, o], (r, v) => PJ.deser(r, typeof v === 'string' ? v : cstrOf(v)), { k: 'lib', name: 'DeserializationError' });
+        }
         if (CASTN[name] && n.args.length === 1) { const c = ce(args[0], fx); const ty = CASTN[name](); const f = co(ty); return mk([c], f || idn, ty); }
         if (name === 'IPAddress') { const raw = argsOf(n, fx); return mk(raw, (...v) => (v.length >= 4 ? v.slice(0, 4).join('.') : '0.0.0.0'), STR); }
         if (name === 'String') { const raw = argsOf(n, fx); if (!raw.length) return konst('', STR); const c = raw[0], ty = c.ty; if (raw.length > 1 && ty.k === 'int') { return mk(raw, (v, b) => baseFmt(v, b), STR); } if (raw.length > 1 && ty.k === 'float') return mk(raw, (v, d) => fix(v, d), STR); return mk([c], (v) => toS(v, ty), STR); }
@@ -5521,7 +5670,7 @@ class Component extends DCLogic {
             if (init.t === 'list') throw CE('這裡不能用 { } 清單', ln);
             const c = ce(init, fx);
             if (ty.k === 'cstr' && c.ty.k === 'str') throw CE('不能把 String 直接給 char*；要用 .c_str()', ln);
-            if (isN(ty) && !isN(c.ty) && c.ty.k !== 'ptr' && c.ty.k !== 'arr' && c.ty.k !== 'cstr') throw CE('型別不合：不能把 ' + tn(c.ty) + ' 放進 ' + tn(ty) + ' 變數', ln);
+            if (isN(ty) && c.ty && c.ty.k === 'lib' && PJ.isJ(c.ty.name)) { /* ArduinoJson 值 */ } else if (isN(ty) && !isN(c.ty) && c.ty.k !== 'ptr' && c.ty.k !== 'arr' && c.ty.k !== 'cstr') throw CE('型別不合：不能把 ' + tn(c.ty) + ' 放進 ' + tn(ty) + ' 變數', ln);
             if (isN(ty) && (c.ty.k === 'cstr' || c.ty.k === 'arr' || c.ty.k === 'ptr') ) throw CE('不能把字串／陣列放進數字變數 ' + v.name, ln);
             cexpr = conv(c, ty, ln);
             if (isConst && isI(ty) && c.c !== undefined) cv = co(ty) ? co(ty)(c.c) : c.c;
@@ -5560,24 +5709,25 @@ class Component extends DCLogic {
           case 'expr': { const e = ce(n.e, fx); if (!e.g) { const f = e.f; return { f: (fr) => { f(fr); }, g: false }; } return { g: true, f: function* (fr) { yield* e.f(fr); } }; }
           case 'decl': { const parts = n.vars.map((v) => declVar(v, fx, n.st, n.cn, false)); return seq(parts); }
           case 'if': {
-            const c = ce(n.c, fx); const a = cs(n.a, fx), b = n.b ? cs(n.b, fx) : null;
+            const c = ce({ t: 'cnd', e: n.c }, fx); const a = cs(n.a, fx), b = n.b ? cs(n.b, fx) : null;
             if (!c.g && !a.g && !(b && b.g)) { const cf = c.f, af = a.f, bf = b && b.f; return b ? { f: (fr) => (cf(fr) ? af(fr) : bf(fr)), g: false } : { f: (fr) => { if (cf(fr)) return af(fr); }, g: false }; }
             return { g: true, f: function* (fr) { const cv = c.g ? yield* c.f(fr) : c.f(fr); const x = cv ? a : b; if (!x) return; return x.g ? yield* x.f(fr) : x.f(fr); } };
           }
           case 'while': {
-            const c = ce(n.c, fx); const body = cs(n.body, fx);
+            const c = ce({ t: 'cnd', e: n.c }, fx); const body = cs(n.body, fx);
             return { g: true, f: function* (fr) { for (;;) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } const cv = c.g ? yield* c.f(fr) : c.f(fr); if (!cv) break; const r = body.g ? yield* body.f(fr) : body.f(fr); if (r === BRK) break; if (r === RET) return r; } } };
           }
           case 'do': {
-            const body = cs(n.body, fx), c = ce(n.c, fx);
+            const body = cs(n.body, fx), c = ce({ t: 'cnd', e: n.c }, fx);
             return { g: true, f: function* (fr) { for (;;) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } const r = body.g ? yield* body.f(fr) : body.f(fr); if (r === BRK) break; if (r === RET) return r; const cv = c.g ? yield* c.f(fr) : c.f(fr); if (!cv) break; } } };
           }
           case 'for': {
-            fx.scopes.push({}); const init = n.init ? cs(n.init, fx) : null; const c = n.c ? ce(n.c, fx) : null, inc = n.inc ? ce(n.inc, fx) : null; const body = cs(n.body, fx); fx.scopes.pop();
+            fx.scopes.push({}); const init = n.init ? cs(n.init, fx) : null; const c = n.c ? ce({ t: 'cnd', e: n.c }, fx) : null, inc = n.inc ? ce(n.inc, fx) : null; const body = cs(n.body, fx); fx.scopes.pop();
             return { g: true, f: function* (fr) { if (init) { if (init.g) yield* init.f(fr); else init.f(fr); } for (;;) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } if (c) { const cv = c.g ? yield* c.f(fr) : c.f(fr); if (!cv) break; } const r = body.g ? yield* body.f(fr) : body.f(fr); if (r === BRK) break; if (r === RET) return r; if (inc) { if (inc.g) yield* inc.f(fr); else inc.f(fr); } } } };
           }
           case 'forin': {
-            const coll = ce(n.coll, fx); fx.scopes.push({}); const isA = coll.ty.k === 'arr'; const el = isA ? coll.ty.of : coll.ty.k === 'ptr' ? coll.ty.to : mkI(8, false, true); const vty = n.ty.k === 'auto' ? el : n.ty; const vi = addVar(fx, n.name, vty, {}); const body = cs(n.body, fx); fx.scopes.pop(); const s = vi.slot;
+            const coll = ce(n.coll, fx); fx.scopes.push({}); if (coll.ty.k === 'lib' && PJ.isJ(coll.ty.name)) { const vty0 = n.ty.k === 'auto' ? { k: 'lib', name: 'JsonVariant' } : n.ty; const vj = addVar(fx, n.name, vty0, {}); const bodyj = cs(n.body, fx); fx.scopes.pop(); const sj = vj.slot, cvt = vty0.k === 'lib' ? null : PJ.convTo(vty0), cof = vty0.k === 'lib' ? null : co(vty0); return { g: true, f: function* (fr) { const r0 = coll.g ? yield* coll.f(fr) : coll.f(fr); const L0 = PJ.entries(r0); for (let i = 0; i < L0.length; i++) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } fr[sj] = cvt ? (cof ? cof(cvt(L0[i])) : cvt(L0[i])) : L0[i]; const r = bodyj.g ? yield* bodyj.f(fr) : bodyj.f(fr); if (r === BRK) break; if (r === RET) return r; } } }; }
+            const isA = coll.ty.k === 'arr'; const el = isA ? coll.ty.of : coll.ty.k === 'ptr' ? coll.ty.to : mkI(8, false, true); const vty = n.ty.k === 'auto' ? el : n.ty; const vi = addVar(fx, n.name, vty, {}); const body = cs(n.body, fx); fx.scopes.pop(); const s = vi.slot;
             return { g: true, f: function* (fr) { const a = coll.g ? yield* coll.f(fr) : coll.f(fr); if (!Array.isArray(a)) throw RE('這個東西不是陣列，不能用 for (x : …) 走訪', n.ln); for (let i = 0; i < a.length; i++) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } fr[s] = a[i]; const r = body.g ? yield* body.f(fr) : body.f(fr); if (r === BRK) break; if (r === RET) return r; } } };
           }
           case 'switch': {
