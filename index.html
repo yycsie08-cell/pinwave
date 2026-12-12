@@ -3637,7 +3637,7 @@ class Component extends DCLogic {
     return { intBits: fam.bits, dbl64: fam.fam !== 'avr', macros: this.mcuMacros(fam, o), consts, hw, serial: ser, libs: libs.libs, objs: libs.objs, ctx };
   }
   mcuMacros(fam, o) {
-    const m = { FILE_READ: '"r"', FILE_WRITE: '"w"', FILE_APPEND: '"a"', NEO_RGB: '6', NEO_RBG: '9', NEO_GRB: '82', NEO_GBR: '161', NEO_BRG: '88', NEO_BGR: '164', NEO_KHZ800: '0', NEO_KHZ400: '256', DHT11: '11', DHT21: '21', DHT22: '22', AM2301: '21', AM2302: '22', ARDUINO: '10819', F_CPU: fam.fam === 'avr' ? '16000000L' : fam.fam === 'rp' ? '125000000L' : '240000000L' };
+    const m = { PROGMEM: '', PROGMEM_ATTR: '', FILE_READ: '"r"', FILE_WRITE: '"w"', FILE_APPEND: '"a"', NEO_RGB: '6', NEO_RBG: '9', NEO_GRB: '82', NEO_GBR: '161', NEO_BRG: '88', NEO_BGR: '164', NEO_KHZ800: '0', NEO_KHZ400: '256', DHT11: '11', DHT21: '21', DHT22: '22', AM2301: '21', AM2302: '22', ARDUINO: '10819', F_CPU: fam.fam === 'avr' ? '16000000L' : fam.fam === 'rp' ? '125000000L' : '240000000L' };
     { const d = new Date(), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p2 = (n) => String(n).padStart(2, '0'); m.__DATE__ = '"' + M[d.getMonth()] + ' ' + String(d.getDate()).padStart(2, ' ') + ' ' + d.getFullYear() + '"'; m.__TIME__ = '"' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()) + '"'; }
     if (fam.fam === 'avr') m.__AVR__ = '1'; else if (fam.fam === 'esp32') { m.ESP32 = '1'; m.ARDUINO_ARCH_ESP32 = '1'; } else if (fam.fam === 'esp8266') { m.ESP8266 = '1'; m.ARDUINO_ARCH_ESP8266 = '1'; } else if (fam.fam === 'rp') { m.ARDUINO_ARCH_RP2040 = '1'; }
     return m;
@@ -4397,6 +4397,11 @@ class Component extends DCLogic {
       totalBytes: () => total, usedBytes: () => { const st = fsGet(nm); return Object.keys(st.f).reduce((n, k) => n + st.f[k].length, 0); }, cardSize: () => total, cardType: () => 2, info: () => 1 } }; return o; };
     O.LittleFS = mkFS('LittleFS', 1441792); O.SPIFFS = mkFS('SPIFFS', 1374476); O.SD = mkFS('SD', 8 * 1024 * 1024 * 1024 - 1); O.FFat = mkFS('FFat', 1048576);
     O.SD.r.begin = 'bool'; O.SD_MMC = mkFS('SD_MMC', 8 * 1024 * 1024 * 1024 - 1);
+    /* ----- 不用真的連線的小東西：mDNS／OTA／藍牙序列埠（只讓程式能編譯、不會出錯）----- */
+    const nop = () => { }; 
+    O.MDNS = { self: { __lib: 'MDNS' }, r: { begin: 'bool', end: 'void', addService: 'void', update: 'bool', queryHost: 'str' }, m: { begin: () => 1, end: nop, addService: nop, update: () => 1, queryHost: () => '' } };
+    O.ArduinoOTA = { self: { __lib: 'ArduinoOTA' }, r: { begin: 'void', handle: 'void', end: 'void', setHostname: 'void', setPassword: 'void', setPort: 'void', setPasswordHash: 'void', setRebootOnSuccess: 'void', getCommand: 'int' }, m: { begin: nop, handle: nop, end: nop, setHostname: nop, setPassword: nop, setPort: nop, setPasswordHash: nop, setRebootOnSuccess: nop, getCommand: () => 0 } };
+    L.BluetoothSerial = { ctor: () => ({ __lib: 'BluetoothSerial' }), r: { begin: 'bool', end: 'void', available: 'int', read: 'int', peek: 'int', hasClient: 'bool', connected: 'bool', print: 'uint', println: 'uint', write: 'uint', printf: 'int', flush: 'void', readString: 'str', setPin: 'bool', register_callback: 'void', disconnect: 'bool', isReady: 'bool', setTimeout: 'void', enableSSP: 'void' }, m: { begin: () => 1, end: nop, available: () => 0, read: () => -1, peek: () => -1, hasClient: () => 0, connected: () => 0, print: () => 0, println: () => 0, write: () => 0, printf: () => 0, flush: nop, readString: () => '', setPin: () => 1, register_callback: nop, disconnect: () => 1, isReady: () => 1, setTimeout: nop, enableSSP: nop } };
     return { libs: L, objs: O, consts: C };
   }
   /* 畫面上的「網路」面板 */
@@ -4647,7 +4652,7 @@ class Component extends DCLogic {
     const QUAL = new Set(['const', 'volatile', 'static', 'extern', 'inline', 'register', 'constexpr', 'IRAM_ATTR', 'ICACHE_RAM_ATTR', 'RAM_ATTR', 'DRAM_ATTR', 'RTC_DATA_ATTR', 'typename', 'mutable', 'unsigned_', 'PROGMEM', 'virtual', 'explicit']);
     function parse(T, opt) {
       const IB = opt.intBits || 16, D64 = !!opt.dbl64, libs = opt.libClasses || {};
-      let p = 0; const types = {}, classes = {}, enums = {}, items = [];
+      let p = 0; let lamN = 0; const lamCaps = []; const types = {}, classes = {}, enums = {}, items = [];
       const mkI = (bits, u, ch) => ({ k: 'int', bits, u: !!u, ch: !!ch });
       const BASE = { size_t: mkI(IB, true), intptr_t: mkI(IB), uintptr_t: mkI(IB, true), ptrdiff_t: mkI(IB), byte: mkI(8, true), word: mkI(16, true), int8_t: mkI(8), int16_t: mkI(16), int32_t: mkI(32), int64_t: mkI(64), uint8_t: mkI(8, true), uint16_t: mkI(16, true), uint32_t: mkI(32, true), uint64_t: mkI(64, true), uint_fast8_t: mkI(8, true), uint_fast16_t: mkI(16, true), uint_fast32_t: mkI(32, true), int_fast8_t: mkI(8), int_fast16_t: mkI(16), int_fast32_t: mkI(32), time_t: mkI(32), TaskHandle_t: mkI(32, true), hw_timer_t: mkI(32, true), QueueHandle_t: mkI(32, true), SemaphoreHandle_t: mkI(32, true), TimerHandle_t: mkI(32, true), TickType_t: mkI(32, true), BaseType_t: mkI(32), UBaseType_t: mkI(32, true), esp_err_t: mkI(32), esp_now_send_status_t: mkI(32), wifi_interface_t: mkI(32), wchar_t: mkI(16), char16_t: mkI(16, true), bool: { k: 'bool' }, boolean: { k: 'bool' }, void: { k: 'void' }, String: { k: 'str' }, IPAddress: { k: 'str' }, auto: { k: 'auto' } };
       const pk = () => T[p], nx = () => T[p++];
@@ -4753,6 +4758,17 @@ class Component extends DCLogic {
         if (t.t === 'num') return { t: 'num', v: t.v, fl: t.fl, f: t.f, u: t.u, l: t.l, hex: t.hex, ln: t.ln };
         if (t.t === 'str') return { t: 'str', v: t.v, ln: t.ln };
         if (t.t === 'chr') return { t: 'chr', v: t.v, ln: t.ln };
+        if (t.t === 'op' && t.v === '[') {
+          const cap = []; while (!isOp(']') && T[p].t !== 'eof') cap.push(tokTxt(nx())); need(']');
+          const ps = isOp('(') ? params() : []; while (isId('mutable') || isId('noexcept') || isId('constexpr')) p++;
+          let ret = null; if (eat('->')) { const sp = declSpec(); ret = ptrs(sp.ty).ty; }
+          if (!isOp('{')) throw CE('lambda 後面要接 { }，例如 []() { … }', t.ln);
+          const bodyStart = p; const body = block();
+          if (cap.length && !(cap.length === 1 && (cap[0] === '' || cap[0] === ','))) lamCaps.push({ cap: cap.join(''), ln: t.ln });
+          if (!ret) { let rv = null; const scan = (x) => { if (!x || rv) return; if (Array.isArray(x)) { x.forEach(scan); return; } if (typeof x !== 'object') return; if (x.t === 'ret' && x.e) { rv = x.e; return; } Object.keys(x).forEach((k) => { if (k !== 'ln') scan(x[k]); }); }; scan(body); ret = !rv ? { k: 'void' } : rv.t === 'str' ? { k: 'cstr' } : rv.t === 'num' && rv.bool ? { k: 'bool' } : rv.t === 'num' && rv.fl ? { k: 'float', d: true } : { k: 'int', bits: IB, u: false }; }
+          const nm = '__lam' + (++lamN); items.push({ t: 'func', name: nm, cls: null, ret, params: ps, body, ln: t.ln, st: false });
+          return { t: 'id', n: nm, ln: t.ln, lam: true };
+        }
         if (t.t === 'op' && t.v === '(') { const e = expr(); need(')'); return e; }
         if (t.t === 'op' && t.v === '{') { const it = []; if (!isOp('}')) { do { if (isOp('}')) break; it.push(assign()); } while (eat(',')); } need('}'); return { t: 'list', items: it, ln: t.ln }; }
         if (t.t === 'id') {
@@ -4767,12 +4783,19 @@ class Component extends DCLogic {
         }
         throw CE('這裡看不懂：「' + tokTxt(t) + '」（運算式寫錯了，或少了分號／括號）', t.ln);
       }
+      /* ---- 函式指標宣告：ret (*name)(參數型別…) ---- */
+      const isFnPtrAt = () => isOp('(') && T[p + 1] && T[p + 1].t === 'op' && T[p + 1].v === '*';
+      function fnPtrTail(retTy) {
+        p += 2; while (isOp('*')) p++; let nm = ''; if (T[p].t === 'id') nm = nx().v; const dims = []; while (eat('[')) { dims.push(isOp(']') ? null : assign()); need(']'); } need(')');
+        need('('); let pn = 0; if (!isOp(')')) { do { if (isId('void') && T[p + 1].v === ')') { p++; break; } const sp = declSpec(); if (!sp) throw CE('函式指標的參數要寫型別，但看到「' + tokTxt(T[p]) + '」', T[p].ln); ptrs(sp.ty); if (T[p].t === 'id') p++; while (eat('[')) { if (!isOp(']')) assign(); need(']'); } pn++; } while (eat(',')); } need(')');
+        return { nm, dims, ty: { k: 'fnptr', ret: retTy, pn } };
+      }
       /* ---- 宣告 ---- */
       function declarators(sp, first) {
         const vars = [];
         do {
-          const ps = ptrs(sp.ty); const ln = T[p].ln; const nm = ident(); const dims = [];
-          while (eat('[')) { dims.push(isOp(']') ? null : assign()); need(']'); }
+          let ps = ptrs(sp.ty); const ln = T[p].ln; let nm, dims = [];
+          if (isFnPtrAt()) { const fp = fnPtrTail(ps.ty); nm = fp.nm; dims = fp.dims; ps = { ty: fp.ty, ref: false }; } else { nm = ident(); while (eat('[')) { dims.push(isOp(']') ? null : assign()); need(']'); } }
           let init = null, ctor = null;
           if (eat('=')) init = assign(); else if (isOp('(') && (ps.ty.k === 'lib' || ps.ty.k === 'struct' || ps.ty.k === 'str')) { p++; ctor = args(); } else if (isOp('{') && ps.ty.k !== 'void') { init = primary(); }
           vars.push({ name: nm, ty: ps.ty, ref: ps.ref, dims, init, ctor, ln });
@@ -4786,7 +4809,7 @@ class Component extends DCLogic {
           do {
             if (isOp('.') || isOp('...')) { throw CE('模擬器還不支援不定數量參數（...）', T[p].ln); }
             const sp = declSpec(); if (!sp) throw CE('函式參數要有型別（例如 int a），但看到「' + tokTxt(T[p]) + '」', T[p].ln);
-            const pt = ptrs(sp.ty); let nm = ''; if (T[p].t === 'id') nm = nx().v; const dims = []; while (eat('[')) { if (!isOp(']')) assign(); need(']'); dims.push(null); }
+            let pt = ptrs(sp.ty); let nm = ''; if (isFnPtrAt()) { const fp = fnPtrTail(pt.ty); nm = fp.nm; pt = { ty: fp.ty, ref: false }; } else if (T[p].t === 'id') nm = nx().v; const dims = []; while (eat('[')) { if (!isOp(']')) assign(); need(']'); dims.push(null); }
             let def = null; if (eat('=')) def = assign();
             ps.push({ name: nm, ty: dims.length ? { k: 'ptr', to: pt.ty } : pt.ty, ref: pt.ref, def, ln: T[p].ln });
           } while (eat(','));
@@ -4863,7 +4886,7 @@ class Component extends DCLogic {
           if (t.v === 'using') { while (!isOp(';')) { if (T[p].t === 'eof') break; p++; } p++; return; }
           if (t.v === 'namespace') throw CE('模擬器還不支援 namespace', t.ln);
           if (t.v === 'template') throw CE('模擬器還不支援 template（樣板）', t.ln);
-          if (t.v === 'typedef') { p++; if ((isId('struct') || isId('class')) && (T[p + 1].v === '{' || (T[p + 1].t === 'id' && T[p + 2].v === '{'))) { const isS = T[p].v; p++; let nm = T[p].t === 'id' ? nx().v : null; const tmpName = nm || ('__anon' + p); const cls = classBody(tmpName); const al = ident(); need(';'); classes[al] = cls; types[al] = { k: 'struct', name: tmpName }; classes[tmpName] = cls; return; } const sp = declSpec(); const pt = ptrs(sp.ty); const nm = ident(); need(';'); types[nm] = pt.ty; return; }
+          if (t.v === 'typedef') { p++; if ((isId('struct') || isId('class')) && (T[p + 1].v === '{' || (T[p + 1].t === 'id' && T[p + 2].v === '{'))) { const isS = T[p].v; p++; let nm = T[p].t === 'id' ? nx().v : null; const tmpName = nm || ('__anon' + p); const cls = classBody(tmpName); const al = ident(); need(';'); classes[al] = cls; types[al] = { k: 'struct', name: tmpName }; classes[tmpName] = cls; return; } const sp = declSpec(); const pt = ptrs(sp.ty); if (isFnPtrAt()) { const fp = fnPtrTail(pt.ty); need(';'); types[fp.nm] = fp.ty; return; } const nm = ident(); need(';'); types[nm] = pt.ty; return; }
           if ((t.v === 'struct' || t.v === 'class' || t.v === 'union') && T[p + 1].t === 'id' && (T[p + 2].v === '{' || T[p + 2].v === ':')) { p++; const nm = nx().v; if (eat(':')) { while (!isOp('{')) p++; } const cls = classBody(nm); if (T[p].t === 'id' && !isOp(';')) { /* struct X {...} var; */ const sp = { ty: { k: 'struct', name: nm }, st: false }; const vars = declarators(sp); need(';'); items.push({ t: 'decl', vars, ln: t.ln }); return; } need(';'); return; }
           if (t.v === 'enum') {
             const save = p; p++; let scoped = false; if (isId('class') || isId('struct')) { scoped = true; p++; }
@@ -4896,7 +4919,7 @@ class Component extends DCLogic {
         throw CE('列舉（enum）的值要是常數', e.ln);
       }
       while (T[p].t !== 'eof') top();
-      return { items, classes, enums, types };
+      return { items, classes, enums, types, lamCaps };
     }
     return (Component._cppparse = { parse });
   }
@@ -5105,6 +5128,7 @@ class Component extends DCLogic {
       const libs = host.libs || {}, objs = Object.assign({}, host.objs || {});
       if (/ArduinoJson|\bJson(Document|Object|Array|Variant)|DeserializationError/.test(src)) PJ.install(libs, host);
       const libCls = {}; Object.keys(libs).forEach(k => { libCls[k] = 1; });
+      src = src.replace(/\bstatic_assert\s*\([^;]*\)\s*;/g, (m) => m.replace(/[^\n]/g, ' '));
       let toks = preprocess(src, host.macros || {}, notes);
       /* Adafruit_Sensor 的 sensors_event_t：程式沒自己定義時，補一個內建的結構（token 行號 0，不會讓錯誤行號位移） */
       if (/\bsensors_event_t\b/.test(src) && !/\b(struct|class|typedef)\s+sensors_event_t\b/.test(src)) {
@@ -5218,9 +5242,9 @@ class Component extends DCLogic {
         }
         if (enums[nm] !== undefined) return konst(enums[nm], mkI(IB));
         if (hc[nm] !== undefined) { const x = hc[nm]; return konst(typeof x === 'object' ? x.v : x, typeof x === 'object' ? tyOf(x.t) : (Number.isInteger(x) ? (x > 32767 || x < -32768 ? mkI(32, x < 0 ? false : x > 2147483647) : mkI(IB)) : DBL)); }
-        if (funcs[nm]) return { f: () => ({ __fn: funcs[nm][0] }), g: false, ty: { k: 'fnptr' } };
+        if (funcs[nm]) return { f: () => ({ __fn: funcs[nm][0] }), g: false, ty: { k: 'fnptr', fn: funcs[nm][0] } };
         if (SOBJ(nm)) return { f: () => 1, g: false, ty: { k: 'hobj', name: nm } };
-        throw CE("'" + nm + "' 沒有宣告（Arduino 錯誤：'" + nm + "' was not declared in this scope）。可能是名字拼錯、大小寫不對，或忘了先宣告", n.ln);
+        throw CE("'" + nm + "' 沒有宣告（Arduino 錯誤：'" + nm + "' was not declared in this scope）。可能是名字拼錯、大小寫不對，或忘了先宣告" + (fx && fx.fn && String(fx.fn.name || fx.fn).indexOf('__lam') === 0 ? '（lambda 裡面不能直接用外面函式的區域變數；請改成全域變數）' : ''), n.ln);
       }
       function ceScope(n, fx) {
         const k = n.a + '::' + n.b;
@@ -5231,7 +5255,7 @@ class Component extends DCLogic {
       }
       function ceUn(n, fx) {
         const op = n.op;
-        if (op === '&') { if (n.e.t === 'id' && funcs[n.e.n] && !look(n.e.n, fx)) return { f: () => ({ __fn: funcs[n.e.n][0] }), g: false, ty: { k: 'fnptr' } }; return addrOf(n.e, fx, n.ln); }
+        if (op === '&') { if (n.e.t === 'id' && funcs[n.e.n] && !look(n.e.n, fx)) return { f: () => ({ __fn: funcs[n.e.n][0] }), g: false, ty: { k: 'fnptr', fn: funcs[n.e.n][0] } }; return addrOf(n.e, fx, n.ln); }
         const c = ce(n.e, fx);
         if (op === '!') { if (c.ty && c.ty.k === 'lib') return mk([c], (v) => (PJ.truthy(v) ? 0 : 1), BOOL); return mk([c], (v) => (v ? 0 : 1), BOOL); }
         if (op === '*') { const t = c.ty; const ty = t.k === 'ptr' ? t.to : t.k === 'cstr' ? mkI(8, false, true) : t.k === 'arr' ? t.of : null; if (!ty) throw CE('* 只能用在指標上', n.ln); const ln = n.ln; return mk([c], (p) => deref(p, ln), ty); }
@@ -5537,11 +5561,22 @@ class Component extends DCLogic {
       ['Serial', 'Serial1', 'Serial2', 'Serial0', 'USBSerial'].forEach((nm, i) => { if (!objs[nm]) objs[nm] = SER(nm === 'Serial1' ? 1 : nm === 'Serial2' ? 2 : 0); });
       /* ---------- 呼叫分派 ---------- */
       function argsOf(n, fx) { return n.args.map((x) => ce(x, fx)); }
+      function callDyn(n, fx, fc) {
+        const raw = argsOf(n, fx), ln = n.ln, ty = fc.ty; const rty = ty.ret || (ty.fn && ty.fn.ret) || VOID;
+        if (ty.pn !== undefined && ty.pn !== raw.length) throw CE('這個函式指標要 ' + ty.pn + ' 個參數，但你給了 ' + raw.length + ' 個', ln);
+        return { g: true, ty: rty, f: function* (fr) {
+          const ref = fc.g ? yield* fc.f(fr) : fc.f(fr); if (!ref || !ref.__fn) throw RE('函式指標是空的（NULL），不能呼叫', ln);
+          const e = ref.__fn; const vals = [];
+          for (let i = 0; i < raw.length; i++) { let v = raw[i].g ? yield* raw[i].f(fr) : raw[i].f(fr); const pt = e.params && e.params[i] && e.params[i].ty; const cf = pt && (pt.k === 'int' || pt.k === 'float' || pt.k === 'bool') ? co(pt) : null; if (cf) v = cf(v); vals.push(v); }
+          return yield* runFn(e, vals);
+        } };
+      }
       function ceCall(n, fx) {
         const f = n.f, ln = n.ln;
-        if (f.t === 'id') return callName(f.n, n, fx);
+        if (f.t === 'id') { const v0 = look(f.n, fx); if (v0 && v0.ty && v0.ty.k === 'fnptr') return callDyn(n, fx, ce(f, fx)); return callName(f.n, n, fx); }
         if (f.t === 'mem') return callMethod(n, fx);
         if (f.t === 'scope') return callScope(n, fx);
+        if (f.t === 'idx' || f.t === 'call' || f.t === 'cond') { const fc = ce(f, fx); if (fc.ty && fc.ty.k === 'fnptr') return callDyn(n, fx, fc); }
         throw CE('這不是函式，不能呼叫（括號前面要是函式名稱）', ln);
       }
       const retTy = (t, tys) => (typeof t === 'function' ? t(tys) : typeof t === 'string' ? tyOf(t) : t);
@@ -5595,6 +5630,7 @@ class Component extends DCLogic {
         const recv = ce(f.e, fx); let t = recv.ty;
         if (f.arrow && t.k === 'ptr') t = t.to;
         if (t.k === 'str') {
+          if (nm === 'toCharArray' || nm === 'getBytes') { const raw0 = argsOf(n, fx); return mk([recv].concat(raw0), (str, buf, cnt) => { const arr = Array.isArray(buf) ? buf : buf.a, off = Array.isArray(buf) ? 0 : buf.i; const lim = Math.min(cnt - 1, arr.length - off - 1, str.length); for (let i = 0; i < lim; i++) arr[off + i] = str.charCodeAt(i) & 255; if (lim >= 0) arr[off + lim] = 0; return 0; }, VOID); }
           const d = SM[nm]; if (!d) throw CE('String 沒有 ' + nm + '() 這個函式（模擬器支援：' + Object.keys(SM).filter((k) => k !== 'length_').join('、') + '）', ln);
           const raw = argsOf(n, fx);
           const sArg = (c) => mk([c], (v) => (c.ty.k === 'int' && c.ty.ch ? String.fromCharCode(v) : toS(v, c.ty)), STR);
@@ -5630,6 +5666,8 @@ class Component extends DCLogic {
         const cl = classes[s.a]; if (cl && cl.methodMap[s.b]) { const raw = argsOf(n, fx); const fn = pickFn(cl.methodMap[s.b], raw, ln, s.b); return userCall(fn, n, fx, null); }
         throw CE('模擬器不認得 ' + s.a + '::' + s.b + '()', ln);
       }
+      ['strcpy', 'strlen', 'strcmp', 'strncpy', 'strcat', 'strncmp', 'strstr', 'strchr', 'strcasecmp', 'strncat', 'sprintf', 'snprintf', 'printf'].forEach((nm) => { if (BF[nm] && !BF[nm + '_P']) BF[nm + '_P'] = BF[nm]; });
+      def('temperatureRead', 'float', () => 42.8);
       const CASTN = { int: () => mkI(IB), long: () => mkI(32), float: () => FLT, double: () => DBL, byte: () => mkI(8, true), char: () => mkI(8, false, true), bool: () => BOOL, boolean: () => BOOL, word: () => mkI(16, true), unsigned: () => mkI(IB, true), size_t: () => mkI(IB, true), uint8_t: () => mkI(8, true), uint16_t: () => mkI(16, true), uint32_t: () => mkI(32, true), int8_t: () => mkI(8), int16_t: () => mkI(16), int32_t: () => mkI(32), short: () => mkI(16) };
       function callName(name, n, fx) {
         const ln = n.ln, args = n.args;
