@@ -1205,6 +1205,12 @@ class Component extends DCLogic {
   dspSpec(z, pins) {
     const ix = (n) => pins.indexOf(n);
     if (/^LCD (1602|2004)$/.test(z)) { const big = /2004/.test(z), p = ['VSS', 'VDD', 'V0', 'RS', 'RW', 'E', 'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'A', 'K']; return { t: 'lcd', cols: big ? 20 : 16, rows: big ? 4 : 2, pins: p, ix: { vss: 0, vdd: 1, v0: 2, rs: 3, rw: 4, e: 5, d: [6, 7, 8, 9, 10, 11, 12, 13], a: 14, k: 15 }, nm: 'LCD ' + (big ? '2004' : '1602') }; }
+    /* HD44780 系列字元 LCD 的其他尺寸／顏色（並列 16 腳，腳位照元件上標的名字找）：1602、1604、2002、2004、0802 */
+    { const lm = /^LCD (1602|1604|2002|2004|0802)( 並列)?( 藍底| 綠底)?$/.exec(z);
+      if (lm && pins.length === 16) { const pn = ['VSS', 'VDD', 'V0', 'RS', 'RW', 'E', 'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'A', 'K']; if (pn.every((n, i) => pins[i] === n)) { const cols = +lm[1].slice(0, 2), rows = +lm[1].slice(2); return { t: 'lcd', cols, rows, pins: pn, ix: { vss: 0, vdd: 1, v0: 2, rs: 3, rw: 4, e: 5, d: [6, 7, 8, 9, 10, 11, 12, 13], a: 14, k: 15 }, nm: 'LCD ' + lm[1] }; } } }
+    /* 帶 PCF8574 I2C 背板的 HD44780 LCD（預設位址 0x27；Grove／RGB 背光版協定不同，不模擬） */
+    { const im = /^LCD (1602|2004|0802) \+ I2C( 背包)?( PCF8574| 白字黑底| 綠底)?$/.exec(z);
+      if (im && pins.join() === 'GND,VCC,SDA,SCL') { const cols = +im[1].slice(0, 2), rows = +im[1].slice(2); return { t: 'i2c', dev: 'lcd', cols, rows, addr: 0x27, pins: ['GND', 'VCC', 'SDA', 'SCL'], ix: { gnd: 0, vcc: 1, sda: 2, scl: 3 }, nm: 'LCD ' + im[1] + ' I2C', vmin: 4.5, vmax: 5.5 }; } }
     if (/^LCD 1602 I2C$/.test(z)) return { t: 'i2c', dev: 'lcd', cols: 16, rows: 2, addr: 0x27, pins: ['GND', 'VCC', 'SDA', 'SCL'], ix: { gnd: 0, vcc: 1, sda: 2, scl: 3 }, nm: 'LCD 1602 I2C', vmin: 4.5, vmax: 5.5 };
     if (/^TM1637 四位顯示$/.test(z)) return { t: 'tm', pins: ['CLK', 'DIO', 'VCC', 'GND'], ix: { clk: 0, dio: 1, vcc: 2, gnd: 3 }, nm: 'TM1637 四位顯示', vmin: 3.0, vmax: 5.5 };
     if (/^點矩陣 MAX7219$/.test(z)) return { t: 'mx', pins: ['VCC', 'GND', 'DIN', 'CS', 'CLK'], ix: { vcc: 0, gnd: 1, din: 2, cs: 3, clk: 4 }, nm: 'MAX7219 8×8 點矩陣', vmin: 4.0, vmax: 5.5 };
@@ -1215,8 +1221,8 @@ class Component extends DCLogic {
         if (gnd < 0 || vcc < 0 || sck < 0 || mosi < 0 || dc < 0) return null;
         return { t: 'tft', ctl: tm[1], w: +tm[2], h: +tm[3], pins: pins.slice(), ix: { gnd, vcc, sck, mosi, dc, res: f(/^(RES|RESET|RST)$/), cs: f(/^CS$/), blk: f(/^(BLK|LED|BL)$/) }, nm: z.replace(/^TFT /, ''), vmin: 2.8 };
       } }
-    const oled = /^(OLED (SSD1306|SH1106)|SSD1306 OLED 0\.96)/.exec(z);
-    if (oled && !/SPI|7 腳|Grove|雙色|透明|圓形/.test(z)) {
+    const oled = /^(OLED (SSD1306|SH1106)|OLED [\d.]+" (SSD1306|SH1106)|SSD1306 OLED 0\.96)/.exec(z);
+    if (oled && !/SPI|7 腳|透明|圓形/.test(z)) {
       let p = pins.slice(); if (p.length === 0) p = ['GND', 'VCC', 'SCL', 'SDA'];
       if (p.length !== 4 || p.indexOf('SDA') < 0 || p.indexOf('SCL') < 0) return null;
       const gnd = p.indexOf('GND'), vcc = Math.max(p.indexOf('VCC'), p.indexOf('VIN')), sda = p.indexOf('SDA'), scl = p.indexOf('SCL');
