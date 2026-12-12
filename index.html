@@ -678,6 +678,7 @@ class Component extends DCLogic {
       if (has(/^(TT 減速直流馬達|N20 減速直流馬達)$/)) return { kind: 'MOT', pins: ['M+', 'M−'], ty: 'motor', rate: 6, rr: 15 };
       if (has(/^(電磁鐵|電磁閥)$/)) return { kind: 'SOL', pins: ['+', '−'], rate: 12, rr: 40 };
       if (has(/^(伺服馬達 SG90|伺服馬達 MG996R)$/)) return { kind: 'SERVO', pins: ['GND', 'V+', 'SIG'] };
+      if (has(/^連續旋轉伺服 FS90R$/)) return { kind: 'SERVO', pins: ['GND', 'VCC', 'SIG'], cont: 1 };
       if (has(/^(MG90S 金屬齒伺服|MG996R 金屬齒伺服|DS3218 20kg 伺服)$/)) return { kind: 'SERVO', pins: ['GND', 'VCC', 'SIG'] };
       const rl = /^繼電器模組 (\d) 路$/.exec(z);
       if (rl) { const n = +rl[1], p = ['VCC', 'GND']; for (let i = 1; i <= n; i++) p.push('IN' + i); for (let i = 1; i <= n; i++) p.push('COM' + i, 'NO' + i, 'NC' + i); return { kind: 'RLY', n, pins: p }; }
@@ -1130,7 +1131,7 @@ class Component extends DCLogic {
       case 'LEDM': return I > .0005 ? '亮著 · ' + ma(I) : '熄滅';
       case 'MOT': return Math.abs(d) > 1 ? '轉動中 · ' + ma(I) + ' · ' + Math.abs(d).toFixed(1) + ' V' : '沒有轉（電壓不夠）· ' + d.toFixed(1) + ' V';
       case 'SOL': return Math.abs(d) > 3 ? '吸合中 · ' + ma(I) : '放開';
-      case 'SERVO': { const an = this.servoAng(o, s, SIM); return (A(1) - A(0)) > 3.5 ? '角度 ' + Math.round(an) + '°' : '沒電：V+ 接 5V、GND 接地'; }
+      case 'SERVO': { if ((A(1) - A(0)) <= 3.5) return '沒電：V+ 接 5V、GND 接地'; if (k.cont) { const st = SIM.partSt && SIM.partSt[o.id], sp = st && st.sp != null ? st.sp : 0; return Math.abs(sp) < .03 ? '停止（訊號 90° = 脈衝約 1.5 ms）' : '連續旋轉 · 速度 ' + Math.round(Math.abs(sp) * 100) + ' %（Servo.write 小於 90 與大於 90 轉向相反，90 = 停）'; } const an = this.servoAng(o, s, SIM); return '角度 ' + Math.round(an) + '°'; }
       case 'BUZP': return ma(I) + (k.spk ? '（喇叭要用 tone() 或 PWM 才會有聲音）' : '（無源蜂鳴器要用 tone() 才會響）');
       case 'BUZM': { const pi = k.pi !== undefined ? k.pi : (k.pins[0] === 'S' ? 1 : 0), gi = k.gi !== undefined ? k.gi : 2; return A(pi) - A(gi) > 2.5 ? '有電' + (k.low ? '（I/O 比 VCC 低約 0.7 V 以上才會響）' : '') : '沒電'; }
       case 'RLY': { const on = []; for (let i = 0; i < k.n; i++) on.push('第 ' + (i + 1) + ' 路 ' + (A(2 + i) - A(1) > 2 ? '吸合' : '放開')); return on.join(' · '); }
@@ -2714,7 +2715,7 @@ class Component extends DCLogic {
         else if (ki.kind === 'DSP' || ki.kind === 'IC' || ki.kind === 'SEN') this.partSense(o, ki, s, f, vOf, A, burnt);
         else if (ki.kind === 'ULTRA' || ki.kind === 'DHT' || ki.kind === 'NEOP' || ki.kind === 'ULNB' || ki.kind === 'HBR' || ki.kind === 'STEPD' || ki.kind === 'STEPM' || ki.kind === 'STEPB' || ki.kind === 'KPAD' || ki.kind === 'IRRX' || ki.kind === 'IRTX') this.partSense(o, ki, s, f, vOf, A, burnt);
         else if (ki.kind === 'CAP') { const v = vOf(A(0)) - vOf(A(1)); this._cv[o.id] = burnt['o' + o.id] ? 0 : v; }
-        else if (ki.kind === 'SERVO') { const pin = this.partMcuPin(s, f, A(2)); let an = 90; if (pin) { if (pin.servo != null) an = pin.servo; else if (pin.pwm != null) an = Math.max(0, Math.min(180, (pin.pwm * 20000 - 500) / 1900 * 180)); } partSt[o.id] = { ang: an, drv: !!pin }; }
+        else if (ki.kind === 'SERVO') { const pin = this.partMcuPin(s, f, A(2)); let an = 90; if (pin) { if (pin.servo != null) an = pin.servo; else if (pin.pwm != null) an = Math.max(0, Math.min(180, (pin.pwm * 20000 - 500) / 1900 * 180)); } if (ki.cont) { this._cr = this._cr || {}; this._crt = this._crt || {}; const cdt = Math.min(.6, (_now - (this._crt[o.id] || _now)) / 1000); this._crt[o.id] = _now; const sp = pin ? Math.max(-1, Math.min(1, (an - 90) / 90)) : 0, pw = vOf(A(1)) - vOf(A(0)); this._cr[o.id] = (this._cr[o.id] || 0) + (pw > 3.5 ? sp * 360 * cdt : 0); partSt[o.id] = { ang: 90 + this._cr[o.id], sp: pw > 3.5 ? sp : 0, drv: !!pin }; } else partSt[o.id] = { ang: an, drv: !!pin }; }
         else if (ki.kind === 'BUZ') partSt[o.id] = { snd: (vOf(A(0)) - vOf(A(1))) > 2.5 && !burnt['o' + o.id] };
         else if (ki.kind === 'BUZP') { const p = this.partMcuPin(s, f, A(0)) || this.partMcuPin(s, f, A(1)); const I = Math.abs(cur['o' + o.id] || 0); partSt[o.id] = { snd: !!(p && p.tone > 0 && I > .0003), f: p ? p.tone : 0 }; }
         else if (ki.kind === 'BUZM') { const si = ki.si !== undefined ? ki.si : (ki.pins[0] === 'S' ? 0 : 1), pi = ki.pi !== undefined ? ki.pi : (si === 0 ? 1 : 0), gi = ki.gi !== undefined ? ki.gi : 2, p = ki.pas ? this.partMcuPin(s, f, A(si)) : null; const pw = vOf(A(pi)) - vOf(A(gi)); const sg = vOf(A(si)) - vOf(A(gi)); partSt[o.id] = { snd: ki.pas ? !!(p && p.tone > 0 && pw > 2.4) : ki.low ? (pw > 2.4 && pw - sg > 0.7) : (sg > 2 && pw > 2.4), f: p ? p.tone : 0 }; }
