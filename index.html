@@ -1144,8 +1144,9 @@ class Component extends DCLogic {
         if (sp.t === 'tm' || sp.t === 'mx') { if (!sn.on) return '沒電：VCC 要接 ' + (sp.t === 'mx' ? '5 V（資料手冊 4.0～5.5 V）' : '5 V（模組多半 3.3～5 V 都能動）') + '、GND 接地（目前 ' + (pw || 0).toFixed(1) + ' V）'; if (sp.t === 'tm') return sn.dv ? '亮度 ' + sn.dv.br + '/7' + (sn.dv.on ? '' : '（關閉）') : '程式還沒送資料給它（TM1637Display 的 setSegments／showNumberDec）'; return sn.dv ? (sn.dv.sd ? '還在省電模式：要呼叫 lc.shutdown(0, false) 才會亮' : '亮度 ' + sn.dv.inten + '/15') : '程式還沒初始化它（LedControl）'; }
         if (!sn.on) { if (sp.t === 'lcd') { if (pw < 4.5) return '沒電：VDD 要接 5 V、VSS 接 GND（目前 ' + (pw || 0).toFixed(1) + ' V）· HD44780 在 3.3 V 通常看不清楚'; if (sn.rwHigh) return 'RW 腳要接 GND（只寫入不讀取）'; } return '沒電：VCC 要接 ' + (sp.dev === 'lcd' ? '5 V' : '3.3 V 或 5 V') + '、GND 接地（目前 ' + (pw || 0).toFixed(1) + ' V）'; }
         if (sp.t === 'lcd') return (sn.vis ? '' : '看不到字：V0（對比）電壓太高（' + sn.v0.toFixed(1) + ' V），要接 GND 或電位器中間腳 · ') + (sn.bl ? '背光亮' : '背光沒亮（A 接 5 V、K 接 GND）') + (sn.dv ? ' · 目前游標位置 ' + (sn.dv.ac & 127) : ' · 程式還沒初始化它（LiquidCrystal.begin）');
-        if (sp.t === 'tft') return sp.ctl + ' · ' + sp.w + '×' + sp.h + (sp.mono ? ' 像素（單色 OLED，SPI）' : ' 像素（RGB565 彩色）') + (sn.dv ? ' · SPI 已接上程式' : ' · 程式還沒初始化它（init／begin），或 SCK／MOSI／DC／CS／RES 沒接對腳位（程式裡指定的腳位要和接線一樣）');
-        return (sp.dev === 'lcd' ? 'I2C 位址 0x' + sp.addr.toString(16).toUpperCase() + '（PCF8574 背板常見 0x27，另一種是 0x3F）' : 'I2C 位址 0x' + sp.addr.toString(16).toUpperCase() + ' · ' + sp.w + '×' + sp.h + ' 像素' + (sn.dv ? '' : ' · 程式還沒初始化它')); }
+        const apx = sn.dv && sn.dv.approx ? ' · U8g2 字型「' + sn.dv.approx.replace(/^u8[gx][28]_font_/, '') + '」的字形資料沒有內建，用 5×7 點陣放大近似（字寬、字高和真機會有差）' : '';
+        if (sp.t === 'tft') return sp.ctl + ' · ' + sp.w + '×' + sp.h + (sp.mono ? ' 像素（單色 OLED，SPI）' : ' 像素（RGB565 彩色）') + (sn.dv ? ' · SPI 已接上程式' + apx : ' · 程式還沒初始化它（init／begin），或 SCK／MOSI／DC／CS／RES 沒接對腳位（程式裡指定的腳位要和接線一樣）');
+        return (sp.dev === 'lcd' ? 'I2C 位址 0x' + sp.addr.toString(16).toUpperCase() + '（PCF8574 背板常見 0x27，另一種是 0x3F）' : 'I2C 位址 0x' + sp.addr.toString(16).toUpperCase() + ' · ' + sp.w + '×' + sp.h + ' 像素' + (sn.dv ? apx : ' · 程式還沒初始化它')); }
       case 'STEPM': { const a = this.stepAngle(o, k), sn = this._us && this._us[o.id]; return sn && sn.src ? '轉角 ' + (a || 0).toFixed(1) + '°（一圈 4096 個半步，減速比 1/64）' : '還沒有接到會驅動它的線路（用 ULN2003 步進驅動板，藍粉黃橙紅 5 條線都要接）'; }
       case 'STEPB': { const a = this.stepAngle(o, k), sn = this._us && this._us[o.id]; return sn && sn.src ? '轉角 ' + (a || 0).toFixed(1) + '°（每步 1.8°，一圈 200 步）' : '還沒有接到驅動器：A+ A− 接同一組輸出，B+ B− 接另一組'; }
       case 'ULNB': { const pw = A(5) - A(4); return pw < 4 ? '沒電：5V 和 GND 要接電（目前 ' + pw.toFixed(1) + ' V）' : '輸入 IN1～IN4 高電位會讓對應的線圈通電 · 馬達的 5 條線接到板子上的 藍粉黃橙紅'; }
@@ -4004,6 +4005,120 @@ class Component extends DCLogic {
     libs.Adafruit_SH1106G = { ctor: gfxCtor('Adafruit_SH1106G', 1), m: gfxM, r: libs.Adafruit_SSD1306.r };
     libs.Adafruit_SH110X = libs.Adafruit_SH1106G;
     const dconsts = { SSD1306_WHITE: 1, SSD1306_BLACK: 0, SSD1306_INVERSE: 2, SSD1306_SWITCHCAPVCC: 2, SSD1306_EXTERNALVCC: 1, SH110X_WHITE: 1, SH110X_BLACK: 0, SH110X_INVERSE: 2, WHITE: 1, BLACK: 0, INVERSE: 2 };
+    /* ---------- U8g2（olikraus）：SSD1306／SH1106／SSD1309 單色 OLED（I2C 與 4 線 SPI）。
+       建構子名稱與參數照官方 wiki（u8g2setupcpp）。字型的字形資料沒有內建：用 5×7 點陣放大近似，並在元件狀態列註明 ---------- */
+    Object.assign(dconsts, { U8G2_R0: 0, U8G2_R1: 1, U8G2_R2: 2, U8G2_R3: 3, U8G2_MIRROR: 4, U8X8_PIN_NONE: 255, U8G2_DRAW_UPPER_RIGHT: 1, U8G2_DRAW_UPPER_LEFT: 2, U8G2_DRAW_LOWER_LEFT: 4, U8G2_DRAW_LOWER_RIGHT: 8, U8G2_DRAW_ALL: 15 });
+    {
+      const FM = (nm) => {
+        const base = String(nm).replace(/^u8[gx][28]_font_/, '');
+        let m = /^(\d+)x(\d+)/.exec(base), H, cw, fixed = 0;
+        if (m) { cw = +m[1]; H = +m[2]; fixed = 1; }
+        else { const q = base.replace(/_[a-z]{1,2}$/, '').match(/[A-Za-z](\d{1,2})$/); H = q ? +q[1] : /unifont/.test(base) ? 16 : 10; cw = Math.max(6, Math.round(H * 0.62)); }
+        const A = Math.max(H >= 8 ? 7 : 2, Math.round(H * 0.8));
+        return { H, cw, A, D: Math.max(0, H - A), fixed };
+      };
+      const fontOf = (s) => { const L = s.rt && s.rt.host && s.rt.host.consts && s.rt.host.consts.__fonts; const nm = L && s.font > 0 ? L[s.font - 1] : null; s.fnm = nm; return FM(nm || 'u8g2_font_6x10_tf'); };
+      const u8cons = (variants, mode, bus) => (a, rt, ln) => {
+        const [ctl, w, h] = variants;
+        const s = { __lib: 'U8G2', rt, ctl, w, h, buf: new Uint8Array(w * h), rot: (a[0] | 0) & 3, bus, mode, page: 0, dc: 1, font: 0, fmode: 0, pos: 'b', dir: 0, cx: 0, cy: 0, addr: 0x3C, sda: -1, scl: -1, cs: -1, dcp: -1, rst: -1, sck: -1, mosi: -1, sw: 0, dev: null, flip: 0, ok: 0 };
+        const np = (x) => (typeof x === 'number' && x >= 0 && x < 255 ? x : -1);
+        if (bus === 'HW_I2C') { s.rst = np(a[1]); if (a.length >= 4) { s.scl = np(a[2]); s.sda = np(a[3]); } }
+        else if (bus === 'SW_I2C') { s.scl = np(a[1]); s.sda = np(a[2]); s.rst = np(a[3]); }
+        else if (bus === '4W_HW_SPI') { s.cs = np(a[1]); s.dcp = np(a[2]); s.rst = np(a[3]); }
+        else { s.sw = 1; s.sck = np(a[1]); s.mosi = np(a[2]); s.cs = np(a[3]); s.dcp = np(a[4]); s.rst = np(a[5]); }
+        [s.scl, s.sda, s.cs, s.dcp, s.rst, s.sck, s.mosi].forEach((x) => { if (x >= 0) { pe(x, ln); P(x).m = 'o'; } });
+        return s;
+      };
+      const isSpi = (s) => s.bus.indexOf('SPI') >= 0;
+      const u8dev = (s, ln) => {
+        if (s.dev && s.dev.on) return s.dev;
+        let d = null;
+        if (isSpi(s)) d = tftFind({ sw: s.sw, sck: s.sck, mosi: s.mosi, dc: s.dcp, cs: s.cs, rst: s.rst }, ln, 1);
+        else {
+          let sda = s.sda, scl = s.scl;
+          if (s.bus === 'HW_I2C' && sda < 0) { if (!wbus.begun) wbegin(ln); sda = wbus.sda; scl = wbus.scl; }
+          if (R.us && R.netOf && sda >= 0) { const sn = R.netOf(sda), cn = R.netOf(scl); d = R.us.find((x) => x.k === 'i2c' && x.dev === 'oled' && x.on && x.addr === s.addr && x.snet === sn && x.cnet === cn) || null; }
+        }
+        s.dev = d; return d;
+      };
+      const dvOf = (s, d) => { if (!d) return null; const sw = d.w || (d.sp && d.sp.w), sh = d.h || (d.sp && d.sp.h); return d.dv || (d.dv = { w: sw, h: sh, fb: new Uint8Array(sw * sh), inv: 0, dim: 0, on: true, ver: 0 }); };
+      const flush = (s, y0, y1) => {
+        const d = u8dev(s, 0), dv = dvOf(s, d); if (!dv) return;
+        for (let y = y0; y < Math.min(y1, s.h, dv.h); y++) for (let x = 0; x < Math.min(s.w, dv.w); x++) { const yy = s.flip ? s.h - 1 - y : y, xx = s.flip ? s.w - 1 - x : x; if (yy < dv.h && xx < dv.w) dv.fb[yy * dv.w + xx] = s.buf[y * s.w + x]; }
+        dv.ver++; if (s.fnm && s.usedFont) dv.approx = s.fnm; R.dirty = 1;
+      };
+      const ph = (s) => s.mode === 'F' ? s.h : s.mode === '1' ? 8 : 16;
+      const lim = (s) => (s.rot & 1 ? [s.h, s.w] : [s.w, s.h]);
+      const px = (s, x, y, c) => {
+        x |= 0; y |= 0; const L = lim(s); if (x < 0 || y < 0 || x >= L[0] || y >= L[1]) return; const r = s.rot; let X = x, Y = y;
+        if (r === 1) { X = s.w - 1 - y; Y = x; } else if (r === 2) { X = s.w - 1 - x; Y = s.h - 1 - y; } else if (r === 3) { X = y; Y = s.h - 1 - x; }
+        const p = ph(s); if (Y < s.page * p || Y >= (s.page + 1) * p) return;
+        const i = Y * s.w + X, col = c === undefined ? s.dc : c; if (col === 2) s.buf[i] ^= 1; else s.buf[i] = col ? 1 : 0;
+      };
+      const hl = (s, x, y, n) => { for (let i = 0; i < n; i++) px(s, x + i, y); };
+      const line = (s, x0, y0, x1, y1) => { const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy; for (let g = 0; g < 20000; g++) { px(s, x0, y0); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } };
+      const disc = (s, x0, y0, r, fill) => { r |= 0; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const d2 = x * x + y * y; if (fill ? d2 <= r * r + r * 0.5 : (d2 <= r * r + r * 0.5 && d2 > (r - 1) * (r - 1) + (r - 1) * 0.5)) px(s, x0 + x, y0 + y); } };
+      const rbox = (s, x, y, w, h, r, fill) => { r = Math.min(r | 0, w >> 1, h >> 1); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let dx = 0, dy = 0; if (i < r) dx = r - 1 - i; else if (i >= w - r) dx = i - (w - r); if (j < r) dy = r - 1 - j; else if (j >= h - r) dy = j - (h - r); const corner = dx + dy > 0 && (i < r || i >= w - r) && (j < r || j >= h - r); if (corner && dx * dx + dy * dy > r * r) continue; const edge = i === 0 || j === 0 || i === w - 1 || j === h - 1 || (corner && (dx + 1) * (dx + 1) + (dy + 1) * (dy + 1) > r * r); if (fill || edge) px(s, x + i, y + j); } };
+      const F58 = () => D.dspFont();
+      const glyphW = (s, f) => f.cw;
+      const drawText = (s, x, y, str) => {
+        const f = fontOf(s); s.usedFont = 1; const F = F58(); const A = f.A, Dn = f.D;
+        let base = y; if (s.pos === 't') base = y + A - 1; else if (s.pos === 'c') base = y + ((A - Dn) >> 1); else if (s.pos === 'z') base = y + A - 1; else if (s.pos === 'm') base = y - Dn;
+        const gw = Math.max(3, f.cw - 1), cap = Math.max(3, A);
+        const put = (u, v, c) => { let X, Y; if (s.dir === 0) { X = x + u; Y = base - v; } else if (s.dir === 1) { X = x + v; Y = base + u; } else if (s.dir === 2) { X = x - u; Y = base + v; } else { X = x - v; Y = base - u; } px(s, X, Y, c); };
+        let u0 = 0;
+        for (let k = 0; k < str.length; k++) {
+          let ch = str.charCodeAt(k); if (ch === 10) continue;
+          if (s.fmode === 0) for (let u = 0; u < f.cw; u++) for (let v = -Dn; v < A; v++) put(u0 + u, v, s.dc === 2 ? 2 : 1 - s.dc);
+          const g = ch >= 32 && ch <= 126 ? F[ch - 32] : ch > 126 ? [0x7F, 0x41, 0x41, 0x41, 0x7F] : F[0];
+          const desc = /[gjpqy,;]/.test(String.fromCharCode(ch));
+          for (let u = 0; u < gw; u++) { const gx = Math.min(4, Math.floor(u * 5 / gw)); for (let v = 0; v < cap; v++) { const gy = 7 - Math.min(6, Math.floor(v * 7 / cap)); if ((g[gx] >> gy) & 1) put(u0 + u, v - (desc ? Math.max(1, Math.round(Dn)) : 0), s.dc); } }
+          u0 += f.cw;
+        }
+        return u0;
+      };
+      const wOf = (s, str) => str.length * fontOf(s).cw;
+      const strArg = (s, a, t, i) => strOf(s, [a[i]], [t && t[i]]);
+      const bitsArr = (v) => Array.isArray(v) ? v : v && v.a;
+      const xbm = (s, a) => { const arr = bitsArr(a[4]); if (!arr) return; const x = a[0] | 0, y = a[1] | 0, w = a[2] | 0, h = a[3] | 0, bw = (w + 7) >> 3; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const b = arr[j * bw + (i >> 3)] | 0; if ((b >> (i & 7)) & 1) px(s, x + i, y + j); } };
+      const ini = (s, a, t, ln) => { u8dev(s, ln); s.ok = 1; const dv = dvOf(s, s.dev); if (dv) { dv.ver++; R.dirty = 1; } return 1; };
+      const M = {
+        begin: ini, initDisplay: ini, setPowerSave: (s, a) => { const dv = dvOf(s, u8dev(s, 0)); if (dv) { dv.on = !a[0]; dv.ver++; R.dirty = 1; } },
+        setI2CAddress: (s, a) => { s.addr = (a[0] >> 1) & 127; s.dev = null; }, setBusClock: () => { }, enableUTF8Print: () => { }, disableUTF8Print: () => { },
+        setContrast: (s, a) => { const dv = dvOf(s, u8dev(s, 0)); if (dv) { dv.dim = (a[0] & 255) < 128 ? 1 : 0; dv.ver++; R.dirty = 1; } },
+        setFlipMode: (s, a) => { s.flip = a[0] ? 1 : 0; }, setDisplayRotation: (s, a) => { s.rot = a[0] & 3; },
+        clearBuffer: (s) => { const p = ph(s); s.buf.fill(0, s.page * p * s.w, Math.min(s.h, (s.page + 1) * p) * s.w); },
+        clearDisplay: (s) => { s.buf.fill(0); flush(s, 0, s.h); }, clear: (s) => { s.buf.fill(0); flush(s, 0, s.h); s.cx = 0; s.cy = 0; },
+        sendBuffer: (s) => { const p = ph(s); flush(s, s.page * p, (s.page + 1) * p); }, updateDisplay: (s) => { const p = ph(s); flush(s, s.page * p, (s.page + 1) * p); },
+        firstPage: (s) => { s.buf.fill(0); s.page = 0; },
+        nextPage: (s) => { const p = ph(s); flush(s, s.page * p, (s.page + 1) * p); s.page++; if (s.page * p >= s.h) { s.page = 0; return 0; } return 1; },
+        setFont: (s, a) => { s.font = a[0] | 0; }, setFontMode: (s, a) => { s.fmode = a[0] ? 1 : 0; }, setDrawColor: (s, a) => { s.dc = a[0] | 0; }, setBitmapMode: () => { },
+        setFontDirection: (s, a) => { s.dir = a[0] & 3; }, setFontPosTop: (s) => { s.pos = 't'; }, setFontPosBaseline: (s) => { s.pos = 'b'; }, setFontPosCenter: (s) => { s.pos = 'c'; }, setFontPosBottom: (s) => { s.pos = 'm'; },
+        setFontRefHeightText: () => { }, setFontRefHeightExtendedText: () => { }, setFontRefHeightAll: () => { }, setAutoPageClear: () => { },
+        getDisplayWidth: (s) => lim(s)[0], getDisplayHeight: (s) => lim(s)[1], getWidth: (s) => lim(s)[0], getHeight: (s) => lim(s)[1],
+        getMaxCharHeight: (s) => fontOf(s).H, getMaxCharWidth: (s) => fontOf(s).cw, getAscent: (s) => fontOf(s).A, getDescent: (s) => -fontOf(s).D,
+        getStrWidth: (s, a, t) => wOf(s, strArg(s, a, t, 0)), getUTF8Width: (s, a, t) => wOf(s, strArg(s, a, t, 0)),
+        drawPixel: (s, a) => px(s, a[0], a[1]), drawLine: (s, a) => line(s, a[0] | 0, a[1] | 0, a[2] | 0, a[3] | 0),
+        drawHLine: (s, a) => hl(s, a[0] | 0, a[1] | 0, a[2] | 0), drawVLine: (s, a) => { for (let i = 0; i < (a[2] | 0); i++) px(s, a[0], (a[1] | 0) + i); },
+        drawBox: (s, a) => { for (let j = 0; j < (a[3] | 0); j++) hl(s, a[0] | 0, (a[1] | 0) + j, a[2] | 0); },
+        drawFrame: (s, a) => { const x = a[0] | 0, y = a[1] | 0, w = a[2] | 0, h = a[3] | 0; if (w <= 0 || h <= 0) return; hl(s, x, y, w); hl(s, x, y + h - 1, w); for (let j = 1; j < h - 1; j++) { px(s, x, y + j); px(s, x + w - 1, y + j); } },
+        drawRBox: (s, a) => rbox(s, a[0] | 0, a[1] | 0, a[2] | 0, a[3] | 0, a[4], 1), drawRFrame: (s, a) => rbox(s, a[0] | 0, a[1] | 0, a[2] | 0, a[3] | 0, a[4], 0),
+        drawCircle: (s, a) => disc(s, a[0], a[1], a[2], 0), drawDisc: (s, a) => disc(s, a[0], a[1], a[2], 1),
+        drawTriangle: (s, a) => { const P3 = [[a[0], a[1]], [a[2], a[3]], [a[4], a[5]]]; const ys = P3.map((p) => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys); for (let y = y0; y <= y1; y++) { const xs = []; for (let i = 0; i < 3; i++) { const p = P3[i], q = P3[(i + 1) % 3]; if ((p[1] <= y && q[1] >= y) || (q[1] <= y && p[1] >= y)) { if (p[1] === q[1]) { xs.push(p[0], q[0]); } else xs.push(p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1])); } } if (xs.length) { const xa = Math.round(Math.min(...xs)), xb = Math.round(Math.max(...xs)); hl(s, xa, y, xb - xa + 1); } } },
+        drawXBM: (s, a) => xbm(s, a), drawXBMP: (s, a) => xbm(s, a),
+        drawStr: (s, a, t) => drawText(s, a[0] | 0, a[1] | 0, strArg(s, a, t, 2)), drawUTF8: (s, a, t) => drawText(s, a[0] | 0, a[1] | 0, strArg(s, a, t, 2)),
+        drawGlyph: (s, a) => drawText(s, a[0] | 0, a[1] | 0, String.fromCharCode(a[2] & 0xFFFF)),
+        setCursor: (s, a) => { s.cx = a[0] | 0; s.cy = a[1] | 0; },
+        write: (s, a) => { const ch = a[0] & 255; if (ch === 10) { s.cx = 0; s.cy += fontOf(s).H; return 1; } if (ch === 13) return 1; s.cx += drawText(s, s.cx, s.cy, String.fromCharCode(ch)); return 1; },
+        print: (s, a, t) => { const x = strOf(s, a, t); for (let i = 0; i < x.length; i++) { const ch = x.charCodeAt(i); if (ch === 10) { s.cx = 0; s.cy += fontOf(s).H; } else if (ch !== 13) s.cx += drawText(s, s.cx, s.cy, x[i]); } return x.length; },
+        println: (s, a, t) => { const x = a.length ? strOf(s, a, t) : ''; for (let i = 0; i < x.length; i++) { const ch = x.charCodeAt(i); if (ch === 10) { s.cx = 0; s.cy += fontOf(s).H; } else if (ch !== 13) s.cx += drawText(s, s.cx, s.cy, x[i]); } s.cx = 0; s.cy += fontOf(s).H; return x.length + 2; },
+        home: (s) => { s.cx = 0; s.cy = 0; }
+      };
+      const RT = { getDisplayWidth: 'int', getDisplayHeight: 'int', getWidth: 'int', getHeight: 'int', getMaxCharHeight: 'int', getMaxCharWidth: 'int', getAscent: 'int', getDescent: 'int', getStrWidth: 'int', getUTF8Width: 'int', drawStr: 'int', drawUTF8: 'int', drawGlyph: 'int', nextPage: 'bool', begin: 'bool', initDisplay: 'bool', print: 'int', println: 'int', write: 'int' };
+      const VAR = [['SSD1306', '128X64_NONAME', 128, 64], ['SSD1306', '128X64_VCOMH0', 128, 64], ['SSD1306', '128X64_ALT0', 128, 64], ['SSD1306', '128X32_UNIVISION', 128, 32], ['SSD1306', '128X32_WINSTAR', 128, 32],
+        ['SH1106', '128X64_NONAME', 128, 64], ['SH1106', '128X64_VCOMH0', 128, 64], ['SH1106', '128X64_WINSTAR', 128, 64], ['SSD1309', '128X64_NONAME0', 128, 64], ['SSD1309', '128X64_NONAME2', 128, 64]];
+      VAR.forEach(([ctl, nm, w, h]) => ['1', '2', 'F'].forEach((mode) => ['HW_I2C', 'SW_I2C', '4W_HW_SPI', '4W_SW_SPI'].forEach((bus) => { libs['U8G2_' + ctl + '_' + nm + '_' + mode + '_' + bus] = { ctor: u8cons([ctl, w, h], mode, bus), m: M, r: RT }; })));
+    }
     /* ---------- 彩色 TFT（SPI）：Adafruit_ST7789／ST7735／ILI9341（Adafruit_GFX）與 TFT_eSPI；畫面直接寫進螢幕元件的記憶體 ---------- */
     const spiNow = () => R.spiPins || (fam.spi ? { sck: fam.spi[0], miso: fam.spi[1], mosi: fam.spi[2], ss: fam.spi[3] } : null);
     const tftFind = (s, ln, kd) => {
@@ -5731,6 +5846,7 @@ class Component extends DCLogic {
           if (v.kind === 'f') return { f: (fr) => fr[0][nm], g: false, ty: v.ty };
         }
         if (enums[nm] !== undefined) return konst(enums[nm], mkI(IB));
+        if (hc[nm] === undefined && /^u8[gx][28]_font_/.test(nm)) { const FL = hc.__fonts || (hc.__fonts = []); let k = FL.indexOf(nm); if (k < 0) k = FL.push(nm) - 1; return konst(k + 1, mkI(IB)); }
         if (hc[nm] !== undefined) { const x = hc[nm]; return konst(typeof x === 'object' ? x.v : x, typeof x === 'object' ? tyOf(x.t) : (Number.isInteger(x) ? (x > 32767 || x < -32768 ? mkI(32, x < 0 ? false : x > 2147483647) : mkI(IB)) : DBL)); }
         if (funcs[nm]) return { f: () => ({ __fn: funcs[nm][0] }), g: false, ty: { k: 'fnptr', fn: funcs[nm][0] } };
         if (SOBJ(nm)) return { f: () => 1, g: false, ty: { k: 'hobj', name: nm } };
