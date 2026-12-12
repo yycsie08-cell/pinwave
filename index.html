@@ -692,10 +692,13 @@ class Component extends DCLogic {
       if (has(/^無源蜂鳴器|^電磁式蜂鳴器/)) return { kind: 'BUZP', pins: ['1', '2'] };
       if (has(/^(壓電片|壓電蜂鳴片|壓電蜂鳴器)/)) return { kind: 'BUZP', pins: ['1', '2'], pz: 1 };
       if (has(/^(迷你喇叭|喇叭 3W|全音域喇叭)/)) return { kind: 'BUZP', pins: ['1', '2'], spk: /4Ω/.test(z) ? 4 : 8 };
-      if (has(/^蜂鳴器模組 KY-006/)) return { kind: 'BUZM', pins: ['S', '+', '−'], pas: 1 };
-      if (has(/^蜂鳴器模組 KY-012/)) return { kind: 'BUZM', pins: ['S', '+', '−'] };
-      if (has(/^有源蜂鳴器模組 3 腳（高電平觸發）/)) return { kind: 'BUZM', pins: ['VCC', 'I/O', 'GND'] };
-      return null;
+      if (has(/^蜂鳴器模組 KY-006/)) return { kind: 'BUZM', pins: ['S', '+', '−'], pas: 1, si: 0, pi: 1, gi: 2 };
+      if (has(/^蜂鳴器模組 KY-012/)) return { kind: 'BUZM', pins: ['S', '+', '−'], si: 0, pi: 1, gi: 2 };
+      if (has(/^有源蜂鳴器模組 3 腳（高電平觸發）/)) return { kind: 'BUZM', pins: ['VCC', 'I/O', 'GND'], si: 1, pi: 0, gi: 2 };
+      /* 低電平觸發的有源蜂鳴器模組：I/O 拉到低電位才會響（PNP 電晶體驅動，I/O 要比 VCC 低約 0.7 V 以上（PNP 射基極導通電壓）） */
+      if (has(/^蜂鳴器模組 低電平觸發$/)) return { kind: 'BUZM', pins: ['VCC', 'I/O', 'GND'], si: 1, pi: 0, gi: 2, low: 1 };
+      if (has(/^有源蜂鳴器模組 3 腳（低電平觸發）$/)) return { kind: 'BUZM', pins: ['I/O', 'VCC', 'GND'], si: 0, pi: 1, gi: 2, low: 1 };
+      if (has(/^蜂鳴器模組 帶電晶體驅動 4 腳$/)) return { kind: 'BUZM', pins: ['VCC', 'GND', 'IN', 'NC'], si: 2, pi: 0, gi: 1 };
     }
     const pn0 = (it.pins && it.pins.length) ? it.pins : (it.p || []);
     { const sen = this.senSpec(z, pn0); if (sen) return { kind: 'SEN', pins: sen.pins, sp: sen, lv: sen.lv, lv2: sen.lv2, lv3: sen.lv3 }; }
@@ -740,7 +743,7 @@ class Component extends DCLogic {
       if (vi >= 0 && gi >= 0 && xi >= 0) return { kind: 'JOY', pins: pn0.slice(), r: { vcc: vi, gnd: gi, x: xi, y: yi, sw: si }, tog: si >= 0, lv: { lab: 'X 軸位置（50 = 置中）', min: 0, max: 100, def: 50, unit: '%' }, lv2: yi >= 0 ? { lab: 'Y 軸位置（50 = 置中）', min: 0, max: 100, def: 50, unit: '%' } : undefined };
     }
     // ---- 一般感測／輸出模組（類比 / 數位輸出，不含 I2C、SPI、序列）----
-    if (/感測|模組|按鈕|開關|電位器|避開|霍爾|火焰|雨滴|水位|土壤|聲音|麥克風 KY|MQ-|光|熱敏|紅外線避障|PIR|循跡|編碼器|測速|光斷續|敲擊|傾斜|振動|干簧|人體紅外|觸控 TTP223|磁力計 (KY|AH)|紅外反射|AH3144/.test(cat + z) && pn0.length >= 3 && pn0.length <= 5) {
+    if (/感測|模組|按鈕|開關|電位器|避開|霍爾|火焰|雨滴|水位|土壤|聲音|麥克風|MQ-|光|熱敏|紅外線避障|PIR|循跡|編碼器|測速|光斷續|敲擊|傾斜|振動|干簧|人體紅外|觸控 TTP223|磁力計 (KY|AH)|紅外反射|AH3144/.test(cat + z) && pn0.length >= 3 && pn0.length <= 5) {
       const r = this.partRoles(pn0);
       if (r.bus || r.vcc === undefined || r.gnd === undefined) return null;
       const AN = /電位器模組|光敏電阻模組|熱敏電阻模組|土壤|雨滴|水位|MQ-|氣體|線性霍爾|KY-024|QRE1113|KY-013|KY-038|KY-037|類比|ACS712|ACS758|電壓感測模組|CJMCU-758|光照 ?(?!BH)|聲音感測 LM393|麥克風 KY|MAX4466|MAX9814/;
@@ -880,7 +883,7 @@ class Component extends DCLogic {
     else if (K === 'MOT' || K === 'SOL') { if (!run) return; E.push({ t: 'R', a: P(0), b: P(1), r: ki.rr, id, nm, o, rate: ki.rate }); }
     else if (K === 'SERVO') { if (!run) return; E.push({ t: 'R', a: P(1), b: P(0), r: 40, id, nm, o, rate: 6 }); }
     else if (K === 'BUZP') E.push({ t: 'R', a: P(0), b: P(1), r: ki.spk ? ki.spk : 40, id, nm, o });
-    else if (K === 'BUZM') { if (!run) return; const g = ki.pins[2], s = ki.pins[0] === 'S' ? 0 : 1; E.push({ t: 'R', a: P(s === 0 ? 1 : 0), b: P(2), r: 3000, id: id + 'p', nm, o }); E.push({ t: 'R', a: P(s), b: P(2), r: 300, id, nm, o }); }
+    else if (K === 'BUZM') { if (!run) return; const si = ki.si !== undefined ? ki.si : (ki.pins[0] === 'S' ? 0 : 1), pi = ki.pi !== undefined ? ki.pi : (si === 0 ? 1 : 0), gi = ki.gi !== undefined ? ki.gi : 2; E.push({ t: 'R', a: P(pi), b: P(gi), r: 3000, id: id + 'p', nm, o }); if (ki.low) E.push({ t: 'R', a: P(si), b: P(pi), r: 1000, id, nm, o }); else E.push({ t: 'R', a: P(si), b: P(gi), r: 300, id, nm, o }); }
     else if (K === 'RLY') {
       if (!run) return; E.push({ t: 'R', a: P(0), b: P(1), r: 70 * ki.n, id: id + 'p', nm, o });
       for (let i = 0; i < ki.n; i++) { const inI = 2 + i, base = 2 + ki.n + i * 3;
@@ -1120,7 +1123,7 @@ class Component extends DCLogic {
       case 'SOL': return Math.abs(d) > 3 ? '吸合中 · ' + ma(I) : '放開';
       case 'SERVO': { const an = this.servoAng(o, s, SIM); return (A(1) - A(0)) > 3.5 ? '角度 ' + Math.round(an) + '°' : '沒電：V+ 接 5V、GND 接地'; }
       case 'BUZP': return ma(I) + (k.spk ? '（喇叭要用 tone() 或 PWM 才會有聲音）' : '（無源蜂鳴器要用 tone() 才會響）');
-      case 'BUZM': return A(1) - A(2) > 2.5 ? '有電' : '沒電';
+      case 'BUZM': { const pi = k.pi !== undefined ? k.pi : (k.pins[0] === 'S' ? 1 : 0), gi = k.gi !== undefined ? k.gi : 2; return A(pi) - A(gi) > 2.5 ? '有電' + (k.low ? '（I/O 比 VCC 低約 0.7 V 以上才會響）' : '') : '沒電'; }
       case 'RLY': { const on = []; for (let i = 0; i < k.n; i++) on.push('第 ' + (i + 1) + ' 路 ' + (A(2 + i) - A(1) > 2 ? '吸合' : '放開')); return on.join(' · '); }
       case 'TSENS': return ls + ' · 輸出 ' + (A(1) - A(2)).toFixed(2) + ' V';
       case 'IC': return this.icInfo(o, k, SIM, A);
@@ -2702,7 +2705,7 @@ class Component extends DCLogic {
         else if (ki.kind === 'SERVO') { const pin = this.partMcuPin(s, f, A(2)); let an = 90; if (pin) { if (pin.servo != null) an = pin.servo; else if (pin.pwm != null) an = Math.max(0, Math.min(180, (pin.pwm * 20000 - 500) / 1900 * 180)); } partSt[o.id] = { ang: an, drv: !!pin }; }
         else if (ki.kind === 'BUZ') partSt[o.id] = { snd: (vOf(A(0)) - vOf(A(1))) > 2.5 && !burnt['o' + o.id] };
         else if (ki.kind === 'BUZP') { const p = this.partMcuPin(s, f, A(0)) || this.partMcuPin(s, f, A(1)); const I = Math.abs(cur['o' + o.id] || 0); partSt[o.id] = { snd: !!(p && p.tone > 0 && I > .0003), f: p ? p.tone : 0 }; }
-        else if (ki.kind === 'BUZM') { const si = ki.pins[0] === 'S' ? 0 : 1, p = ki.pas ? this.partMcuPin(s, f, A(si)) : null; const pw = vOf(A(si === 0 ? 1 : 0)) - vOf(A(2)); partSt[o.id] = { snd: ki.pas ? !!(p && p.tone > 0 && pw > 2.4) : (vOf(A(si)) - vOf(A(2)) > 2 && pw > 2.4), f: p ? p.tone : 0 }; }
+        else if (ki.kind === 'BUZM') { const si = ki.si !== undefined ? ki.si : (ki.pins[0] === 'S' ? 0 : 1), pi = ki.pi !== undefined ? ki.pi : (si === 0 ? 1 : 0), gi = ki.gi !== undefined ? ki.gi : 2, p = ki.pas ? this.partMcuPin(s, f, A(si)) : null; const pw = vOf(A(pi)) - vOf(A(gi)); const sg = vOf(A(si)) - vOf(A(gi)); partSt[o.id] = { snd: ki.pas ? !!(p && p.tone > 0 && pw > 2.4) : ki.low ? (pw > 2.4 && pw - sg > 0.7) : (sg > 2 && pw > 2.4), f: p ? p.tone : 0 }; }
       });
       this.partBind();
     }
