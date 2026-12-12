@@ -615,6 +615,8 @@ class Component extends DCLogic {
       if (has(/^保險絲$/)) return { kind: 'FUSE', pins: ['1', '2'] };
       return null;
     }
+    /* LD1117-3.3（ST 資料手冊）：固定 3.3 V，800 mA，壓降約 1.1 V，輸入最高 15 V；接腳 1 = GND、2 = OUT、3 = IN */
+    if (cat === '電源' && z === 'LD1117-3.3 穩壓' && ((it.pins && it.pins.length) ? it.pins : (it.p || [])).join() === 'GND,OUT,IN') return { kind: 'REG', pins: ['GND', 'OUT 輸出', 'IN 輸入'], ix: [2, 0, 1], vout: 3.3, drop: 1.1, imax: .8, vmax: 15 };
     if (cat === '編碼器與角度位置' && has(/^電位器 /)) return { kind: 'POT', pins: ['1', 'W 滑臂', '2'], lv: { lab: '旋鈕位置', min: 0, max: 100, def: 50, unit: '%' } };
     // ---- 二極體、電晶體、穩壓 ----
     if (cat === '二極體、電晶體、穩壓') {
@@ -824,7 +826,7 @@ class Component extends DCLogic {
     else if (K === 'LEDM') { const c = LEDS[ki.ci || 0]; if (ki.two) E.push({ t: 'D', a: P(0), b: P(1), vf: c.vf, id, nm, o, imax: .035, rs: 150 }); else { E.push({ t: 'R', a: P(0), b: 'LM' + o.id, r: 150, id: id + 'r', nm, o }); E.push({ t: 'D', a: 'LM' + o.id, b: P(2), vf: c.vf, id, nm, o, imax: .035 }); E.push({ t: 'R', a: P(1), b: P(2), r: 1e6, id: id + 'p', nm, o }); } }
     else if (K === 'BJT') E.push({ t: 'Q', a: P(0), b: P(1), c: P(2), pnp: ki.pnp, vbe: ki.vbe, hfe: ki.hfe, rsat: ki.rsat, imax: ki.imax, id, nm, o });
     else if (K === 'MOS') E.push({ t: 'M', a: P(0), b: P(1), c: P(2), pch: ki.pch, vth: ki.vth, ron: ki.ron, imax: ki.imax, vgmax: ki.vgmax, id, nm, o });
-    else if (K === 'REG') E.push({ t: 'G', a: P(0), b: P(1), c: P(2), vout: ki.vout, drop: ki.drop, imax: ki.imax, vmax: ki.vmax, id, nm, o });
+    else if (K === 'REG') E.push({ t: 'G', a: P(ki.ix ? ki.ix[0] : 0), b: P(ki.ix ? ki.ix[1] : 1), c: P(ki.ix ? ki.ix[2] : 2), vout: ki.vout, drop: ki.drop, imax: ki.imax, vmax: ki.vmax, id, nm, o });
     else if (K === 'TSENS') { if (!run) return; const T = this.partLv(o, ki), pw = mv[o.id] || 0; E.push({ t: 'R', a: P(0), b: P(2), r: 5000, id: id + 'p', nm, o }); E.push({ t: 'V', a: P(1), b: P(2), v: pw > 2.5 ? Math.max(0, (ki.t36 ? .5 : 0) + .01 * T) : 0, r: 300, id, nm, o, sensor: 1 }); }
     else if (K === 'SHARP') {
       if (!run) return; const r = ki.r, pw = mv[o.id] || 0, on = pw >= ki.vmin;
@@ -1126,7 +1128,7 @@ class Component extends DCLogic {
       case 'DIO': return Math.abs(I) > .0005 ? '導通 · ' + ma(I) + ' · 壓降 ' + d.toFixed(2) + ' V' : '截止 · ' + d.toFixed(2) + ' V';
       case 'BJT': { const c = SIM.cur[id] || 0, b = SIM.cur[id + 'b'] || 0; return (Math.abs(c) > 1e-4 ? '導通' : '截止') + ' · Ic ' + ma(c) + ' · Ib ' + ma(b); }
       case 'MOS': { const c = SIM.cur[id] || 0; return (Math.abs(c) > 1e-4 || (k.pch ? (A(2) - A(0)) : (A(0) - A(2))) > k.vth ? '導通' : '截止') + ' · Vgs ' + (A(0) - A(2)).toFixed(2) + ' V · Id ' + ma(c); }
-      case 'REG': return '輸出 ' + (A(2) - A(1)).toFixed(2) + ' V（目標 ' + k.vout + ' V）· 輸入 ' + (A(0) - A(1)).toFixed(2) + ' V · ' + ma(SIM.cur[id] || 0);
+      case 'REG': { const q = k.ix || [0, 1, 2]; return '輸出 ' + (A(q[2]) - A(q[1])).toFixed(2) + ' V（目標 ' + k.vout + ' V）· 輸入 ' + (A(q[0]) - A(q[1])).toFixed(2) + ' V · ' + ma(SIM.cur[id] || 0); }
       case 'RGB': return ['R', 'G', 'B'].map((n, i) => n + ' ' + ((SIM.cur[id + 'c' + i] || 0) > .0005 ? '亮' : '滅')).join(' · ');
       case 'LEDM': return I > .0005 ? '亮著 · ' + ma(I) : '熄滅';
       case 'MOT': return Math.abs(d) > 1 ? '轉動中 · ' + ma(I) + ' · ' + Math.abs(d).toFixed(1) + ' V' : '沒有轉（電壓不夠）· ' + d.toFixed(1) + ' V';
