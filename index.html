@@ -3033,7 +3033,7 @@ class Component extends DCLogic {
     const sadd = (s, x) => { if (typeof x === 'number' || typeof x === 'string') { if (s.v.indexOf(x) < 0) s.v.push(x); } else if (!s.v.some(y => feq(y, x))) s.v.push(x); };
     const mkSet = (xs) => { const s = { __set: 1, v: [] }; (xs || []).forEach(x => sadd(s, x)); return s; };
     const instTruthy = (v) => { let m = findAttr(v.cls, '__bool__'); if (m) return truthy(callSync(m, [v])); m = findAttr(v.cls, '__len__'); if (m) return callSync(m, [v]) > 0; return true; };
-    const truthy = (v) => (v && v.__inst ? instTruthy(v) : !(v === null || v === undefined || v === false || v === 0 || v === '' || (Array.isArray(v) && !v.length) || (v && v.__dict && !Object.keys(v.d).length) || (v && v.__tup && !v.v.length) || (v && v.__bytes && !v.v.length) || (v && v.__set && !v.v.length)));
+    const truthy = (v) => (v && v.__inst ? instTruthy(v) : !(v === null || v === undefined || v === false || v === 0 || v === '' || (Array.isArray(v) && !v.length) || (v && v.__dict && !Object.keys(v.d).length) || (v && v.__tup && !v.v.length) || (v && v.__bytes && !v.v.length) || (v && v.__obj && v.o && v.o.__len && !v.o.__len()) || (v && v.__set && !v.v.length)));
     function instStr(v, wantRepr) {
       const m = findAttr(v.cls, wantRepr ? '__repr__' : '__str__') || (wantRepr ? undefined : findAttr(v.cls, '__repr__'));
       if (m) { const r = callSync(m, [v]); return typeof r === 'string' ? r : str(r); }
@@ -3041,7 +3041,7 @@ class Component extends DCLogic {
       return '<' + v.cls.n + ' object>';
     }
     const bytesRep = (b) => { const q = b.v.indexOf(39) >= 0 && b.v.indexOf(34) < 0 ? '"' : "'"; return 'b' + q + b.v.map(c => c === 92 ? '\\\\' : c === 10 ? '\\n' : c === 13 ? '\\r' : c === 9 ? '\\t' : c === q.charCodeAt(0) ? '\\' + q : c >= 32 && c < 127 ? String.fromCharCode(c) : '\\x' + (c < 16 ? '0' : '') + c.toString(16)).join('') + q; };
-    const rep = (v) => v === null || v === undefined ? 'None' : v === true ? 'True' : v === false ? 'False' : typeof v === 'string' ? "'" + v + "'" : Array.isArray(v) ? '[' + v.map(rep).join(', ') + ']' : v && v.__bytes ? (v.mut ? 'bytearray(' : '') + bytesRep(v) + (v.mut ? ')' : '') : v && v.__tup ? '(' + v.v.map(rep).join(', ') + (v.v.length === 1 ? ',' : '') + ')' : v && v.__dict ? '{' + dkeys(v).map(k => rep(k) + ': ' + rep(v.d[dkey(k)])).join(', ') + '}' : v && v.__set ? (v.v.length ? '{' + v.v.map(rep).join(', ') + '}' : 'set()') : v && v.__inst ? instStr(v, true) : v && v.__class ? "<class '" + v.n + "'>" : v && v.__bm ? '<bound method ' + (v.f.n || '') + '>' : v && v.__fn ? '<function ' + v.n + '>' : v && v.__nat && v.__type ? "<class '" + v.__type + "'>" : typeof v === 'number' ? numS(v) : v && v.__cls ? '<' + v.__cls + ' object>' : String(v);
+    const rep = (v) => v === null || v === undefined ? 'None' : v === true ? 'True' : v === false ? 'False' : typeof v === 'string' ? "'" + v + "'" : Array.isArray(v) ? '[' + v.map(rep).join(', ') + ']' : v && v.__bytes ? (v.mut ? 'bytearray(' : '') + bytesRep(v) + (v.mut ? ')' : '') : v && v.__tup ? '(' + v.v.map(rep).join(', ') + (v.v.length === 1 ? ',' : '') + ')' : v && v.__dict ? '{' + dkeys(v).map(k => rep(k) + ': ' + rep(v.d[dkey(k)])).join(', ') + '}' : v && v.__set ? (v.v.length ? '{' + v.v.map(rep).join(', ') + '}' : 'set()') : v && v.__inst ? instStr(v, true) : v && v.__obj && v.o && v.o.__repr ? v.o.__repr() : v && v.__class ? "<class '" + v.n + "'>" : v && v.__bm ? '<bound method ' + (v.f.n || '') + '>' : v && v.__fn ? '<function ' + v.n + '>' : v && v.__nat && v.__type ? "<class '" + v.__type + "'>" : typeof v === 'number' ? numS(v) : v && v.__cls ? '<' + v.__cls + ' object>' : String(v);
     const numS = (v) => Number.isInteger(v) ? String(v) : (isFinite(v) ? String(+v.toPrecision(12)) : (isNaN(v) ? 'nan' : v > 0 ? 'inf' : '-inf'));
     const str = (v) => typeof v === 'string' ? v : (v && v.__inst ? instStr(v, false) : rep(v));
     const feq = (a, b) => {
@@ -3211,7 +3211,7 @@ class Component extends DCLogic {
       const out = []; if (st > 0) for (let k = i; k < j; k += st) out.push(a[k]); else for (let k = i; k > j; k += st) out.push(a[k]);
       return isS ? out.join('') : isT ? { __tup: 1, v: out } : isB ? { __bytes: 1, v: out, mut: o.mut } : out;
     }
-    const contains = (c, x) => typeof c === 'string' ? (typeof x === 'string' ? c.indexOf(x) >= 0 : (() => { throw PE("'in <string>' requires string as left operand, not " + typeName(x), CV ? CV.ln : 0, 'TypeError'); })()) : Array.isArray(c) ? c.some(y => feq(y, x)) : c && c.__tup ? c.v.some(y => feq(y, x)) : c && c.__bytes ? (typeof x === 'number' ? c.v.indexOf(x) >= 0 : x && x.__bytes ? c.v.join(',').indexOf(x.v.join(',')) >= 0 : false) : c && c.__set ? c.v.some(y => feq(y, x)) : c && c.__dict ? dhas(c, x) : c && c.__range ? iter(c).indexOf(x) >= 0 : c && c.__inst ? (() => { const m = findAttr(c.cls, '__contains__'); return m ? truthy(callSync(m, [c, x])) : iter(c).some(y => feq(y, x)); })() : false;
+    const contains = (c, x) => typeof c === 'string' ? (typeof x === 'string' ? c.indexOf(x) >= 0 : (() => { throw PE("'in <string>' requires string as left operand, not " + typeName(x), CV ? CV.ln : 0, 'TypeError'); })()) : Array.isArray(c) ? c.some(y => feq(y, x)) : c && c.__tup ? c.v.some(y => feq(y, x)) : c && c.__obj && c.o && c.o.__iter ? c.o.__iter().some(y => feq(y, x)) : c && c.__bytes ? (typeof x === 'number' ? c.v.indexOf(x) >= 0 : x && x.__bytes ? c.v.join(',').indexOf(x.v.join(',')) >= 0 : false) : c && c.__set ? c.v.some(y => feq(y, x)) : c && c.__dict ? dhas(c, x) : c && c.__range ? iter(c).indexOf(x) >= 0 : c && c.__inst ? (() => { const m = findAttr(c.cls, '__contains__'); return m ? truthy(callSync(m, [c, x])) : iter(c).some(y => feq(y, x)); })() : false;
     function iter(it, ln) {
       if (Array.isArray(it)) return it.slice(); if (typeof it === 'string') return Array.from(it); if (it && it.__tup) return it.v.slice(); if (it && it.__bytes) return it.v.slice(); if (it && it.__set) return it.v.slice(); if (it && it.__dict) return dkeys(it);
       if (it && it.__range) { const a = []; for (let v = it.a; it.s > 0 ? v < it.b : v > it.b; v += it.s) a.push(v); return a; }
@@ -3248,7 +3248,7 @@ class Component extends DCLogic {
     function getIdx(o, i, ln) {
       if (Array.isArray(o) || typeof o === 'string') { if (typeof i !== 'number' && typeof i !== 'boolean') throw PE((typeof o === 'string' ? 'string' : 'list') + " indices must be integers, not '" + typeName(i) + "'（索引要用整數）", ln, 'TypeError'); const k = i < 0 ? o.length + i : i; if (k < 0 || k >= o.length || !Number.isInteger(k)) throw PE('index out of range（超出範圍）', ln, 'IndexError'); return o[k]; }
       if (o && (o.__tup || o.__bytes)) { const k = i < 0 ? o.v.length + i : i; if (k < 0 || k >= o.v.length) throw PE('index out of range（超出範圍）', ln, 'IndexError'); return o.v[k]; }
-      if (o && o.__dict) { if (!dhas(o, i)) throw PE(rep(i), ln, 'KeyError'); return o.d[dkey(i)]; }
+      if (o && o.__dict) { if (!dhas(o, i)) { if (o.dflt) { const nv = callSync(o.dflt, []); dset(o, i, nv); return nv; } throw PE(rep(i), ln, 'KeyError'); } return o.d[dkey(i)]; }
       if (o && o.__range) { const a = iter(o), k = i < 0 ? a.length + i : i; if (k < 0 || k >= a.length) throw PE('range object index out of range', ln, 'IndexError'); return a[k]; }
       if (o && o.__obj && o.o && o.o.__getitem) return o.o.__getitem(i, ln);
       throw PE("'" + typeName(o) + "' object is not subscriptable（這個東西不能用 [] 取值）", ln, 'TypeError');
@@ -3549,6 +3549,78 @@ class Component extends DCLogic {
       throw PE('內部錯誤 ' + s.k, s.ln);
     }
     const PSEUDO = {};
+    /* ---- 純 Python 標準模組：collections、struct、binascii（不用接硬體） ---- */
+    function pyMods(vm) {
+      if (vm.__pm) return vm.__pm;
+      const N = (f) => ({ __nat: f }), pe = (m, k) => PE(m, vm.ln, k), M = {};
+      const dq = (a, kw) => {
+        const maxlen = a[1] !== undefined ? a[1] : (kw.maxlen !== undefined ? kw.maxlen : null); const v = []; const ob = {};
+        const cap = () => { if (maxlen !== null) while (v.length > maxlen) v.shift(); }, capL = () => { if (maxlen !== null) while (v.length > maxlen) v.pop(); };
+        if (a[0] !== undefined && a[0] !== null) iter(a[0], vm.ln).forEach(x => v.push(x)); cap();
+        const ix = (i) => { const k = i < 0 ? v.length + i : i; if (typeof i !== 'number' || k < 0 || k >= v.length) throw pe('deque index out of range（超出範圍）', 'IndexError'); return k; };
+        ob.__getitem = (i) => v[ix(i)]; ob.__setitem = (i, x) => { v[ix(i)] = x; }; ob.__len = () => v.length; ob.__iter = () => v.slice();
+        ob.__repr = () => 'deque([' + v.map(rep).join(', ') + ']' + (maxlen !== null ? ', maxlen=' + maxlen : '') + ')';
+        ob.append = N((b) => { if (maxlen === 0) return null; v.push(b[0]); cap(); return null; });
+        ob.appendleft = N((b) => { if (maxlen === 0) return null; v.unshift(b[0]); capL(); return null; });
+        ob.pop = N(() => { if (!v.length) throw pe('pop from an empty deque（deque 是空的）', 'IndexError'); return v.pop(); });
+        ob.popleft = N(() => { if (!v.length) throw pe('pop from an empty deque（deque 是空的）', 'IndexError'); return v.shift(); });
+        ob.extend = N((b) => { iter(b[0], vm.ln).forEach(x => v.push(x)); cap(); return null; });
+        ob.extendleft = N((b) => { iter(b[0], vm.ln).forEach(x => v.unshift(x)); capL(); return null; });
+        ob.clear = N(() => { v.length = 0; return null; });
+        ob.count = N((b) => v.filter(y => feq(y, b[0])).length);
+        ob.rotate = N((b) => { const n = v.length; if (n) { let k = (b.length ? b[0] : 1) % n; if (k < 0) k += n; for (let i = 0; i < k; i++) v.unshift(v.pop()); } return null; });
+        ob.maxlen = maxlen;
+        return { __obj: 1, __cls: 'deque', o: ob };
+      };
+      const NM = (f) => ({ __nat: f, __meth: 1 });
+      const mkc = (f, nm) => ({ __cls0: 1, mk: (a, kw) => f(a, kw || {}), __n: nm });
+      const nt = N((a, kw) => {
+        const name = String(a[0]); let fl = a[1]; fl = typeof fl === 'string' ? fl.replace(/,/g, ' ').split(/\s+/).filter(Boolean) : iter(fl, vm.ln).map(String);
+        const cls = mkCls(name, [BX.object], {});
+        const fields = () => fl.map(f => f);
+        cls.attrs.__init__ = N((b, k) => { const self = b[0], vals = b.slice(1); if (vals.length > fl.length) throw pe(name + '() takes ' + fl.length + ' positional arguments but ' + vals.length + ' were given（給太多參數了）', 'TypeError'); fl.forEach((f, i) => { if (i < vals.length) self.a[f] = vals[i]; else if (k && f in k) self.a[f] = k[f]; else throw pe(name + "() missing required argument: '" + f + "'（少給了 " + f + '）', 'TypeError'); }); return null; });
+        const tup = (self) => fl.map(f => self.a[f]);
+        cls.attrs.__repr__ = N((b) => name + '(' + fl.map(f => f + '=' + rep(b[0].a[f])).join(', ') + ')');
+        cls.attrs.__getitem__ = N((b) => { const t = tup(b[0]), k = b[1] < 0 ? t.length + b[1] : b[1]; if (k < 0 || k >= t.length) throw pe('tuple index out of range（超出範圍）', 'IndexError'); return t[k]; });
+        cls.attrs.__len__ = N(() => fl.length);
+        cls.attrs.__eq__ = N((b) => { const o = b[1], t = tup(b[0]); const u = o && o.__inst && o.cls === b[0].cls ? tup(o) : o && o.__tup ? o.v : null; return !!u && u.length === t.length && t.every((x, i) => feq(x, u[i])); });
+        cls.attrs._asdict = NM((b) => mkDict(fl.map(f => [f, b[0].a[f]])));
+        cls.attrs._replace = NM((b, k) => { const self = b[0], inst = { __inst: 1, cls: self.cls, a: Object.assign({}, self.a) }; Object.keys(k || {}).forEach(f => { inst.a[f] = k[f]; }); return inst; });
+        cls.attrs._fields = { __tup: 1, v: fields() };
+        return cls; });
+      const mkOD = N((a) => { const d = mkDict(); if (a.length && a[0]) { if (a[0].__dict) dkeys(a[0]).forEach(k => dset(d, k, a[0].d[dkey(k)])); else iter(a[0], vm.ln).forEach(p => { const q = iter(p, vm.ln); dset(d, q[0], q[1]); }); } return d; });
+      const mkDD = N((a) => { const d = mkDict(); d.dflt = a[0] || null; return d; });
+      const coll = { deque: mkc(dq, 'deque'), OrderedDict: mkOD, defaultdict: mkDD, namedtuple: nt };
+      M.collections = { __mod: 'collections', m: coll }; M.ucollections = M.collections;
+      /* struct */
+      const SZ = { b: 1, B: 1, h: 2, H: 2, i: 4, I: 4, l: 4, L: 4, q: 8, Q: 8, f: 4, d: 8, '?': 1, c: 1, x: 1, s: 1, P: 4, e: 2 };
+      const parseFmt = (fmt) => { fmt = String(fmt); let le = true, k = 0; if ('<>=!@'.indexOf(fmt[0]) >= 0) { le = fmt[0] !== '>' && fmt[0] !== '!'; k = 1; } const items = []; while (k < fmt.length) { if (fmt[k] === ' ') { k++; continue; } let cnt = ''; while (/[0-9]/.test(fmt[k] || '')) cnt += fmt[k++]; const c = fmt[k++]; if (!(c in SZ) || c === 'e') throw pe("bad char in struct format（格式裡有不支援的字元「" + (c || '') + "」）", 'ValueError'); items.push({ c, n: cnt === '' ? 1 : +cnt, has: cnt !== '' }); } return { le, items }; };
+      const sizeOf = (pf) => pf.items.reduce((t, it) => t + (it.c === 's' ? it.n : it.n * SZ[it.c]), 0);
+      const toI = (x) => { if (typeof x === 'boolean') return +x; if (typeof x !== 'number' || !Number.isInteger(x)) throw pe('required argument is not an integer（這裡要整數）', 'TypeError'); return x; };
+      const wint = (out, v, sz, le, signed, ln) => { const lim = Math.pow(2, 8 * sz); if (signed ? (v < -lim / 2 || v >= lim / 2) : (v < 0 || v >= lim)) throw pe('argument out of range（數字超出範圍）', 'OverflowError'); let u = v < 0 ? v + lim : v; const bs = []; for (let i = 0; i < sz; i++) { bs.push(u % 256); u = Math.floor(u / 256); } out.push.apply(out, le ? bs : bs.reverse()); };
+      const stc = { calcsize: N((a) => sizeOf(parseFmt(a[0]))),
+        pack: N((a) => { const pf = parseFmt(a[0]), out = []; let vi = 1; const nxt = () => { if (vi >= a.length) throw pe('pack expected more items for packing（給的資料不夠）', 'ValueError'); return a[vi++]; };
+          pf.items.forEach(it => { if (it.c === 'x') { for (let i = 0; i < it.n; i++) out.push(0); return; } if (it.c === 's') { const b = nxt(); const bs = b && b.__bytes ? b.v : []; for (let i = 0; i < it.n; i++) out.push(i < bs.length ? bs[i] : 0); return; }
+            for (let r = 0; r < it.n; r++) { const x = nxt(); const c = it.c;
+              if (c === 'f' || c === 'd') { const buf = new DataView(new ArrayBuffer(8)); if (c === 'f') buf.setFloat32(0, x, pf.le); else buf.setFloat64(0, x, pf.le); for (let i = 0; i < SZ[c]; i++) out.push(buf.getUint8(i)); }
+              else if (c === '?') out.push(truthy(x) ? 1 : 0); else if (c === 'c') { if (!(x && x.__bytes && x.v.length === 1)) throw pe('char format requires a bytes object of length 1（c 要 1 個位元組）', 'TypeError'); out.push(x.v[0]); }
+              else wint(out, toI(x), SZ[c], pf.le, c === c.toLowerCase() && c !== 'x' && c !== 'f' && c !== 'd' && c !== 's' && c !== 'c' && c !== '?' && c !== 'P'); } });
+          if (vi < a.length) throw pe('pack expected ' + (vi - 1) + ' items for packing (got ' + (a.length - 1) + ')（給太多資料了）', 'ValueError');
+          return { __bytes: 1, v: out, mut: false }; }),
+        unpack: N((a) => { const pf = parseFmt(a[0]), b = a[1]; if (!(b && b.__bytes)) throw pe('unpack 的第 2 個參數要是 bytes', 'TypeError'); const need = sizeOf(pf); if (b.v.length !== need) throw pe('unpack requires a buffer of ' + need + ' bytes（資料長度要剛好 ' + need + ' 個位元組，拿到 ' + b.v.length + ' 個）', 'ValueError');
+          const out = []; let k = 0; pf.items.forEach(it => { if (it.c === 'x') { k += it.n; return; } if (it.c === 's') { out.push({ __bytes: 1, v: b.v.slice(k, k + it.n), mut: false }); k += it.n; return; }
+            for (let r = 0; r < it.n; r++) { const sz = SZ[it.c], bs = b.v.slice(k, k + sz); k += sz; const c = it.c;
+              if (c === 'f' || c === 'd') { const dv = new DataView(new ArrayBuffer(8)); bs.forEach((x, i) => dv.setUint8(i, x)); out.push(c === 'f' ? dv.getFloat32(0, pf.le) : dv.getFloat64(0, pf.le)); }
+              else if (c === '?') out.push(bs[0] !== 0); else if (c === 'c') out.push({ __bytes: 1, v: [bs[0]], mut: false });
+              else { const seq = pf.le ? bs.slice().reverse() : bs; let u = 0; seq.forEach(x => { u = u * 256 + x; }); const signed = c === c.toLowerCase(); if (signed && u >= Math.pow(2, 8 * sz - 1)) u -= Math.pow(2, 8 * sz); out.push(u); } } });
+          return { __tup: 1, v: out }; }) };
+      M.struct = { __mod: 'struct', m: stc }; M.ustruct = M.struct;
+      const hx = N((a) => ({ __bytes: 1, v: Array.from(a[0].v.map(c => (c < 16 ? '0' : '') + c.toString(16)).join('')).map(c => c.charCodeAt(0)), mut: false }));
+      const un = N((a) => { const t = a[0] && a[0].__bytes ? String.fromCharCode.apply(null, a[0].v) : String(a[0]); if (t.length % 2 || /[^0-9a-fA-F]/.test(t)) throw pe('Odd-length string / Non-hexadecimal digit found（十六進位字串長度要是偶數，只能有 0-9 a-f）', 'ValueError'); const out = []; for (let i = 0; i < t.length; i += 2) out.push(parseInt(t.substr(i, 2), 16)); return { __bytes: 1, v: out, mut: false }; });
+      M.binascii = { __mod: 'binascii', m: { hexlify: hx, b2a_hex: hx, unhexlify: un, a2b_hex: un, crc32: N((a) => { let c = a.length > 1 ? (a[1] ^ 0xFFFFFFFF) >>> 0 : 0xFFFFFFFF; a[0].v.forEach(x => { c ^= x; for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); }); return (c ^ 0xFFFFFFFF) >>> 0; }) } };
+      M.ubinascii = M.binascii;
+      return (vm.__pm = M);
+    }
     function base(vm) {
       const b = {};
       const N = (f) => ({ __nat: f });
@@ -3621,7 +3693,7 @@ class Component extends DCLogic {
         const vm = { host, steps: 0, depth: 0, ln: 0, mods: null };
         const g = { vars: Object.assign(base(vm), host && host.builtins ? host.builtins(vm) : {}), parent: null };
         g.g = g;
-        vm.mods = (nm, ln) => { if (hostMods[nm]) return hostMods[nm]; throw PE("No module named '" + nm + "'（模擬器只內建：" + Object.keys(hostMods).join('、') + '）', ln, 'ModuleNotFoundError'); };
+        vm.mods = (nm, ln) => { if (hostMods[nm]) return hostMods[nm]; const pm = pyMods(vm); if (pm[nm]) return pm[nm]; throw PE("No module named '" + nm + "'（模擬器只內建：" + Object.keys(hostMods).join('、') + '）', ln, 'ModuleNotFoundError'); };
         vm.gen = body(prog, g, vm);
         return vm;
       },
