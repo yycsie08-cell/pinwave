@@ -2539,6 +2539,25 @@ class Component extends DCLogic {
       setXAccelOffset: () => { }, setYAccelOffset: () => { }, setZAccelOffset: () => { }, setXGyroOffset: () => { }, setYGyroOffset: () => { }, setZGyroOffset: () => { }, setDLPFMode: () => { }, setRate: () => { }
     }, r: { testConnection: 'bool', getDeviceID: 'int', getSleepEnabled: 'bool', getFullScaleAccelRange: 'int', getFullScaleGyroRange: 'int', getAccelerationX: 'int', getAccelerationY: 'int', getAccelerationZ: 'int', getRotationX: 'int', getRotationY: 'int', getRotationZ: 'int', getTemperature: 'int' } };
     Object.assign(dconsts, { MPU6050_ACCEL_FS_2: 0, MPU6050_ACCEL_FS_4: 1, MPU6050_ACCEL_FS_8: 2, MPU6050_ACCEL_FS_16: 3, MPU6050_GYRO_FS_250: 0, MPU6050_GYRO_FS_500: 1, MPU6050_GYRO_FS_1000: 2, MPU6050_GYRO_FS_2000: 3 });
+    /* ---- Adafruit_MPU6050：getEvent(&加速度, &陀螺儀, &溫度)。換算依 Adafruit 函式庫：加速度 = 原始值／量程 × 9.80665 m/s²，角速度 = 原始值／量程 × π/180 rad/s，溫度 = 原始值／340 + 36.53 ---- */
+    Object.assign(dconsts, { MPU6050_RANGE_2_G: 0, MPU6050_RANGE_4_G: 1, MPU6050_RANGE_8_G: 2, MPU6050_RANGE_16_G: 3, MPU6050_RANGE_250_DEG: 0, MPU6050_RANGE_500_DEG: 1, MPU6050_RANGE_1000_DEG: 2, MPU6050_RANGE_2000_DEG: 3, MPU6050_BAND_260_HZ: 0, MPU6050_BAND_184_HZ: 1, MPU6050_BAND_94_HZ: 2, MPU6050_BAND_44_HZ: 3, MPU6050_BAND_21_HZ: 4, MPU6050_BAND_10_HZ: 5, MPU6050_BAND_5_HZ: 6 });
+    libs.Adafruit_MPU6050 = { ctor: () => ({ __lib: 'Adafruit_MPU6050', addr: 0x68, ok: false }), m: {
+      begin: (s, a, t, ln) => { need(ln); s.addr = a.length && typeof a[0] === 'number' && a[0] > 0 ? a[0] : 0x68; const d = mp(s); if (!d) { s.ok = false; return 0; } s.ok = true; d.i2cw([0x6B, 0x01]); d.i2cw([0x19, 0]); d.i2cw([0x1A, 0]); d.i2cw([0x1B, 1 << 3]); d.i2cw([0x1C, 0]); return 1; },
+      getEvent: (s, a) => { const d = s.ok && mp(s); if (!d) return 0; const T = (p) => (p && p.a !== undefined ? p.a[p.i] : p);
+        const as = [16384, 8192, 4096, 2048][(d.st.reg[0x1C] >> 3) & 3], gs = [131, 65.5, 32.8, 16.4][(d.st.reg[0x1B] >> 3) & 3];
+        const ev = T(a[0]), gv = T(a[1]), tv = T(a[2]);
+        if (ev && typeof ev === 'object') { if (!ev.acceleration) ev.acceleration = {}; [0x3B, 0x3D, 0x3F].forEach((r, i) => { ev.acceleration['xyz'[i]] = s16(d, r) / as * 9.80665; }); ev.type = 1; }
+        if (gv && typeof gv === 'object') { if (!gv.gyro) gv.gyro = {}; [0x43, 0x45, 0x47].forEach((r, i) => { gv.gyro['xyz'[i]] = s16(d, r) / gs * 0.017453293; }); gv.type = 4; }
+        if (tv && typeof tv === 'object') { tv.temperature = s16(d, 0x41) / 340 + 36.53; tv.type = 13; }
+        return 1; },
+      setAccelerometerRange: (s, a) => { const d = mp(s); if (d) d.i2cw([0x1C, (a[0] & 3) << 3]); }, getAccelerometerRange: (s) => { const d = mp(s); return d ? (d.st.reg[0x1C] >> 3) & 3 : 0; },
+      setGyroRange: (s, a) => { const d = mp(s); if (d) d.i2cw([0x1B, (a[0] & 3) << 3]); }, getGyroRange: (s) => { const d = mp(s); return d ? (d.st.reg[0x1B] >> 3) & 3 : 0; },
+      setFilterBandwidth: (s, a) => { const d = mp(s); if (d) d.i2cw([0x1A, a[0] & 7]); }, getFilterBandwidth: (s) => { const d = mp(s); return d ? d.st.reg[0x1A] & 7 : 0; },
+      setSampleRateDivisor: (s, a) => { const d = mp(s); if (d) d.i2cw([0x19, a[0] & 255]); }, getSampleRateDivisor: (s) => { const d = mp(s); return d ? d.st.reg[0x19] : 0; },
+      enableSleep: (s, a) => { const d = mp(s); if (d) d.i2cw([0x6B, a[0] ? 0x41 : 0x01]); }, reset: (s) => { const d = mp(s); if (d) d.i2cw([0x6B, 0x01]); },
+      enableCycle: () => { }, setCycleRate: () => { }, setHighPassFilter: () => { }, setMotionDetectionThreshold: () => { }, setMotionDetectionDuration: () => { }, setInterruptPinLatch: () => { }, setInterruptPinPolarity: () => { }, setMotionInterrupt: () => { }, setClock: () => { },
+      getMotionInterruptStatus: () => 0, setI2CBypass: () => { }
+    }, r: { begin: 'bool', getEvent: 'bool', getAccelerometerRange: 'int', getGyroRange: 'int', getFilterBandwidth: 'int', getSampleRateDivisor: 'int', getMotionInterruptStatus: 'bool' } };
     /* ---- SHT31（Adafruit） ---- */
     libs.Adafruit_SHT31 = { ctor: () => ({ __lib: 'Adafruit_SHT31', addr: 0x44, ok: false }), m: {
       begin: (s, a, t, ln) => { need(ln); s.addr = a.length && typeof a[0] === 'number' ? a[0] : 0x44; s.ok = !!devAt(s.addr, 'sht'); return s.ok ? 1 : 0; },
@@ -4650,6 +4669,23 @@ class Component extends DCLogic {
         isLongPressed: (s) => (s.st === 6 ? 1 : 0), isIdle: (s) => (s.st === 0 ? 1 : 0), getNumberClicks: (s) => s.nOut | 0,
         getPressedMs: (s) => (s.st === 6 || s.st === 1 ? s.rt.clk - s.pressT : 0), pin: (s) => s.pin, state: (s) => s.st
       }, r: { isLongPressed: 'bool', isIdle: 'bool', getNumberClicks: 'int', getPressedMs: 'int', pin: 'int', state: 'int' } };
+      /* ---- NewPing（Tim Eckel）：HC-SR04 等超音波。常數與換算來自官方原始碼：往返 57 µs／公分、146 µs／英寸，四捨五入，最大距離預設 500 cm ---- */
+      Object.assign(dconsts, { US_ROUNDTRIP_CM: 57, US_ROUNDTRIP_IN: 146, MAX_SENSOR_DISTANCE: 500, NO_ECHO: 0, PING_MEDIAN_DELAY: 29, MAX_SENSOR_DELAY: 5800 });
+      const npConv = (us, f) => Math.max(Math.floor((us + Math.floor(f / 2)) / f), us ? 1 : 0);
+      const npPing = (s, mx) => {
+        const maxcm = Math.min(mx ? mx : s.mx, 500), maxEcho = maxcm * 57 + 28;
+        const nT = R.netOf ? R.netOf(s.trig) : null, nE = R.netOf ? R.netOf(s.echo) : null;
+        const sn = R.us && R.netOf ? R.us.find(x => x.k === 'us' && x.on && x.tnet === nT && x.enet === nE) : null;
+        let us = 0, dt = maxEcho / 1000;
+        if (sn && !(sn.dist > 9000)) { const u = sn.dist * 58; if (u <= maxEcho) { us = Math.round(u); dt = 0.35 + u / 1000; } }
+        s.rt.clk += dt; return us;
+      };
+      libs.NewPing = { ctor: (a, rt, ln) => { pmode(a[0], 1, ln); pmode(a[1], 0, ln); return { __lib: 'NewPing', rt, trig: a[0], echo: a[1], mx: a[2] === undefined ? 500 : a[2] }; }, m: {
+        ping: (s, a) => npPing(s, a[0]), ping_cm: (s, a) => npConv(npPing(s, a[0]), 57), ping_in: (s, a) => npConv(npPing(s, a[0]), 146),
+        ping_median: (s, a) => { const it = a[0] === undefined ? 5 : a[0], v = []; for (let i = 0; i < it; i++) { const u = npPing(s, a[1]); if (u > 0) v.push(u); if (i < it - 1) s.rt.clk += 29; } v.sort((p, q) => p - q); return v.length ? v[v.length >> 1] : 0; },
+        convert_cm: (s, a) => npConv(a[0], 57), convert_in: (s, a) => npConv(a[0], 146),
+        ping_timer: (s, a, t, ln) => { throw RE('NewPing 的 ping_timer／check_timer（中斷計時版）模擬器還不支援，請改用 ping_cm() 或 ping()', ln); }
+      }, r: { ping: 'int', ping_cm: 'int', ping_in: 'int', ping_median: 'int', convert_cm: 'int', convert_in: 'int' } };
       libs.ezButton = { ctor: (a, rt, ln) => {
         const pin = a[0], mode = a[1] === undefined ? 2 : a[1]; if (mode !== 2 && mode !== 4 && mode !== 5) throw RE('ezButton(腳位, 模式)：模式只能是 INPUT_PULLUP、EXTERNAL_PULLUP 或 EXTERNAL_PULLDOWN', ln);
         pmode(pin, mode === 2 ? 2 : 0, ln); const v = pread(pin);
