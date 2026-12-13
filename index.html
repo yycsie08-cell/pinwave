@@ -5991,6 +5991,14 @@ class Component extends DCLogic {
       }
       function unary() {
         const t = T[p];
+        /* static_cast<T>(x)／reinterpret_cast／const_cast／dynamic_cast：當成 (T)(x) 這種 C 風格轉型 */
+        if (t.t === 'id' && (t.v === 'static_cast' || t.v === 'reinterpret_cast' || t.v === 'const_cast' || t.v === 'dynamic_cast') && T[p + 1] && T[p + 1].t === 'op' && T[p + 1].v === '<') {
+          p += 2; const sp = declSpec(); if (!sp) throw CE(t.v + '<…> 裡面要放型別', t.ln);
+          const pt = ptrs(sp.ty); if (!eat('>')) throw CE(t.v + '<…> 少了 >', t.ln);
+          if (!eat('(')) throw CE(t.v + '<…> 後面要接 (運算式)', t.ln);
+          const e = expr(); if (!eat(')')) throw CE(t.v + '<…>( 少了 )', t.ln);
+          return { t: 'cast', ty: pt.ty, e, ln: t.ln };
+        }
         if (t.t === 'op') {
           if (t.v === '!' || t.v === '-' || t.v === '+' || t.v === '~' || t.v === '*' || t.v === '&') { p++; return { t: 'un', op: t.v, e: unary(), ln: t.ln }; }
           if (t.v === '++' || t.v === '--') { p++; return { t: 'pre', op: t.v, e: unary(), ln: t.ln }; }
@@ -6711,7 +6719,7 @@ class Component extends DCLogic {
           case 'call': return ceCall(n, fx);
           case 'idx': { if (hasOps) { const ov = opOvl(n.e, 'operator[]', [n.i], fx, n.ln); if (ov) return ov; } const e = ce(n.e, fx), i = ce(n.i, fx); const t = e.ty; if (VEC.is(t)) return mk([e, i], (b, k) => VEC.get(b, k), t.el); if (t.k === 'lib' && PJ.isJ(t.name)) return mk([e, i], (b, k) => PJ.child(b, k), { k: 'lib', name: 'JsonVariant' }); let ty = t.k === 'arr' ? t.of : t.k === 'ptr' ? t.to : (t.k === 'cstr' || t.k === 'str') ? mkI(8, false, true) : null; if (!ty) throw CE('這個東西不是陣列，不能用 [ ] 取值', n.ln); const ln = n.ln; return mk([e, i], (p, k) => load2(p, k, ln), ty); }
           case 'mem': return ceMem(n, fx);
-          case 'cast': { let c = ce(n.e, fx); const ty = n.ty; if (c.ty && c.ty.k === 'lib' && PJ.isJ(c.ty.name) && (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float')) c = conv(c, ty, n.ln); if (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float') { if (c.ty.k === 'str') throw CE('String 不能直接轉型成數字，要用 .toInt()', n.ln); const f = co(ty); return f ? mk([c], f, ty) : { f: c.f, g: c.g, ty }; } return { f: c.f, g: c.g, ty }; }
+          case 'cast': { let c = ce(n.e, fx); const ty = n.ty; if ((ty.k === 'cstr' || (ty.k === 'ptr' && ty.to && ty.to.k === 'int' && ty.to.bits === 8)) && c.ty && c.ty.k === 'ptr' && c.ty.to && c.ty.to.k === 'int' && c.ty.to.bits > 8) throw CE('模擬器還不支援用 (char*)／(uint8_t*) 把 ' + c.ty.to.bits + ' 位元整數當成一個個位元組來讀寫（結果會是錯的）。可以改用位移取出：(x >> 8) & 0xFF', n.ln); if (c.ty && c.ty.k === 'lib' && PJ.isJ(c.ty.name) && (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float')) c = conv(c, ty, n.ln); if (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float') { if (c.ty.k === 'str') throw CE('String 不能直接轉型成數字，要用 .toInt()', n.ln); const f = co(ty); return f ? mk([c], f, ty) : { f: c.f, g: c.g, ty }; } return { f: c.f, g: c.g, ty }; }
           case 'sizeofT': return konst(sizeOfT(n.ty), mkI(IB, true));
           case 'new': {
             const ty = n.ty, ln = n.ln, pty = ty.k === 'int' && ty.ch ? { k: 'cstr' } : { k: 'ptr', to: ty };
