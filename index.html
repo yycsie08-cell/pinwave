@@ -6409,6 +6409,8 @@ class Component extends DCLogic {
         begin: () => 0, end: (s) => s.a.length, cbegin: () => 0, cend: (s) => s.a.length,
         erase: (s, a) => { const b = a[0], e = a.length > 1 ? a[1] : b + 1; s.a.splice(b, Math.max(0, e - b)); return b; },
         insert: (s, a, t) => { const at = a[0]; if (a.length >= 3) { const arr = []; for (let i = 0; i < a[1]; i++) arr.push(cvt(s.el, a[2], t[2])); s.a.splice(at, 0, ...arr); } else s.a.splice(at, 0, cvt(s.el, a[1], t[1])); return at; },
+        fill: (s, a, t) => { for (let i = 0; i < s.a.length; i++) s.a[i] = cvt(s.el, a[0], t[0]); },
+        data: (s) => s,
         swap: (s, a) => { const x = s.a; s.a = a[0].a; a[0].a = x; },
       };
       const r = { size: 'uint', max_size: 'uint', capacity: 'uint', empty: 'bool', back: '$el', front: '$el', at: '$el', begin: 'int', end: 'int', cbegin: 'int', cend: 'int', erase: 'int', insert: 'int' };
@@ -6452,7 +6454,7 @@ class Component extends DCLogic {
       const notes = { inc: [] };
       const libs = host.libs || {}, objs = Object.assign({}, host.objs || {});
       if (/ArduinoJson|\bJson(Document|Object|Array|Variant)|DeserializationError/.test(src)) PJ.install(libs, host);
-      if (/\bvector\s*</.test(src)) VEC.install(libs);
+      if (/\b(vector|array)\s*</.test(src)) VEC.install(libs);
       const libCls = {}; Object.keys(libs).forEach(k => { libCls[k] = 1; });
       src = src.replace(/\bstatic_assert\s*\([^;]*\)\s*;/g, (m) => m.replace(/[^\n]/g, ' '));
       let toks = preprocess(src, host.macros || {}, notes);
@@ -6460,6 +6462,30 @@ class Component extends DCLogic {
       if (/\bsensors_event_t\b/.test(src) && !/\b(struct|class|typedef)\s+sensors_event_t\b/.test(src)) {
         const pre = lex('struct sensors_vec_t { float x; float y; float z; int status; }; struct sensors_event_t { int version; int sensor_id; int type; int timestamp; sensors_vec_t acceleration; sensors_vec_t magnetic; sensors_vec_t orientation; sensors_vec_t gyro; float temperature; float relative_humidity; float pressure; float light; float distance; float current; float voltage; float altitude; };', 0).filter(t => t.t !== 'eof');
         toks = pre.concat(toks);
+      }
+      /* std::array<T, N> → 用 vector<T> 代替（大小固定）：`array<T,N> x;` → `vector<T> x(N);`，有 { } 初始值就照給的個數 */
+      if (/\barray\s*</.test(src) && !/\b(struct|class|typedef|using)\s+array\b/.test(src)) {
+        for (let pass = 0; pass < 4 && toks.some((q) => q.t === 'id' && q.v === 'array'); pass++) {
+        const out = []; let changed = false;
+        for (let i = 0; i < toks.length; i++) {
+          const t = toks[i];
+          if (t.t === 'id' && t.v === 'array' && toks[i + 1] && toks[i + 1].v === '<' && !(toks[i - 1] && (toks[i - 1].v === '.' || toks[i - 1].v === '->'))) {
+            let j = i + 2, depth = 1, comma = -1;
+            for (; j < toks.length; j++) { const v = toks[j].v; if (toks[j].t === 'op' && (v === '<')) depth++; else if (toks[j].t === 'op' && v === '>>') { if (depth >= 2) { depth -= 2; if (depth === 0) break; } else { toks.splice(j, 1, { t: 'op', v: '>', ln: toks[j].ln }, { t: 'op', v: '>', ln: toks[j].ln }); depth--; if (depth === 0) break; } } else if (toks[j].t === 'op' && v === '>') { depth--; if (depth === 0) break; } else if (toks[j].t === 'op' && v === ',' && depth === 1 && comma < 0) comma = j; else if (toks[j].t === 'op' && (v === ';' || v === '{' || v === '}')) { j = -1; break; } }
+            if (j > 0 && comma > 0 && j < toks.length) {
+              const nExpr = toks.slice(comma + 1, j);
+              out.push({ t: 'id', v: 'vector', ln: t.ln }, toks[i + 1]); for (let k = i + 2; k < comma; k++) out.push(toks[k]); out.push(toks[j]);
+              /* 後面是「名字 ;」或「名字 = { }」→ 補上大小 */
+              const nm = toks[j + 1], nx = toks[j + 2];
+              if (nm && nm.t === 'id' && nx && nx.v === ';') { out.push(nm, { t: 'op', v: '(', ln: t.ln }, ...nExpr, { t: 'op', v: ')', ln: t.ln }); i = j + 1; changed = true; continue; }
+              if (nm && nm.t === 'id' && nx && nx.v === '=' && toks[j + 3] && toks[j + 3].v === '{' && toks[j + 4] && toks[j + 4].v === '}' && toks[j + 5] && toks[j + 5].v === ';') { out.push(nm, { t: 'op', v: '(', ln: t.ln }, ...nExpr, { t: 'op', v: ')', ln: t.ln }); i = j + 4; changed = true; continue; }
+              changed = true; i = j; continue;
+            }
+          }
+          out.push(t);
+        }
+        if (changed) toks = out; else break;
+        }
       }
       /* Adafruit_VL53L0X 的 VL53L0X_RangingMeasurementData_t：補一個內建結構（RangeMilliMeter／RangeStatus 等） */
       if (/\bVL53L0X_RangingMeasurementData_t\b/.test(src) && !/\b(struct|class|typedef)\s+VL53L0X_RangingMeasurementData_t\b/.test(src)) {
@@ -6697,6 +6723,7 @@ class Component extends DCLogic {
       }
       /* 左值：回傳 { ty, get(fr), put(fr,v) } 或 { ty, loc:[base,key], kind } */
       function lvalue(n, fx) {
+        if (n.t === 'call' && n.f && n.f.t === 'mem' && n.f.name === 'at' && n.args && n.args.length === 1) n = { t: 'idx', e: n.f.e, i: n.args[0], ln: n.ln };
         if (n.t === 'id') {
           const v = look(n.n, fx); if (!v) throw CE("'" + n.n + "' 沒有宣告（was not declared in this scope）", n.ln);
           if (v.ty.k === 'arr') throw CE('不能直接對整個陣列「' + n.n + '」賦值（要一個一個元素放）', n.ln);
@@ -7203,6 +7230,24 @@ class Component extends DCLogic {
             const e = cf.__fn; const cmpf = function* (x, y) { return yield* runFn(e, [{ a: [x], i: 0 }, { a: [y], i: 0 }]); };
             const msort = function* (A) { if (A.length < 2) return A; const mid = A.length >> 1; const L = yield* msort(A.slice(0, mid)), R2 = yield* msort(A.slice(mid)); const out = []; let i = 0, j = 0; while (i < L.length && j < R2.length) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } if ((yield* cmpf(L[i], R2[j])) > 0) out.push(R2[j++]); else out.push(L[i++]); } while (i < L.length) out.push(L[i++]); while (j < R2.length) out.push(R2[j++]); return out; };
             const res = yield* msort(arr.slice(o, o + n)); for (let i = 0; i < res.length; i++) arr[o + i] = res[i]; return 0;
+          } };
+        }
+        /* std::sort／stable_sort／reverse 用在一般陣列：sort(a, a + n[, 比較函式]) */
+        if ((name === 'sort' || name === 'stable_sort' || name === 'reverse') && !funcs[name] && args.length >= 2 && args.length <= 3 && !(args[0].t === 'call' && args[0].f && args[0].f.t === 'mem' && args[0].f.name === 'begin')) {
+          const ac = ce(args[0], fx), ec = ce(args[1], fx), cmp = args[2] ? ce(args[2], fx) : null;
+          return { g: true, ty: VOID, f: function* (fr) {
+            const pv = ac.g ? yield* ac.f(fr) : ac.f(fr), pe2 = ec.g ? yield* ec.f(fr) : ec.f(fr);
+            const arr = Array.isArray(pv) ? pv : pv && pv.a, o = Array.isArray(pv) ? 0 : (pv ? pv.i || 0 : 0), o2 = Array.isArray(pe2) ? pe2.length : (pe2 && pe2.i !== undefined ? pe2.i : NaN);
+            if (!arr || !(o2 >= o)) throw RE(name + ' 的前兩個參數要是 (陣列, 陣列 + 個數)', ln);
+            const n = o2 - o; if (o + n > arr.length) throw arrErr(arr, o + n - 1, ln);
+            const part = arr.slice(o, o + n);
+            if (name === 'reverse') { part.reverse(); for (let i = 0; i < n; i++) arr[o + i] = part[i]; return 0; }
+            if (!cmp) { if (part.some((x) => x && typeof x === 'object')) throw RE('struct 陣列排序時要給比較函式（第三個參數）', ln); part.sort((x, y) => (x < y ? -1 : x > y ? 1 : 0)); for (let i = 0; i < n; i++) arr[o + i] = part[i]; return 0; }
+            const ref = cmp.g ? yield* cmp.f(fr) : cmp.f(fr); if (!ref || !ref.__fn) throw RE('排序的比較函式是空的', ln); const e = ref.__fn;
+            const wrap = (val, i) => { const pr = e.params && e.params[i]; return pr && pr.ref ? { a: [val], i: 0 } : val; };
+            const less = function* (x, y) { return yield* runFn(e, [wrap(x, 0), wrap(y, 1)]); };
+            const msort = function* (A) { if (A.length < 2) return A; const mid = A.length >> 1; const L = yield* msort(A.slice(0, mid)), R2 = yield* msort(A.slice(mid)); const out = []; let i = 0, j = 0; while (i < L.length && j < R2.length) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } if (yield* less(R2[j], L[i])) out.push(R2[j++]); else out.push(L[i++]); } while (i < L.length) out.push(L[i++]); while (j < R2.length) out.push(R2[j++]); return out; };
+            const res = yield* msort(part); for (let i = 0; i < res.length; i++) arr[o + i] = res[i]; return 0;
           } };
         }
         if ((name === 'sort' || name === 'stable_sort' || name === 'reverse') && !funcs[name] && args.length >= 2 && args[0].t === 'call' && args[0].f && args[0].f.t === 'mem' && args[0].f.name === 'begin') {
