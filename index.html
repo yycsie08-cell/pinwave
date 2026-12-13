@@ -725,8 +725,9 @@ class Component extends DCLogic {
       return { kind: 'NEOP', pins: pn, r: { vcc: vi, din: di, gnd: gi, dout: oi }, shape, mat, nfix: nfix ? +nfix[1] : (shape === 'one' ? 1 : mat ? mat[0] * mat[1] : 0), vmin: /12V/.test(pn[vi]) ? 9 : 3.5, vmax: /12V/.test(pn[vi]) ? 15 : 5.9 };
     }
     // ---- 超音波測距（HC-SR04 等）：規格來自各家資料手冊 ----
-    if (cat === '距離、動作、位置' && /^超音波 (HC-SR04|防水 JSN|防水 AJ)/.test(z) && pn0.length === 4) {
-      const V = has(/HC-SR04\+/) ? { lo: 3, a: 15, d0: 2, d1: 400 } : has(/JSN-SR04T-2\.0/) ? { lo: 3, a: 8, d0: 20, d1: 600 } : has(/AJ-SR04M/) ? { lo: 3, a: 35, d0: 20, d1: 800 } : has(/JSN-SR04T/) ? { lo: 4.5, a: 30, d0: 25, d1: 450 } : { lo: 4.5, a: 15, d0: 2, d1: 400 };
+    if (cat === '距離、動作、位置' && /^超音波 (HC-SR04|RCWL-1601|US-015|防水 JSN|防水 AJ)/.test(z) && pn0.length === 4) {
+      /* RCWL-1601：3～5.5 V、2.2 mA、2～450 cm、與 HC-SR04 軟體相容（Adafruit 4007 規格）；US-015：5 V、2.2 mA、2～400 cm（原廠手冊 V2.0；Olimex 版標 2～200 cm，這裡採原廠） */
+      const V = has(/RCWL-1601/) ? { lo: 3, a: 2.2, d0: 2, d1: 450 } : has(/US-015/) ? { lo: 4.5, a: 2.2, d0: 2, d1: 400 } : has(/HC-SR04\+/) ? { lo: 3, a: 15, d0: 2, d1: 400 } : has(/JSN-SR04T-2\.0/) ? { lo: 3, a: 8, d0: 20, d1: 600 } : has(/AJ-SR04M/) ? { lo: 3, a: 35, d0: 20, d1: 800 } : has(/JSN-SR04T/) ? { lo: 4.5, a: 30, d0: 25, d1: 450 } : { lo: 4.5, a: 15, d0: 2, d1: 400 };
       return { kind: 'ULTRA', pins: pn0.slice(), vmin: V.lo, dmin: V.d0, dmax: V.d1, rr: 5 / (V.a / 1000), lv: { lab: '前方物體距離', min: 1, max: V.d1 + 50, def: Math.min(50, V.d1), unit: 'cm' } };
     }
     // ---- HX711 稱重放大模組（資料手冊：2.6～5.5 V；荷重元件內建為 1 kg、2 mV/V 的常見規格，用滑桿設重量）----
