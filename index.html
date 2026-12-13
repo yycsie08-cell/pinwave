@@ -2583,6 +2583,16 @@ class Component extends DCLogic {
       readRangeSingleMillimeters: (s) => { const d = s.ok && devAt(s.addr, 'tof'); return d ? Math.round(d.v.d) : 65535; }
     }, r: { init: 'bool', getTimeout: 'int', timeoutOccurred: 'bool', getAddress: 'int', setMeasurementTimingBudget: 'bool', setSignalRateLimit: 'bool', setVcselPulsePeriod: 'bool', readRangeContinuousMillimeters: 'int', readRangeSingleMillimeters: 'int' } };
     dconsts.VcselPeriodPreRange = 0; dconsts.VcselPeriodFinalRange = 1;
+    /* Adafruit_VL53L0X：begin()、rangingTest(&measure, debug)（RangeMilliMeter／RangeStatus，4＝超出範圍，範例程式的寫法）。
+       readRange／readRangeStatus 依函式庫記憶實作（未逐行對照原始碼）；超出 1200 mm 視為 RangeStatus 4、距離 8190 */
+    libs.Adafruit_VL53L0X = { ctor: () => ({ __lib: 'Adafruit_VL53L0X', addr: 0x29, ok: false, last: 8190, st: 4 }), m: {
+      begin: (s, a, t, ln) => { need(ln); const ad = a.length && typeof a[0] === 'number' && a[0] > 0 ? a[0] : 0x29; s.addr = ad; s.ok = !!devAt(ad, 'tof'); return s.ok ? 1 : 0; },
+      rangingTest: (s, a) => { const p = a[0], t = p && p.a !== undefined ? p.a[p.i] : p; const d = s.ok && devAt(s.addr, 'tof'); let mm = 8190, st = 4; if (d && d.v.d <= 1200) { mm = Math.round(d.v.d); st = 0; } s.last = mm; s.st = st; if (t && typeof t === 'object') { t.RangeMilliMeter = mm; t.RangeStatus = st; } },
+      readRange: (s) => { const d = s.ok && devAt(s.addr, 'tof'); let mm = 8190, st = 4; if (d && d.v.d <= 1200) { mm = Math.round(d.v.d); st = 0; } s.last = mm; s.st = st; return mm; },
+      readRangeStatus: (s) => s.st,
+      setAddress: (s, a) => { const d = devAt(s.addr, 'tof'); if (d) { d.ad2 = a[0] & 127; s.addr = a[0] & 127; } return d ? 1 : 0; },
+      startRangeContinuous: () => 1, stopRangeContinuous: () => { }, isRangeComplete: () => 1, waitRangeComplete: () => 1, startRange: () => 1
+    }, r: { begin: 'bool', readRange: 'int', readRangeStatus: 'int', setAddress: 'bool', startRangeContinuous: 'bool', isRangeComplete: 'bool', waitRangeComplete: 'bool', startRange: 'bool' } };
   }
 
   kindOf(o) {
@@ -6450,6 +6460,10 @@ class Component extends DCLogic {
       if (/\bsensors_event_t\b/.test(src) && !/\b(struct|class|typedef)\s+sensors_event_t\b/.test(src)) {
         const pre = lex('struct sensors_vec_t { float x; float y; float z; int status; }; struct sensors_event_t { int version; int sensor_id; int type; int timestamp; sensors_vec_t acceleration; sensors_vec_t magnetic; sensors_vec_t orientation; sensors_vec_t gyro; float temperature; float relative_humidity; float pressure; float light; float distance; float current; float voltage; float altitude; };', 0).filter(t => t.t !== 'eof');
         toks = pre.concat(toks);
+      }
+      /* Adafruit_VL53L0X 的 VL53L0X_RangingMeasurementData_t：補一個內建結構（RangeMilliMeter／RangeStatus 等） */
+      if (/\bVL53L0X_RangingMeasurementData_t\b/.test(src) && !/\b(struct|class|typedef)\s+VL53L0X_RangingMeasurementData_t\b/.test(src)) {
+        toks = lex('struct VL53L0X_RangingMeasurementData_t { uint32_t TimeStamp; uint32_t MeasurementTimeUsec; uint16_t RangeMilliMeter; uint16_t RangeDMaxMilliMeter; uint32_t SignalRateRtnMegaCps; uint32_t AmbientRateRtnMegaCps; uint16_t EffectiveSpadRtnCount; uint8_t ZoneId; uint8_t RangeFractionalPart; uint8_t RangeStatus; };', 0).filter(t => t.t !== 'eof').concat(toks);
       }
       /* 紅外線：IrReceiver.decodedIRData.xxx → __ir.get("xxx")；printIRxxx(&Serial) → printIRxxx()；補 decode_results；NEC／UNKNOWN 常數隨函式庫版本不同 */
       if (/\bIrReceiver\b|\bIrSender\b|\bdecode_results\b|\bIRrecv\b|\bIRsend\b/.test(src)) {
