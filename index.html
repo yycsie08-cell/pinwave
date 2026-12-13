@@ -3744,7 +3744,7 @@ class Component extends DCLogic {
       b.setattr = N((a) => { const tg = { k: 'attr', n: a[1], __o: a[0] }; assign(tg, a[2], null, vm.ln); return null; });
       b.iter = N((a) => ({ __itr: 1, a: iter(a[0], vm.ln), i: 0 }));
       b.next = N((a) => { const it = a[0]; if (it && it.__itr) { if (it.i < it.a.length) return it.a[it.i++]; if (a.length > 1) return a[1]; throw PE('StopIteration', vm.ln, 'StopIteration'); } if (it && it.__inst) { const m = findAttr(it.cls, '__next__'); if (m) { try { return callSync(m, [it]); } catch (er) { if (a.length > 1 && er.py && er.kind === 'StopIteration') return a[1]; throw er; } } } throw PE("'" + typeName(it) + "' object is not an iterator（要先用 iter() 轉成迭代器）", vm.ln, 'TypeError'); });
-      b.input = N(() => ''); b.exit = N(() => { throw PE('exit', vm.ln, 'Exit'); }); b.quit = b.exit;
+      b.input = N(function* (a) { const h = vm.host; if (a.length) h.print(str(a[0]), false); if (!h.line) return ''; for (;;) { const l = h.line(); if (l !== null && l !== undefined) return l; yield { sleep: 0.05 }; } }); b.exit = N(() => { throw PE('exit', vm.ln, 'Exit'); }); b.quit = b.exit;
       b.isinstance = N((a) => isInst(a[0], a[1])); b.issubclass = N((a) => (a[0] && a[0].__class ? (a[1] && a[1].__tup ? a[1].v.some(t => isSub(a[0], t)) : isSub(a[0], a[1])) : false));
       b.type = N((a) => { const v = a[0]; if (v && v.__inst) return v.cls; const t = typeName(v); if (b[t] && b[t].__type) return b[t]; return PSEUDO[t] || (PSEUDO[t] = mkCls(t, [])); });
       ['int', 'float', 'str', 'bool', 'list', 'dict', 'tuple', 'set'].forEach(t => { b[t].__type = t; });
@@ -5074,7 +5074,7 @@ class Component extends DCLogic {
     try {
       const host = this.mcuHost(id); if (!host) return;
       if (lang === 'py') {
-        const PY = this.PY(), vm = PY.create(code, this.mcuPyMods(id, host), { print: (t, nl) => { host.serial.write(0, t + (nl ? '\n' : '')); } });
+        const PY = this.PY(), vm = PY.create(code, this.mcuPyMods(id, host), { print: (t, nl) => { host.serial.write(0, t + (nl ? '\n' : '')); }, line: () => { const q = R.ser.rx, i = q.indexOf('\n'); if (i < 0) return null; R.ser.rx = q.slice(i + 1); return q.slice(0, i).replace(/\r$/, ''); } });
         vm.vt = 0; vm.wake = 0; vm.clk = 0; vm.done = false; R.vm = vm;
       } else {
         if (/Adafruit_PCD8544\.h/.test(code) && host.consts) { host.consts.BLACK = 1; host.consts.WHITE = 0; } /* Adafruit_PCD8544.h 定義 BLACK = 1（像素亮／深色）、WHITE = 0 */
@@ -5406,7 +5406,7 @@ class Component extends DCLogic {
         blink: '# LED 閃爍：LED（串電阻）接 ' + ex.led + ' 腳\nfrom machine import Pin\nimport time\n\nled = Pin(' + ex.led + ', Pin.OUT)\nwhile True:\n    led.value(1)\n    time.sleep(0.5)\n    led.value(0)\n    time.sleep(0.5)\n',
         button: this.mcuDefault(id, 'py').replace('Pin(22', 'Pin(' + ex.btn).replace('Pin(23', 'Pin(' + ex.led),
         pwm: '# 呼吸燈（PWM）\nfrom machine import Pin, PWM\nimport time\n\nled = PWM(Pin(' + ex.led + '), freq=1000)\nwhile True:\n    for d in range(0, 65536, 2048):\n        led.duty_u16(d)\n        time.sleep(0.02)\n    for d in range(65535, -1, -2048):\n        led.duty_u16(d)\n        time.sleep(0.02)\n',
-        serial: '# 目前序列埠輸入只支援 C/C++ 範例；這裡示範 print 輸出\nimport time\ni = 0\nwhile True:\n    print("計數", i)\n    i += 1\n    time.sleep(1)\n',
+        serial: '# 序列埠回聲：在下面輸入文字按 Enter（input() 會等到你送出一行）\nwhile True:\n    s = input("請輸入文字：")\n    print("你輸入了", s)\n',
         wifi: '# 連 Wi-Fi 並抓時間\nimport network, time, requests\n\nwlan = network.WLAN(network.STA_IF)\nwlan.active(True)\nwlan.connect("PINWAVE-Lab", "12345678")\nwhile not wlan.isconnected():\n    time.sleep(0.3)\nprint("IP:", wlan.ifconfig()[0])\n\nr = requests.get("http://worldtimeapi.org/api/timezone/Asia/Taipei")\nprint(r.status_code, r.json()["datetime"])\nr.close()\n',
         adc: '# 類比讀取\nfrom machine import Pin, ADC\nimport time\n\nadc = ADC(Pin(' + A + '))\nwhile True:\n    print("ADC =", adc.read_u16())\n    time.sleep(0.3)\n'
       }
@@ -5438,7 +5438,7 @@ class Component extends DCLogic {
       return { empty: false, series, hi: f(hi - pad), lo: f(lo + pad), n: rows.length };
     })();
     const out = lines.slice(-12).map(t => { const m = /^(編譯錯誤|執行錯誤|Traceback)（第 (\d+) 行）/.exec(t), ln = m ? +m[2] : 0; return { t, cls: (/^(編譯錯誤|執行錯誤|Traceback|模擬器|\[提醒\]|（電源)/.test(t) ? 'er' : '') + (ln ? ' lk' : ''), pick: () => { if (ln) jumpLn(ln); } }; });
-    const sm = (k) => ({ t: { blink: 'LED 閃爍', button: '按鈕控制 LED', pwm: '呼吸燈', serial: lang === 'py' ? 'print 計數' : '序列埠回聲', adc: '類比讀取', wifi: '網頁開關燈', http: '上網抓資料' }[k], pick: () => { R.codes = R.codes || {}; R.codes[lang] = this.mcuSample(sel, k, lang); this.forceUpdate(); } });
+    const sm = (k) => ({ t: { blink: 'LED 閃爍', button: '按鈕控制 LED', pwm: '呼吸燈', serial: '序列埠回聲', adc: '類比讀取', wifi: '網頁開關燈', http: '上網抓資料' }[k], pick: () => { R.codes = R.codes || {}; R.codes[lang] = this.mcuSample(sel, k, lang); this.forceUpdate(); } });
     return {
       boards: this.mcuList(s).map(b => ({ z: b.id === 'base' ? '主板 ESP32' : b.z, cls: b.id === sel ? 'tab on' : 'tab', pick: () => { set({ mcuSel: b.id }); } })),
       langs: [{ t: 'C / C++（Arduino）', cls: lang === 'cpp' ? 'lg on' : 'lg', pick: () => { R.lang = 'cpp'; this.forceUpdate(); } }].concat(fam.lang.indexOf('py') >= 0 ? [{ t: 'MicroPython', cls: lang === 'py' ? 'lg on' : 'lg', pick: () => { R.lang = 'py'; this.forceUpdate(); } }] : []),
