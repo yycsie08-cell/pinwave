@@ -4397,7 +4397,7 @@ class Component extends DCLogic {
     const ser = {
       begin: (port, a) => { if (!port) return; const u = UA(port), d = defPins(port); u.up = true; u.baud = a[0] | 0; u.rxp = a[2] !== undefined && a[2] >= 0 ? a[2] : d[0]; u.txp = a[3] !== undefined && a[3] >= 0 ? a[3] : d[1]; u.rx = ''; },
       pins: (port, a) => { if (!port) return; const u = UA(port); if (a[0] !== undefined && a[0] >= 0) u.rxp = a[0]; if (a[1] !== undefined && a[1] >= 0) u.txp = a[1]; },
-      write: (port, s) => { if (port) { const u = UA(port); u.tx += s; if (u.tx.length > 4096) u.tx = u.tx.slice(-4096); return; } R.ser.out += s; if (R.ser.out.length > 20000) R.ser.out = R.ser.out.slice(-12000); R.dirty = 1; },
+      write: (port, s) => { if (port) { const u = UA(port); if (u.rxp !== null && u.txp !== null && R.netOf && R.netOf(u.rxp) === R.netOf(u.txp)) { u.rx += s; if (u.rx.length > 4096) u.rx = u.rx.slice(-4096); return; } u.tx += s; if (u.tx.length > 4096) u.tx = u.tx.slice(-4096); return; } R.ser.out += s; if (R.ser.out.length > 20000) R.ser.out = R.ser.out.slice(-12000); R.dirty = 1; },
       available: (port) => rxOf(port).length, read: (port) => { const q = rxOf(port); if (!q.length) return -1; const c = q.charCodeAt(0); setRx(port, q.slice(1)); return c; }, peek: (port) => { const q = rxOf(port); return q.length ? q.charCodeAt(0) : -1; },
       takeAll: (port) => { const x = rxOf(port); setRx(port, ''); return x; },
       takeUntil: (port, ch) => { const q = rxOf(port), i = q.indexOf(ch); if (i < 0) return null; setRx(port, q.slice(i + 1)); return q.slice(0, i); },
@@ -5263,6 +5263,21 @@ class Component extends DCLogic {
       ob.readfrom_mem = N((b) => { const d = find(b[0]); if (!d) throw nodev(b[0]); if (d.i2cw) d.i2cw([b[1] & 255]); return { __bytes: 1, v: d.i2cr ? d.i2cr(b[2] | 0).slice(0, b[2] | 0) : new Array(b[2] | 0).fill(0), mut: false }; });
       ob.init = N(() => null); ob.deinit = N(() => null);
       return { __obj: 1, __cls: nm, o: ob }; } });
+    /* machine.UART(id, baudrate, tx=, rx=)：id 0 是 USB 監控；其他 id 用 Serial1／Serial2 同一組緩衝（腳位接在一起會自收自發）。
+       行為依 MicroPython 文件：read(n) 沒資料回 None、readline() 到換行為止、any() 回可讀位元組數 */
+    const uartCls = { __cls0: 1, mk: (a, kw) => {
+      const id = a[0] | 0, ob = {}, sh = host.serial;
+      const setup = (b, k) => { const rx = k.rx !== undefined ? pn(k.rx) : -1, tx = k.tx !== undefined ? pn(k.tx) : -1; sh.begin(id, [(k.baudrate !== undefined ? k.baudrate : b[0]) | 0 || 9600, 0, rx, tx]); };
+      const toS = (v) => (typeof v === 'string' ? v : String.fromCharCode.apply(null, toBytes(v, vm().ln)));
+      const bz = (str) => ({ __bytes: 1, v: Array.from(str, (c) => c.charCodeAt(0) & 255), mut: false });
+      setup(a.slice(1), kw);
+      ob.init = N((b, k) => { setup(b, k || {}); return null; });
+      ob.deinit = N(() => null); ob.flush = N(() => null); ob.txdone = N(() => true);
+      ob.write = N((b) => { const x = toS(b[0]); sh.write(id, x); return x.length; });
+      ob.any = N(() => sh.available(id));
+      ob.read = N((b) => { const n = sh.available(id); if (!n) return null; const k = b.length && b[0] !== null ? Math.min(b[0] | 0, n) : n; let o = ''; for (let i = 0; i < k; i++) o += String.fromCharCode(sh.read(id)); return bz(o); });
+      ob.readline = N(() => { const n = sh.available(id); if (!n) return null; let o = ''; while (sh.available(id)) { const c = sh.read(id); o += String.fromCharCode(c); if (c === 10) break; } return bz(o); });
+      return { __obj: 1, __cls: 'UART', o: ob }; } };
     /* ---- ssd1306（MicroPython 官方驅動）：SSD1306_I2C(寬, 高, i2c, addr=0x3c)，FrameBuffer 繪圖。字型沿用模擬器的 5×7（放在 8×8 格子裡） ---- */
     const ssdCls = { __cls0: 1, mk: (a, kw) => {
       const w = a[0] | 0, h = a[1] | 0, bus = a[2], ad = a[3] !== undefined ? a[3] : (kw.addr !== undefined ? kw.addr : 0x3C);
@@ -5291,7 +5306,7 @@ class Component extends DCLogic {
       ob.init_display = N(() => null);
       return { __obj: 1, __cls: 'SSD1306_I2C', o: ob }; } };
     const mods = {
-      machine: { __mod: 'machine', m: { Pin: pinCls, ADC: adcCls, PWM: pwmCls, I2C: i2cCls('I2C'), SoftI2C: i2cCls('SoftI2C'), SPI: stub('SPI'), UART: stub('UART', { write: N((b) => { host.serial.write(1, String(b[0])); return 1; }), any: N(() => 0), read: N(() => null) }), Timer: timerCls, PWRON_RESET: 1, HARD_RESET: 2, WDT_RESET: 3, DEEPSLEEP_RESET: 4, SOFT_RESET: 5, reset_cause: N(() => 1), disable_irq: N(() => 0), enable_irq: N(() => null), freq: N((b) => (b.length ? null : fam.fam === 'rp' ? 125000000 : fam.fam === 'avr' ? 16000000 : 240000000)), reset: N(() => { throw PE('machine.reset()：板子重新啟動', vm().ln, 'Exit'); }), unique_id: N(() => 'sim00001'), idle: N(() => null), lightsleep: N(function* (a) { yield { sleep: (a[0] || 0) / 1000 }; return null; }), deepsleep: N(() => { throw PE('deepsleep：進入深度睡眠（程式結束）', vm().ln, 'Exit'); }) } },
+      machine: { __mod: 'machine', m: { Pin: pinCls, ADC: adcCls, PWM: pwmCls, I2C: i2cCls('I2C'), SoftI2C: i2cCls('SoftI2C'), SPI: stub('SPI'), UART: uartCls, Timer: timerCls, PWRON_RESET: 1, HARD_RESET: 2, WDT_RESET: 3, DEEPSLEEP_RESET: 4, SOFT_RESET: 5, reset_cause: N(() => 1), disable_irq: N(() => 0), enable_irq: N(() => null), freq: N((b) => (b.length ? null : fam.fam === 'rp' ? 125000000 : fam.fam === 'avr' ? 16000000 : 240000000)), reset: N(() => { throw PE('machine.reset()：板子重新啟動', vm().ln, 'Exit'); }), unique_id: N(() => 'sim00001'), idle: N(() => null), lightsleep: N(function* (a) { yield { sleep: (a[0] || 0) / 1000 }; return null; }), deepsleep: N(() => { throw PE('deepsleep：進入深度睡眠（程式結束）', vm().ln, 'Exit'); }) } },
       time: { __mod: 'time', m: timeM }, utime: { __mod: 'utime', m: timeM },
       os: { __mod: 'os', m: { uname: N(() => { const t = { sysname: fam.fam === 'rp' ? 'rp2' : fam.fam === 'avr' ? 'avr' : 'esp32', nodename: fam.fam === 'rp' ? 'rp2' : 'esp32', release: '1.22.0', version: 'PINWAVE 模擬器', machine: 'PINWAVE simulated board' }; return { __obj: 1, __cls: 'uname_result', o: t }; }), urandom: N((a) => { let x = ''; for (let i = 0; i < (a[0] | 0); i++) x += String.fromCharCode(Math.floor(Math.random() * 256)); return x; }), listdir: N(() => []), getcwd: N(() => '/') } },
       random: { __mod: 'random', m: { random: N(rnd), randint: N((a) => a[0] + Math.floor(rnd() * (a[1] - a[0] + 1))), uniform: N((a) => a[0] + rnd() * (a[1] - a[0])), choice: N((a) => { const x = PY.iter(a[0]); return x[Math.floor(rnd() * x.length)]; }), getrandbits: N((a) => Math.floor(rnd() * Math.pow(2, a[0]))), sample: N((a) => { const x = PY.iter(a[0]).slice(), k = a[1] | 0; if (k > x.length || k < 0) throw PE('ValueError: sample larger than population', vm().ln, 'ValueError'); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = x[i]; x[i] = x[j]; x[j] = t; } return x.slice(0, k); }), seed: N((a) => { rseed = a.length && a[0] !== null ? (Math.floor(Number(a[0])) >>> 0) : null; return null; }), randrange: N((a) => { const lo = a.length > 1 ? a[0] : 0, hi = a.length > 1 ? a[1] : a[0], st = a.length > 2 ? a[2] : 1; const n = Math.ceil((hi - lo) / st); if (n <= 0) throw PE('ValueError: empty range for randrange()', vm().ln, 'ValueError'); return lo + st * Math.floor(rnd() * n); }) } },
