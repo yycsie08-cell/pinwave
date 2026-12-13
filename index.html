@@ -4391,14 +4391,16 @@ class Component extends DCLogic {
       begin: (s) => { const p = P(s.pin); p.m = 'o'; p.v = 0; }, show: (s) => { npub(s); }, clear: (s) => { s.buf.fill(0); },
       setBrightness: (s, a) => { s.br = (a[0] & 255) + 1; },
       setPixelColor: (s, a) => { const i = a[0] | 0; if (i < 0 || i >= s.n) return; let r, g, b; if (a.length >= 4) { r = a[1]; g = a[2]; b = a[3]; } else { const c = a[1] >>> 0; r = (c >> 16) & 255; g = (c >> 8) & 255; b = c & 255; } if (s.br !== 256) { r = (r * s.br) >> 8; g = (g * s.br) >> 8; b = (b * s.br) >> 8; } s.buf[i] = ((r & 255) << 16) | ((g & 255) << 8) | (b & 255); },
-      getPixelColor: (s, a) => { const i = a[0] | 0; return i >= 0 && i < s.n ? s.buf[i] : 0; },
+      /* 照 Adafruit 函式庫：存起來的值已經被亮度「打折」，getPixelColor 會用 (值 << 8) / 亮度 還原成近似的原值 */
+      getPixelColor: (s, a) => { const i = a[0] | 0; if (!(i >= 0 && i < s.n)) return 0; const c = s.buf[i] >>> 0; if (s.br === 256 || !s.br) return c; const f = (v) => Math.min(255, Math.floor(((v & 255) << 8) / s.br)); return ((f(c >> 16) << 16) | (f(c >> 8) << 8) | f(c)) >>> 0; },
+      getPin: (s) => s.pin, getBrightness: (s) => (s.br === 256 || !s.br ? 255 : s.br - 1),
       fill: (s, a) => { const c = (a[0] === undefined ? 0 : a[0]) >>> 0, f = a[1] | 0, n = a[2] === undefined || a[2] === 0 ? s.n - f : a[2]; let r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; if (s.br !== 256) { r = (r * s.br) >> 8; g = (g * s.br) >> 8; b = (b * s.br) >> 8; } for (let i = f; i < f + n && i < s.n; i++) if (i >= 0) s.buf[i] = (r << 16) | (g << 8) | b; },
       numPixels: (s) => s.n, updateLength: (s, a) => { s.n = Math.max(0, Math.min(1024, a[0] | 0)); s.buf = new Array(s.n).fill(0); }, updateType: () => { }, setPin: (s, a) => { s.pin = a[0]; },
       Color: (s, a) => ((a[0] & 255) << 16) | ((a[1] & 255) << 8) | (a[2] & 255),
       ColorHSV: (s, a) => { const h = ((a[0] & 65535) / 65536) * 6, sat = (a[1] === undefined ? 255 : a[1]) / 255, v = (a[2] === undefined ? 255 : a[2]) / 255, i = Math.floor(h) % 6, f = h - Math.floor(h), p = v * (1 - sat), q = v * (1 - f * sat), t = v * (1 - (1 - f) * sat), c = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i]; return (np8(c[0] * 255) << 16) | (np8(c[1] * 255) << 8) | np8(c[2] * 255); },
       gamma32: (s, a) => { const c = a[0] >>> 0, g = (x) => Math.round(Math.pow(x / 255, 2.6) * 255); return (g((c >> 16) & 255) << 16) | (g((c >> 8) & 255) << 8) | g(c & 255); },
       canShow: () => 1, rainbow: (s, a) => { const f = a[0] === undefined ? 0 : a[0], cyc = a[1] || 1, sat = a[2] === undefined ? 255 : a[2], br = a[3] === undefined ? 255 : a[3]; for (let i = 0; i < s.n; i++) { const h = (f + Math.round(i * 65536 * cyc / s.n)) & 65535; s.buf[i] = libs.Adafruit_NeoPixel.m.ColorHSV(s, [h, sat, br]); } }
-    }, r: { Color: 'int', ColorHSV: 'int', gamma32: 'int', getPixelColor: 'int', numPixels: 'int', canShow: 'bool' } };
+    }, r: { Color: 'int', ColorHSV: 'int', gamma32: 'int', getPixelColor: 'int', getPin: 'int', getBrightness: 'int', numPixels: 'int', canShow: 'bool' } };
     libs.Stepper = { ctor: (a, rt, ln) => { const pins = a.slice(1).filter(x => x !== undefined); if (pins.length !== 2 && pins.length !== 4) throw RE('Stepper 要給 2 個或 4 個腳位（Stepper(每圈步數, 腳1, 腳2[, 腳3, 腳4])）', ln); pins.forEach(x => pe(x, ln)); pins.forEach(x => { const q = P(x); q.m = 'o'; }); return { __lib: 'Stepper', rt, n: a[0] || 200, pins, ph: 0, dly: 60e6 / (a[0] || 200) / 10 }; }, m: {
       setSpeed: (s, a) => { s.dly = 60e6 / s.n / Math.max(.0001, a[0]); },
       step: function* (s, a) {
