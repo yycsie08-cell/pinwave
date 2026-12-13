@@ -4389,13 +4389,20 @@ class Component extends DCLogic {
     /* 板上命名腳位（D2、IO22、GP15…）也可以直接當常數用 */
     Object.keys(PI.map).forEach(k => { const nm = PI.map[k].name; if (/^[A-Za-z_]\w*$/.test(nm) && !(nm in consts)) consts[nm] = +k; if (fam.fam === 'stm' && /^[A-K]\d+$/.test(nm)) consts['P' + nm] = +k; });
     if (fam.fam === 'stm' && o) { const nm = this.img(o).z; if (/Blue Pill|Black Pill/i.test(nm)) consts.LED_BUILTIN = 200 + 2 * 16 + 13; }
+    /* Serial（USB 監控）以外的 UART：Serial1／Serial2 各有自己的收發緩衝，不會再印到序列埠監控。
+       TX 腳和 RX 腳接在同一條線上就會自己收到自己（回環測試）；RX 腳接到會送資料的模組（例如 GPS）的 TX 就能收到模組的資料。 */
+    const UA = (p) => { R.uart = R.uart || {}; return R.uart[p] || (R.uart[p] = { rx: '', tx: '', baud: 0, rxp: null, txp: null, up: false }); };
+    const defPins = (p) => (fam.fam === 'esp32' && (16 in PI.map) && (17 in PI.map) ? (p === 2 ? [16, 17] : p === 1 ? [9, 10] : [null, null]) : [null, null]);
+    const rxOf = (port) => (port ? UA(port).rx : R.ser.rx), setRx = (port, v) => { if (port) UA(port).rx = v; else R.ser.rx = v; };
     const ser = {
-      write: (port, s) => { R.ser.out += s; if (R.ser.out.length > 20000) R.ser.out = R.ser.out.slice(-12000); R.dirty = 1; },
-      available: () => R.ser.rx.length, read: () => { if (!R.ser.rx.length) return -1; const c = R.ser.rx.charCodeAt(0); R.ser.rx = R.ser.rx.slice(1); return c; }, peek: () => (R.ser.rx.length ? R.ser.rx.charCodeAt(0) : -1),
-      takeAll: () => { const x = R.ser.rx; R.ser.rx = ''; return x; },
-      takeUntil: (port, ch) => { const i = R.ser.rx.indexOf(ch); if (i < 0) return null; const x = R.ser.rx.slice(0, i); R.ser.rx = R.ser.rx.slice(i + 1); return x; },
-      takeNum: (port, fl) => { const m = (fl ? /-?\d+(?:\.\d+)?/ : /-?\d+/).exec(R.ser.rx); if (!m) return null; R.ser.rx = R.ser.rx.slice(m.index + m[0].length); return fl ? parseFloat(m[0]) : parseInt(m[0], 10); },
-      take: (port, str) => { const i = R.ser.rx.indexOf(str); if (i < 0) return false; R.ser.rx = R.ser.rx.slice(i + str.length); return true; }
+      begin: (port, a) => { if (!port) return; const u = UA(port), d = defPins(port); u.up = true; u.baud = a[0] | 0; u.rxp = a[2] !== undefined && a[2] >= 0 ? a[2] : d[0]; u.txp = a[3] !== undefined && a[3] >= 0 ? a[3] : d[1]; u.rx = ''; },
+      pins: (port, a) => { if (!port) return; const u = UA(port); if (a[0] !== undefined && a[0] >= 0) u.rxp = a[0]; if (a[1] !== undefined && a[1] >= 0) u.txp = a[1]; },
+      write: (port, s) => { if (port) { const u = UA(port); u.tx += s; if (u.tx.length > 4096) u.tx = u.tx.slice(-4096); return; } R.ser.out += s; if (R.ser.out.length > 20000) R.ser.out = R.ser.out.slice(-12000); R.dirty = 1; },
+      available: (port) => rxOf(port).length, read: (port) => { const q = rxOf(port); if (!q.length) return -1; const c = q.charCodeAt(0); setRx(port, q.slice(1)); return c; }, peek: (port) => { const q = rxOf(port); return q.length ? q.charCodeAt(0) : -1; },
+      takeAll: (port) => { const x = rxOf(port); setRx(port, ''); return x; },
+      takeUntil: (port, ch) => { const q = rxOf(port), i = q.indexOf(ch); if (i < 0) return null; setRx(port, q.slice(i + 1)); return q.slice(0, i); },
+      takeNum: (port, fl) => { const q = rxOf(port), m = (fl ? /-?\d+(?:\.\d+)?/ : /-?\d+/).exec(q); if (!m) return null; setRx(port, q.slice(m.index + m[0].length)); return fl ? parseFloat(m[0]) : parseInt(m[0], 10); },
+      take: (port, str) => { const q = rxOf(port), i = q.indexOf(str); if (i < 0) return false; setRx(port, q.slice(i + str.length)); return true; }
     };
     const libs = this.mcuLibs(id, R, ctx, P, pe, RE); Object.assign(consts, libs.dconsts || {}, ctx.netConsts || {});
     return { intBits: fam.bits, dbl64: fam.fam !== 'avr', macros: this.mcuMacros(fam, o), consts, hw, serial: ser, libs: libs.libs, objs: libs.objs, ctx };
@@ -5057,7 +5064,7 @@ class Component extends DCLogic {
     return '模擬器內部錯誤：' + (e && e.message);
   }
   mcuStop(id, quiet) {
-    const R = this.mr(id); R.alive = false; R.prog = null; R.gen = null; R.vm = null; R.P = {}; R.irq = {}; R.nirq = []; R.timers = []; R.en = null; R.tone = {}; R.dirty = 1;
+    const R = this.mr(id); R.alive = false; R.prog = null; R.gen = null; R.vm = null; R.P = {}; R.irq = {}; R.nirq = []; R.timers = []; R.uart = {}; R.en = null; R.tone = {}; R.dirty = 1;
   }
   mcuStart(id) {
     const R = this.mr(id), s = this.S(), o = id === 'base' ? null : s.placed.find(q => q.id === id);
@@ -5090,6 +5097,10 @@ class Component extends DCLogic {
       if (R.boot > 0) { R.boot -= dt * 1000; ch = true; return; }
       const vmr = R.vm, t0 = performance.now();
       R.vt += dt * 1000;
+      if (R.uart) Object.keys(R.uart).forEach((pn) => { const u = R.uart[pn]; if (!u.up) return;
+        if (u.tx.length) { if (u.rxp !== null && u.txp !== null && R.netOf && R.netOf(u.rxp) === R.netOf(u.txp)) u.rx += u.tx; u.tx = ''; }
+        if (u.rxp !== null && R.netOf && R.us) { const nn = R.netOf(u.rxp); R.us.forEach((d) => { if (d.on && d.pump && d.txnet === nn) u.rx += d.pump(R.vt); }); }
+        if (u.rx.length > 4096) u.rx = u.rx.slice(-4096); });
       if (R.toneEnd) Object.keys(R.toneEnd).forEach(n => { if (R.vt >= R.toneEnd[n]) { delete R.toneEnd[n]; const p = R.P[n]; if (p) { p.tone = 0; p.pwm = null; p.v = 0; R.dirty = 1; } } });
       Object.keys(R.irq).forEach(n => {
         const q = R.irq[n], lv = (R.v[n] || 0) > this.mcuFam(b.id === 'base' ? null : s.placed.find(x => x.id === b.id)).thr ? 1 : 0;
@@ -7182,7 +7193,7 @@ class Component extends DCLogic {
       const SER = (port) => {
         const sh = host.serial || {};
         return { self: { __lib: 'Serial', port }, g: { readString: 1, readStringUntil: 1, parseInt: 1, parseFloat: 1 }, r: { print: 'uint', println: 'uint', write: 'uint', printf: 'int', available: 'int', read: 'int', peek: 'int', readString: 'str', readStringUntil: 'str', parseInt: 'long', parseFloat: 'float', availableForWrite: 'int', find: 'bool' }, m: {
-          begin: (s, a) => { if (sh.begin) sh.begin(port, a[0]); }, end: () => { }, flush: () => { }, setTimeout: () => { }, setRxBufferSize: () => { }, setDebugOutput: () => { }, setPins: () => { },
+          begin: (s, a) => { if (sh.begin) sh.begin(port, a); }, end: () => { }, flush: () => { }, setTimeout: () => { }, setRxBufferSize: () => { }, setDebugOutput: () => { }, setPins: (s, a) => { if (sh.pins) sh.pins(port, a); },
           print: (s, a, t) => { const x = tmP(a) || pr1(a, t); if (sh.write) sh.write(port, x); return x.length; },
           println: (s, a, t) => { const x = a.length ? (tmP(a) || pr1(a, t)) : ''; if (sh.write) sh.write(port, x + '\n'); return x.length + 2; },
           write: (s, a, t) => { let x; if (t[0] && (t[0].k === 'cstr' || t[0].k === 'str')) x = cstrOf(a[0]); else if (Array.isArray(a[0]) || (a[0] && a[0].a)) { const arr = Array.isArray(a[0]) ? a[0] : a[0].a; const n = a.length > 1 ? a[1] : arr.length; x = ''; for (let i = 0; i < n; i++) x += String.fromCharCode(arr[i]); } else x = String.fromCharCode(a[0] & 255); if (sh.write) sh.write(port, x); return x.length; },
