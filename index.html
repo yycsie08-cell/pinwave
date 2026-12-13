@@ -5075,6 +5075,10 @@ class Component extends DCLogic {
           let g = 0; R.timers.slice().forEach((t) => { while (t.on && R.vt >= t.next && ++g < 400) { if (t.fn) R.prog.callSync(t.fn, t.arg !== undefined ? [t.arg] : []); t.n = (t.n || 0) + 1; if (t.once || !t.per) { t.on = false; break; } t.next += t.per; } });
           R.timers = R.timers.filter((t) => t.on || t.hw);
         }
+        if (R.timers && R.timers.length && R.vm) { /* MicroPython 的 machine.Timer */
+          let g = 0; R.timers.slice().forEach((t) => { while (R.vm && t.on && t.py && R.vt >= t.next && ++g < 400) { try { if (t.fn) { const gn = this.PY().callv(t.fn, [t.arg], {}, 0, R.vm); let c = 0; while (!gn.next().done && ++c < 5000); } } catch (e) { R.err = this.mcuErrTxt(e); R.ser.out += R.err + '\n'; this.mcuStop(b.id); ch = true; return; } t.n = (t.n || 0) + 1; if (t.once) { t.on = false; break; } t.next += t.per; } });
+          if (R.timers) R.timers = R.timers.filter((t) => t.on || t.hw);
+        }
         if (R.vm) { /* MicroPython */
           vmr.vt += dt; let guard = 0;
           while (R.vm && !vmr.done && vmr.wake <= vmr.vt && performance.now() - t0 < 14 && ++guard < 2e5) {
@@ -5176,9 +5180,22 @@ class Component extends DCLogic {
       ob.deinit = N(() => { g.pwm = null; g.v = 0; R.dirty = 1; return null; });
       return { __obj: 1, __cls: 'PWM', o: ob }; } };
     const stub = (nm, extra) => ({ __cls0: 1, mk: () => ({ __obj: 1, __cls: nm, o: Object.assign({ deinit: N(() => null) }, extra || {}) }) });
+    /* machine.Timer：init(period=毫秒, mode=Timer.PERIODIC／ONE_SHOT, callback=函式)；callback 會收到這個 Timer。時間以模擬的每 40 ms 檢查一次推進（週期小於 40 ms 時一次補跑） */
+    const timerCls = { __cls0: 1, s: { ONE_SHOT: 0, PERIODIC: 1 }, mk: (a, kw) => {
+      const ob = {}, me = { __obj: 1, __cls: 'Timer', o: ob }; let ent = null;
+      const stopIt = () => { if (ent) { ent.on = false; R.timers = (R.timers || []).filter((t) => t !== ent); ent = null; } };
+      const init = (b, k) => { stopIt(); const cb = k.callback !== undefined ? k.callback : null; let per = k.period !== undefined ? k.period : (k.freq !== undefined && k.freq ? 1000 / k.freq : null); if (per === null || per === undefined || !(per > 0)) { if (cb === null && per === null) return null; throw PE('ValueError: Timer 要指定 period（毫秒）或 freq', vm().ln, 'ValueError'); } const once = (k.mode !== undefined ? k.mode : 1) === 0; ent = { on: true, next: R.vt + per, per, once, fn: cb, arg: me, py: true }; (R.timers = R.timers || []).push(ent); return null; };
+      ob.init = N((b, k) => init(b, k)); ob.deinit = N(() => { stopIt(); return null; });
+      if (kw && (kw.period !== undefined || kw.freq !== undefined)) init(a.slice(1), kw);
+      return me; } };
     const t0 = () => (vm() ? vm().clk : 0);
-    const timeM = { sleep: N(function* (a) { yield { sleep: a[0] }; return null; }), sleep_ms: N(function* (a) { yield { sleep: a[0] / 1000 }; return null; }), sleep_us: N(function* (a) { yield { sleep: a[0] / 1e6 }; return null; }), ticks_ms: N(() => Math.floor(t0() * 1000) & 0x3fffffff), ticks_us: N(() => Math.floor(t0() * 1e6) & 0x3fffffff), ticks_diff: N((a) => a[0] - a[1]), ticks_add: N((a) => a[0] + a[1]), time: N(() => 1.7e9 + t0()), monotonic: N(() => t0()), perf_counter: N(() => t0()) };
-    const rnd = () => Math.random();
+    const timeM = { sleep: N(function* (a) { yield { sleep: a[0] }; return null; }), sleep_ms: N(function* (a) { yield { sleep: a[0] / 1000 }; return null; }), sleep_us: N(function* (a) { yield { sleep: a[0] / 1e6 }; return null; }), ticks_ms: N(() => Math.floor(t0() * 1000) & 0x3fffffff), ticks_us: N(() => Math.floor(t0() * 1e6) & 0x3fffffff), ticks_diff: N((a) => a[0] - a[1]), ticks_add: N((a) => a[0] + a[1]), time: N(() => 1.7e9 + t0()), monotonic: N(() => t0()), perf_counter: N(() => t0()),
+      /* localtime／gmtime：沒給秒數時用電腦的真實時間（UTC，MicroPython 的板子沒有時區）；回傳 (年,月,日,時,分,秒,星期(週一=0),本年第幾天) */
+      localtime: N((a) => { const d = new Date((a.length && a[0] !== null ? a[0] : Date.now() / 1000) * 1000); const y = d.getUTCFullYear(), yd = Math.floor((Date.UTC(y, d.getUTCMonth(), d.getUTCDate()) - Date.UTC(y, 0, 1)) / 864e5) + 1; return { __tup: 1, v: [y, d.getUTCMonth() + 1, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), (d.getUTCDay() + 6) % 7, yd] }; }),
+      mktime: N((a) => { const t = PY.iter(a[0]); return Math.floor(Date.UTC(t[0], (t[1] || 1) - 1, t[2] || 1, t[3] || 0, t[4] || 0, t[5] || 0) / 1000); }) };
+    timeM.gmtime = timeM.localtime;
+    /* random.seed(n)：用簡單的可重現亂數（mulberry32）；沒呼叫 seed 時用 Math.random */
+    let rseed = null; const rnd = () => { if (rseed === null) return Math.random(); rseed = (rseed + 0x6D2B79F5) >>> 0; let t = rseed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     /* ---- machine.I2C / SoftI2C：用 scl、sda 腳位找接在同兩條線上的 I2C 元件 ---- */
     const toBytes = (x, ln) => (x && x.__bytes ? x.v : Array.isArray(x) ? x.map(y => y & 255) : (() => { throw PE('I2C：資料要是 bytes 或 bytearray', ln, 'TypeError'); })());
     const i2cCls = (nm) => ({ __cls0: 1, mk: (a, kw) => {
@@ -5225,12 +5242,13 @@ class Component extends DCLogic {
       ob.init_display = N(() => null);
       return { __obj: 1, __cls: 'SSD1306_I2C', o: ob }; } };
     const mods = {
-      machine: { __mod: 'machine', m: { Pin: pinCls, ADC: adcCls, PWM: pwmCls, I2C: i2cCls('I2C'), SoftI2C: i2cCls('SoftI2C'), SPI: stub('SPI'), UART: stub('UART', { write: N((b) => { host.serial.write(1, String(b[0])); return 1; }), any: N(() => 0), read: N(() => null) }), Timer: stub('Timer', { init: N(() => null) }), freq: N((b) => (b.length ? null : fam.fam === 'rp' ? 125000000 : fam.fam === 'avr' ? 16000000 : 240000000)), reset: N(() => { throw PE('machine.reset()：板子重新啟動', vm().ln, 'Exit'); }), unique_id: N(() => 'sim00001'), idle: N(() => null), lightsleep: N(function* (a) { yield { sleep: (a[0] || 0) / 1000 }; return null; }), deepsleep: N(() => { throw PE('deepsleep：進入深度睡眠（程式結束）', vm().ln, 'Exit'); }) } },
+      machine: { __mod: 'machine', m: { Pin: pinCls, ADC: adcCls, PWM: pwmCls, I2C: i2cCls('I2C'), SoftI2C: i2cCls('SoftI2C'), SPI: stub('SPI'), UART: stub('UART', { write: N((b) => { host.serial.write(1, String(b[0])); return 1; }), any: N(() => 0), read: N(() => null) }), Timer: timerCls, PWRON_RESET: 1, HARD_RESET: 2, WDT_RESET: 3, DEEPSLEEP_RESET: 4, SOFT_RESET: 5, reset_cause: N(() => 1), disable_irq: N(() => 0), enable_irq: N(() => null), freq: N((b) => (b.length ? null : fam.fam === 'rp' ? 125000000 : fam.fam === 'avr' ? 16000000 : 240000000)), reset: N(() => { throw PE('machine.reset()：板子重新啟動', vm().ln, 'Exit'); }), unique_id: N(() => 'sim00001'), idle: N(() => null), lightsleep: N(function* (a) { yield { sleep: (a[0] || 0) / 1000 }; return null; }), deepsleep: N(() => { throw PE('deepsleep：進入深度睡眠（程式結束）', vm().ln, 'Exit'); }) } },
       time: { __mod: 'time', m: timeM }, utime: { __mod: 'utime', m: timeM },
-      random: { __mod: 'random', m: { random: N(rnd), randint: N((a) => a[0] + Math.floor(rnd() * (a[1] - a[0] + 1))), uniform: N((a) => a[0] + rnd() * (a[1] - a[0])), choice: N((a) => { const x = PY.iter(a[0]); return x[Math.floor(rnd() * x.length)]; }), getrandbits: N((a) => Math.floor(rnd() * Math.pow(2, a[0]))) } },
+      os: { __mod: 'os', m: { uname: N(() => { const t = { sysname: fam.fam === 'rp' ? 'rp2' : fam.fam === 'avr' ? 'avr' : 'esp32', nodename: fam.fam === 'rp' ? 'rp2' : 'esp32', release: '1.22.0', version: 'PINWAVE 模擬器', machine: 'PINWAVE simulated board' }; return { __obj: 1, __cls: 'uname_result', o: t }; }), urandom: N((a) => { let x = ''; for (let i = 0; i < (a[0] | 0); i++) x += String.fromCharCode(Math.floor(Math.random() * 256)); return x; }), listdir: N(() => []), getcwd: N(() => '/') } },
+      random: { __mod: 'random', m: { random: N(rnd), randint: N((a) => a[0] + Math.floor(rnd() * (a[1] - a[0] + 1))), uniform: N((a) => a[0] + rnd() * (a[1] - a[0])), choice: N((a) => { const x = PY.iter(a[0]); return x[Math.floor(rnd() * x.length)]; }), getrandbits: N((a) => Math.floor(rnd() * Math.pow(2, a[0]))), sample: N((a) => { const x = PY.iter(a[0]).slice(), k = a[1] | 0; if (k > x.length || k < 0) throw PE('ValueError: sample larger than population', vm().ln, 'ValueError'); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = x[i]; x[i] = x[j]; x[j] = t; } return x.slice(0, k); }), seed: N((a) => { rseed = a.length && a[0] !== null ? (Math.floor(Number(a[0])) >>> 0) : null; return null; }), randrange: N((a) => { const lo = a.length > 1 ? a[0] : 0, hi = a.length > 1 ? a[1] : a[0], st = a.length > 2 ? a[2] : 1; const n = Math.ceil((hi - lo) / st); if (n <= 0) throw PE('ValueError: empty range for randrange()', vm().ln, 'ValueError'); return lo + st * Math.floor(rnd() * n); }) } },
       urandom: null,
       math: { __mod: 'math', m: { pi: Math.PI, e: Math.E, sqrt: N((a) => Math.sqrt(a[0])), sin: N((a) => Math.sin(a[0])), cos: N((a) => Math.cos(a[0])), tan: N((a) => Math.tan(a[0])), floor: N((a) => Math.floor(a[0])), ceil: N((a) => Math.ceil(a[0])), fabs: N((a) => Math.abs(a[0])), pow: N((a) => Math.pow(a[0], a[1])), radians: N((a) => a[0] * Math.PI / 180), degrees: N((a) => a[0] * 180 / Math.PI), log: N((a) => Math.log(a[0])), atan2: N((a) => Math.atan2(a[0], a[1])) } },
-      sys: { __mod: 'sys', m: { exit: N(() => { throw PE('exit', 0, 'Exit'); }), platform: fam.fam === 'rp' ? 'rp2' : fam.fam === 'esp32' ? 'esp32' : fam.fam === 'esp8266' ? 'esp8266' : 'unknown', implementation: 'micropython' } },
+      sys: { __mod: 'sys', m: { exit: N(() => { throw PE('exit', 0, 'Exit'); }), platform: fam.fam === 'rp' ? 'rp2' : fam.fam === 'esp32' ? 'esp32' : fam.fam === 'esp8266' ? 'esp8266' : 'unknown', implementation: 'micropython', version: '3.4.0; MicroPython v1.22.0 (PINWAVE 模擬器)', version_info: { __tup: 1, v: [1, 22, 0] }, byteorder: 'little', maxsize: 2147483647, modules: {}, path: [], argv: [] } },
       micropython: { __mod: 'micropython', m: { const: N((a) => a[0]), opt_level: N(() => null) } },
       gc: { __mod: 'gc', m: { collect: N(() => null), mem_free: N(() => 120000), mem_alloc: N(() => 40000) } },
       network: { __mod: 'network', m: { STA_IF: 0, AP_IF: 1, STAT_IDLE: 1000, STAT_CONNECTING: 1001, STAT_GOT_IP: 1010, STAT_WRONG_PASSWORD: 202, STAT_NO_AP_FOUND: 201, STAT_CONNECT_FAIL: 203,
