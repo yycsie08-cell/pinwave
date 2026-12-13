@@ -7776,7 +7776,7 @@ class Component extends DCLogic {
   rot() { const s = this.S(); if (!s.sel || s.sel.k !== 'obj') { this.toast('先點選一個你加入的元件'); return; } this.setState(Object.assign(this.push(s), { placed: s.placed.map(o => o.id === s.sel.id ? Object.assign({}, o, { r: ((o.r || 0) + 90) % 360 }) : o) })); }
   undo() { const s = this.S(); if (!s.hist.length) return; const h = s.hist.slice(), last = JSON.parse(h.pop()); this.setState({ hist: h, fut: s.fut.concat([this.snap(s)]), placed: last.placed, wires: last.wires, ledC: last.ledC, sel: null, pend: null }); }
   redo() { const s = this.S(); if (!s.fut.length) return; const f = s.fut.slice(), nx = JSON.parse(f.pop()); this.setState({ fut: f, hist: s.hist.concat([this.snap(s)]), placed: nx.placed, wires: nx.wires, ledC: nx.ledC, sel: null, pend: null }); }
-  fitView() { const c = this.cvRef && this.cvRef.current; if (!c || !c.clientWidth) return; const z = Math.max(.8, Math.min(1.6, Math.min(c.clientWidth / 760, c.clientHeight / 800))); this.setState({ zoom: +z.toFixed(2), px: Math.max(8, Math.round((c.clientWidth - 712 * z) / 2)), py: 6 }); }
+  fitView() { const c = this.cvRef && this.cvRef.current; if (!c || !c.clientWidth) return; const nar = c.clientWidth < 700; /* 手機窄畫面：不設 0.8 下限，並用較寬的範本寬度，讓示範／整塊線路一開始就看得到（想看細節再兩指放大） */ const z = Math.max(nar ? .4 : .8, Math.min(1.6, Math.min(c.clientWidth / (nar ? 820 : 760), c.clientHeight / 800))); this.setState({ zoom: +z.toFixed(2), px: nar ? 6 : Math.max(8, Math.round((c.clientWidth - 712 * z) / 2)), py: 6 }); }
   zoomAt(f, cx, cy) {
     this._zoomed = true;
     const s = this.S(), z = s.zoom, nz = Math.max(.4, Math.min(3, +(z * f).toFixed(3)));
