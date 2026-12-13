@@ -4312,6 +4312,7 @@ class Component extends DCLogic {
         R.lc.api3 = true; pe(a[0], ln); const ch = a.length > 3 ? a[3] : Object.keys(R.lc.ch).length; R.lc.ch[ch] = { f: a[1], bits: a[2], pin: a[0] }; R.lc.pin = R.lc.pin || {}; R.lc.pin[a[0]] = ch; P(a[0]).m = 'o'; return 1;
       },
       ledcWrite: (x, d, ln) => { let c; if (R.lc.api3 && R.lc.pin && x in R.lc.pin) c = R.lc.ch[R.lc.pin[x]]; else c = R.lc.ch[x]; if (!c || c.pin === undefined) throw RE('ledcWrite(' + x + ', …)：這個' + (R.lc.api3 ? '腳位' : '通道') + '還沒有用 ledcAttach / ledcAttachPin 接到腳位', ln); const p = P(c.pin); p.m = 'o'; p.pwm = Math.max(0, Math.min(1, d / (Math.pow(2, c.bits || 8) - 1))); p.tone = 0; R.dirty = 1; },
+      ledcRead: (x, ln) => { let c; if (R.lc.api3 && R.lc.pin && x in R.lc.pin) c = R.lc.ch[R.lc.pin[x]]; else c = R.lc.ch[x]; if (!c || c.pin === undefined) throw RE('ledcRead(' + x + ')：這個' + (R.lc.api3 ? '腳位' : '通道') + '還沒有用 ledcAttach / ledcAttachPin 接到腳位', ln); const p = P(c.pin); return Math.round((p.pwm || 0) * (Math.pow(2, c.bits || 8) - 1)); },
       ledcWriteTone: (x, f, ln) => { let c = R.lc.api3 && R.lc.pin && x in R.lc.pin ? R.lc.ch[R.lc.pin[x]] : R.lc.ch[x]; if (!c || c.pin === undefined) throw RE('ledcWriteTone：還沒有接到腳位', ln); const p = P(c.pin); p.m = 'o'; p.tone = f; p.pwm = f ? .5 : null; R.dirty = 1; return f; },
       ledcDetach: (x) => { const c = R.lc.api3 && R.lc.pin && x in R.lc.pin ? R.lc.ch[R.lc.pin[x]] : R.lc.ch[x]; if (c && c.pin !== undefined) { const p = P(c.pin); p.pwm = null; p.tone = 0; p.v = 0; R.dirty = 1; } },
       dacWrite: (n, v, ln) => { pe(n, ln); const p = P(n); p.m = 'o'; p.dac = Math.max(0, Math.min(255, v)) / 255 * fam.vcc; R.dirty = 1; },
@@ -4712,6 +4713,8 @@ class Component extends DCLogic {
     }
     /* ---------- U8g2（olikraus）：SSD1306／SH1106／SSD1309 單色 OLED（I2C 與 4 線 SPI）。
        建構子名稱與參數照官方 wiki（u8g2setupcpp）。字型的字形資料沒有內建：用 5×7 點陣放大近似，並在元件狀態列註明 ---------- */
+    /* Serial.begin(速率, 設定, RX, TX) 的第二個參數：模擬器只當作「設定碼」，數值本身沒有作用 */
+    { let k = 0x8000000; ['5', '6', '7', '8'].forEach((d) => ['N', 'E', 'O'].forEach((pa) => ['1', '2'].forEach((st) => { dconsts['SERIAL_' + d + pa + st] = k++; }))); }
     Object.assign(dconsts, { U8G2_R0: 0, U8G2_R1: 1, U8G2_R2: 2, U8G2_R3: 3, U8G2_MIRROR: 4, U8X8_PIN_NONE: 255, U8G2_DRAW_UPPER_RIGHT: 1, U8G2_DRAW_UPPER_LEFT: 2, U8G2_DRAW_LOWER_LEFT: 4, U8G2_DRAW_LOWER_RIGHT: 8, U8G2_DRAW_ALL: 15 });
     {
       const FM = (nm) => {
@@ -5864,7 +5867,7 @@ class Component extends DCLogic {
     if (Component._cppparse) return Component._cppparse;
     const { CE } = this.CPPLEX();
     const TYW = new Set(['__FlashStringHelper', 'void', 'bool', 'boolean', 'char', 'short', 'int', 'long', 'float', 'double', 'byte', 'word', 'unsigned', 'signed', 'size_t', 'int8_t', 'int16_t', 'int32_t', 'int64_t', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'String', 'IPAddress', 'auto', 'intptr_t', 'uintptr_t', 'ptrdiff_t', 'uint_fast8_t', 'uint_fast16_t', 'uint_fast32_t', 'int_fast8_t', 'int_fast16_t', 'int_fast32_t', 'time_t', 'wchar_t', 'char16_t', 'TaskHandle_t', 'hw_timer_t', 'QueueHandle_t', 'SemaphoreHandle_t', 'TimerHandle_t', 'TickType_t', 'BaseType_t', 'UBaseType_t', 'esp_err_t', 'esp_now_send_status_t', 'wifi_interface_t']);
-    const QUAL = new Set(['const', 'volatile', 'static', 'extern', 'inline', 'register', 'constexpr', 'IRAM_ATTR', 'ICACHE_RAM_ATTR', 'RAM_ATTR', 'DRAM_ATTR', 'RTC_DATA_ATTR', 'typename', 'mutable', 'unsigned_', 'PROGMEM', 'virtual', 'explicit']);
+    const QUAL = new Set(['const', 'volatile', 'static', 'extern', 'inline', 'register', 'constexpr', 'IRAM_ATTR', 'ARDUINO_ISR_ATTR', 'ICACHE_RAM_ATTR', 'RAM_ATTR', 'DRAM_ATTR', 'RTC_DATA_ATTR', 'typename', 'mutable', 'unsigned_', 'PROGMEM', 'virtual', 'explicit']);
     function parse(T, opt) {
       /* ---- 前處理：namespace / std:: 展平（名字不分命名空間） ---- */
       {
@@ -6893,6 +6896,7 @@ class Component extends DCLogic {
       def('ledcSetup', 'double', (a, t, ln) => needH('ledcSetup', ln)(a[0], a[1], a[2], ln));
       def('ledcAttachPin ledcAttach ledcAttachChannel', 'int', (a, t, ln) => needH('ledcAttach', ln)(a, ln));
       def('ledcWrite', 'void', (a, t, ln) => needH('ledcWrite', ln)(a[0], a[1], ln));
+      def('ledcRead', 'uint', (a, t, ln) => needH('ledcRead', ln)(a[0], ln));
       def('ledcWriteTone', 'double', (a, t, ln) => needH('ledcWriteTone', ln)(a[0], a[1], ln));
       def('ledcDetachPin ledcDetach', 'void', (a, t, ln) => { if (H.ledcDetach) H.ledcDetach(a[0], ln); });
       def('dacWrite', 'void', (a, t, ln) => needH('dacWrite', ln)(a[0], a[1], ln));
@@ -6903,6 +6907,7 @@ class Component extends DCLogic {
       def('yield', 'void', function* () { yield BUSY; }, true);
       def('millis', 'ulong', () => Math.floor(rt.clk) >>> 0);
       def('micros', 'ulong', () => Math.floor(rt.clk * 1000) >>> 0);
+      def('esp_timer_get_time', 'long', () => Math.floor(rt.clk * 1000));
       def('random', 'long', (a, t, ln) => { if (a.length === 1) { return a[0] > 0 ? Math.floor(rnd() * a[0]) : 0; } return a[0] >= a[1] ? a[0] : a[0] + Math.floor(rnd() * (a[1] - a[0])); });
       /* ---- FreeRTOS（合作式排程：每個任務有自己的時鐘，delay／vTaskDelay 時換下一個）---- */
       const rtos = { sem: {}, q: {}, n: 0 };
@@ -7032,6 +7037,11 @@ class Component extends DCLogic {
       const elBytes = (ty) => { const e = elTy(ty); if (!e) return 1; try { const b = sizeOfT(e); return b > 0 ? b : 1; } catch (er) { return 1; } };
       const zeroObj = (o) => { if (Array.isArray(o)) { for (let k = 0; k < o.length; k++) o[k] = (o[k] && typeof o[k] === 'object') ? (zeroObj(o[k]), o[k]) : 0; } else if (o && typeof o === 'object') { Object.keys(o).forEach((k) => { if (k === '__c') return; const v = o[k]; if (v && typeof v === 'object') zeroObj(v); else if (typeof v === 'number' || typeof v === 'boolean') o[k] = 0; }); } return o; };
       const fillVal = (ty, v) => { const e = elTy(ty), eb = elBytes(ty); v &= 255; if (eb <= 1 || !e) return e && !e.u && e.k !== 'float' && e.k !== 'double' && v >= 128 && eb === 1 ? v - 256 : v; if (e.k === 'float' || e.k === 'double') { if (v === 0) return 0; const dv = new DataView(new ArrayBuffer(8)); for (let k = 0; k < eb; k++) dv.setUint8(k, v); return eb === 4 ? dv.getFloat32(0, true) : dv.getFloat64(0, true); } let val = 0; for (let k = 0; k < eb; k++) val = val * 256 + v; if (!e.u && val >= Math.pow(2, 8 * eb - 1)) val -= Math.pow(2, 8 * eb); return val; };
+      /* malloc／calloc／realloc／free：回傳一塊「位元組數」個格子的陣列（比實際需要的多，轉成 int* 後只會用到前面一部分）；free 什麼都不做 */
+      def('malloc', 'ptr', (a, t, ln) => { const n = a[0] >>> 0; if (n > 65536) throw RE('malloc(' + n + ')：模擬器一次最多配置 65536 個位元組', ln); return { a: new Array(n).fill(0), i: 0 }; });
+      def('calloc', 'ptr', (a, t, ln) => { const n = (a[0] >>> 0) * (a[1] >>> 0); if (n > 65536) throw RE('calloc：模擬器一次最多配置 65536 個位元組', ln); return { a: new Array(n).fill(0), i: 0 }; });
+      def('realloc', 'ptr', (a, t, ln) => { const n = a[1] >>> 0; if (n > 65536) throw RE('realloc：模擬器一次最多配置 65536 個位元組', ln); const old = a[0] && a[0].a ? a[0].a.slice(a[0].i || 0) : []; const arr = new Array(n).fill(0); for (let i = 0; i < Math.min(n, old.length); i++) arr[i] = old[i]; return { a: arr, i: 0 }; });
+      def('free', 'void', () => 0);
       def('memset', 'ptr', (a, t, ln) => { const arr = Array.isArray(a[0]) ? a[0] : a[0].a, o = Array.isArray(a[0]) ? 0 : a[0].i; const eb = elBytes(t && t[0]), n = Math.ceil(a[2] / eb), fv = fillVal(t && t[0], a[1]); for (let i = 0; i < n; i++) { if (o + i >= arr.length) throw arrErr(arr, o + i, ln); const cur = arr[o + i]; if (cur && typeof cur === 'object') zeroObj(cur); else arr[o + i] = fv; } return a[0]; });
       def('memcmp', 'int', (a) => { const g = (v) => typeof v === 'string' ? [Array.from(v, (c) => c.charCodeAt(0)), 0] : Array.isArray(v) ? [v, 0] : [v.a, v.i]; const [x, xo] = g(a[0]), [y, yo] = g(a[1]); for (let i = 0; i < a[2]; i++) { const p = (x[xo + i] | 0) & 255, q = (y[yo + i] | 0) & 255; if (p !== q) return p < q ? -1 : 1; } return 0; });
       def('memcpy memcpy_P memmove', 'ptr', (a, t, ln) => { const sp = a[1]; if (sp && sp.a && sp.a[sp.i] && typeof sp.a[sp.i] === 'object' && !Array.isArray(sp.a[sp.i]) && a[0] && a[0].a) { a[0].a[a[0].i] = JSON.parse(JSON.stringify(sp.a[sp.i])); return a[0]; } const d = Array.isArray(a[0]) ? a[0] : a[0].a, o = Array.isArray(a[0]) ? 0 : a[0].i; const sIsStr = typeof a[1] === 'string', s = sIsStr ? Array.from(a[1], (c) => c.charCodeAt(0)).concat([0]) : Array.isArray(a[1]) ? a[1] : a[1].a, so = sIsStr || Array.isArray(a[1]) ? 0 : a[1].i; const eb = elBytes(t && t[0]), n = Math.ceil(a[2] / eb); const tmp = []; for (let i = 0; i < n; i++) { if (so + i >= s.length) throw arrErr(s, so + i, ln); tmp.push(s[so + i]); } for (let i = 0; i < n; i++) { if (o + i >= d.length) throw arrErr(d, o + i, ln); d[o + i] = tmp[i]; } return a[0]; });
