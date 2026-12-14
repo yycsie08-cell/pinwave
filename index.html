@@ -6043,6 +6043,13 @@ class Component extends DCLogic {
             if (!isOp(')')) { do { if (isId('void') && T[p + 1].v === ')') { p++; break; } const s2 = declSpec(); if (!s2) throw CE('function< > 的參數要寫型別', t.ln); ptrs(s2.ty); pn++; } while (eat(',')); } need(')');
             if (isOp('>>')) { T[p] = { t: 'op', v: '>', ln: T[p].ln }; } else need('>'); ty = { k: 'fnptr', ret: rty, pn }; continue;
           }
+          if ((v === '__map' || v === '__umap') && libs.__map && T[p + 1].v === '<' && T[p + 2].t === 'id' && T[p + 3].v === '>') {
+            const sn = T[p + 2].v, pc = classes[sn]; if (!pc || !pc.fields || pc.fields.length < 2) throw CE('map<…> 的 key／value 型別沒有辨識出來', t.ln);
+            const kty = pc.fields[0].ty, vty = pc.fields[1].ty; if (!kty || !vty) throw CE('map<…> 的 key／value 型別沒有辨識出來', t.ln);
+            if (kty.k === 'ptr' || kty.k === 'cstr' || kty.k === 'arr' || kty.k === 'struct' || kty.k === 'lib') throw CE('模擬器的 map 目前 key 只支援數字、char、bool、String', t.ln);
+            if (vty.k === 'ptr' || vty.k === 'cstr' || vty.k === 'arr' || (vty.k === 'lib' && vty.name === '__map')) throw CE('模擬器的 map 目前 value 只支援數字、bool、String、struct、vector（不支援指標、陣列、map 裡面再放 map）', t.ln);
+            ty = { k: 'lib', name: '__map', pair: sn, key: kty, el: vty, ord: v === '__map' }; p += 4; continue;
+          }
           if (v === 'vector' && libs[v] && T[p + 1].v === '<') { p += 2; const isp = declSpec(); if (!isp) throw CE('vector< > 裡面要放型別', t.ln); const pt = ptrs(isp.ty); if (isOp('>>')) { T[p] = { t: 'op', v: '>', ln: T[p].ln }; } else need('>'); if (pt.ty.k === 'ptr' || pt.ty.k === 'cstr' || pt.ty.k === 'arr') throw CE('模擬器的 vector 目前只支援數字、bool、String、struct、vector 當元素（不支援指標）', t.ln); ty = { k: 'lib', name: 'vector', el: pt.ty }; continue; }
           if (libs[v]) { ty = { k: 'lib', name: v }; p++; if (isOp('<')) { let lv = 0; do { if (isOp('<')) lv++; if (isOp('>')) lv--; p++; } while (lv > 0 && T[p].t !== 'eof'); } continue; }
           break;
@@ -6207,7 +6214,8 @@ class Component extends DCLogic {
             case 'do': { p++; const body = stmt(); if (!isId('while')) throw CE('do 後面要有 while(…)', T[p].ln); p++; need('('); const c = expr(); need(')'); need(';'); return { t: 'do', c, body, ln: t.ln }; }
             case 'for': {
               p++; need('('); let init = null;
-              if (!isOp(';')) { if (isTypeStart()) { const sp = declSpec(); if (isOp(':') || (() => { let q = p; while (T[q].t === 'op' && (T[q].v === '&' || T[q].v === '*' || T[q].v === '&&')) q++; return T[q].t === 'id' && T[q + 1].t === 'op' && T[q + 1].v === ':'; })()) { /* range for */ const pt = ptrs(sp.ty); const nm = ident(); need(':'); const coll = expr(); need(')'); return { t: 'forin', ty: pt.ty, ref: pt.ref, name: nm, coll, body: stmt(), ln: t.ln }; } init = { t: 'decl', vars: declarators(sp), st: sp.st, ln: t.ln }; } else { init = { t: 'expr', e: commaExpr(), ln: t.ln }; } }
+              if (!isOp(';')) { if (isTypeStart()) { const sp = declSpec(); const sbQ = (() => { let q = p; while (T[q].t === 'op' && (T[q].v === '&' || T[q].v === '&&')) q++; return T[q].t === 'op' && T[q].v === '[' && T[q + 1].t === 'id' && T[q + 2].v === ',' && T[q + 3].t === 'id' && T[q + 4].v === ']' && T[q + 5].v === ':'; })();
+              if (sbQ || isOp(':') || (() => { let q = p; while (T[q].t === 'op' && (T[q].v === '&' || T[q].v === '*' || T[q].v === '&&')) q++; return T[q].t === 'id' && T[q + 1].t === 'op' && T[q + 1].v === ':'; })()) { /* range for */ if (sbQ) { while (isOp('&') || isOp('&&')) p++; need('['); const n1 = ident(); need(','); const n2 = ident(); need(']'); need(':'); const coll = expr(); need(')'); return { t: 'forin', ty: sp.ty, ref: false, name: n1, names: [n1, n2], coll, body: stmt(), ln: t.ln }; } const pt = ptrs(sp.ty); const nm = ident(); need(':'); const coll = expr(); need(')'); return { t: 'forin', ty: pt.ty, ref: pt.ref, name: nm, coll, body: stmt(), ln: t.ln }; } init = { t: 'decl', vars: declarators(sp), st: sp.st, ln: t.ln }; } else { init = { t: 'expr', e: commaExpr(), ln: t.ln }; } }
               need(';'); const c = isOp(';') ? null : expr(); need(';'); const inc = isOp(')') ? null : commaExpr(); need(')');
               return { t: 'for', init, c, inc, body: stmt(), ln: t.ln };
             }
@@ -6550,6 +6558,129 @@ class Component extends DCLogic {
       return { sh: VEC_SH, is: isV, cvt, zero, mk: mk0, clone, get, set, install(libs) { libs.vector = { ctor: () => mk0({ k: 'int', bits: 16 }), r, m }; } };
     })();
 
+    /* ================= std::map / unordered_map / pair 的支援 =================
+       做法：前處理時把 pair<A,B> 換成合成的 struct（有 first、second 兩個欄位），map<K,V> 換成內部型別 __map<那個 struct>。
+       map 裡每一筆資料就是一個這種 struct 物件，所以 it->first、kv.second 直接走 struct 的現成機制；
+       迭代器 = 指向該 struct 的指標，end() = 空指標。map 依 key 排序走訪；unordered_map 依插入順序走訪（標準沒規定順序）。 */
+    const MAPX = (() => {
+      const PAIR = /^__pair_/;
+      const isM = (t) => !!t && t.k === 'lib' && t.name === '__map';
+      const isPairPtr = (t) => !!t && t.k === 'ptr' && t.to && t.to.k === 'struct' && PAIR.test(t.to.name);
+      const BUILTIN = new Set(['int', 'long', 'short', 'char', 'float', 'double', 'bool', 'boolean', 'unsigned', 'signed', 'byte', 'word', 'String', 'string', 'size_t', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t', 'int8_t', 'int16_t', 'int32_t', 'int64_t', 'vector', 'const', 'std', '__map', '__umap', 'void', 'auto']);
+      const sym = (t) => (t.t === 'id' ? t.v : ({ '*': 'P', '<': 'L', '>': 'G', ',': 'C', '::': '_', '>>': 'GG' })[t.v] || 'X');
+      /* 把樣板結尾的 '>>' 拆成兩個 '>'（右移運算的 '>>' 不動） */
+      const TPL = new Set(['map', 'unordered_map', 'pair', 'vector', 'array', 'set', 'unordered_set', 'list', 'tuple', 'function']);
+      function splitShr(T) {
+        const out = [], st = [];
+        for (let i = 0; i < T.length; i++) {
+          const t = T[i];
+          if (t.t === 'op') {
+            if (t.v === ';' || t.v === '{' || t.v === '}') st.length = 0;
+            else if (t.v === '<') { const pv = out.length ? out[out.length - 1] : null; st.push(!!(pv && pv.t === 'id' && TPL.has(pv.v))); }
+            else if (t.v === '>') st.pop();
+            else if (t.v === '>>' && st.length >= 2 && st[st.length - 1] && st[st.length - 2]) { st.pop(); st.pop(); out.push({ t: 'op', v: '>', ln: t.ln }, { t: 'op', v: '>', ln: t.ln }); continue; }
+            else if (t.v === '>>' && st.length) st.pop();
+          }
+          out.push(t);
+        }
+        return out;
+      }
+      /* 找對應的 '>'：回傳 { end: 「>」的位置, commas: 最外層逗號的位置 } */
+      function scan(T, lt) {
+        let depth = 0, par = 0; const commas = [];
+        for (let i = lt; i < T.length; i++) {
+          const t = T[i]; if (t.t !== 'op') continue;
+          if (t.v === '(' || t.v === '[' || t.v === '{') par++; else if (t.v === ')' || t.v === ']' || t.v === '}') par--;
+          else if (par === 0) {
+            if (t.v === '<') depth++;
+            else if (t.v === '>') { depth--; if (depth === 0) return { end: i, commas }; }
+            else if (t.v === ',' && depth === 1) commas.push(i);
+            else if (t.v === ';') return null;
+          }
+        }
+        return null;
+      }
+      function lower(T0) {
+        if (!T0.some((t) => t.t === 'id' && (t.v === 'map' || t.v === 'unordered_map' || t.v === 'pair' || t.v === 'make_pair'))) return T0;
+        const defs = [];   /* { name, tokens(struct 定義), deps: 用到的使用者型別名字 } */
+        const seen = {};
+        const lowerRec = (T) => {
+          const out = [];
+          for (let i = 0; i < T.length; i++) {
+            const t = T[i];
+            const prev = out.length ? out[out.length - 1] : null;
+            if (t.t === 'id' && (t.v === 'map' || t.v === 'unordered_map' || t.v === 'pair') && T[i + 1] && T[i + 1].t === 'op' && T[i + 1].v === '<' && !(prev && (prev.v === '.' || prev.v === '->'))) {
+              const sc = scan(T, i + 1);
+              if (sc && sc.commas.length === 1) {
+                const A = lowerRec(T.slice(i + 2, sc.commas[0])), B = lowerRec(T.slice(sc.commas[0] + 1, sc.end));
+                const name = '__pair_' + A.map(sym).join('') + '__' + B.map(sym).join('');
+                if (!seen[name]) {
+                  seen[name] = 1;
+                  const mkId = (v) => ({ t: 'id', v, ln: 0 }), mkOp = (v) => ({ t: 'op', v, ln: 0 });
+                  const toks = [mkId('struct'), mkId(name), mkOp('{')].concat(A, [mkId('first'), mkOp(';')], B, [mkId('second'), mkOp(';'), mkOp('}'), mkOp(';')]);
+                  const deps = []; A.concat(B).forEach((x) => { if (x.t === 'id' && !BUILTIN.has(x.v) && !PAIR.test(x.v)) deps.push(x.v); else if (x.t === 'id' && PAIR.test(x.v)) deps.push(x.v); });
+                  defs.push({ name, toks, deps });
+                }
+                if (t.v === 'pair') out.push({ t: 'id', v: name, ln: t.ln });
+                else { out.push({ t: 'id', v: t.v === 'map' ? '__map' : '__umap', ln: t.ln }, { t: 'op', v: '<', ln: t.ln }, { t: 'id', v: name, ln: t.ln }, { t: 'op', v: '>', ln: t.ln }); }
+                i = sc.end; continue;
+              }
+            }
+            out.push(t);
+          }
+          return out;
+        };
+        let T = lowerRec(splitShr(T0));
+        /* make_pair(a, b) → { a, b }（依上下文轉成 pair／map 的 insert 參數） */
+        const out2 = []; const stack = [];
+        for (let i = 0; i < T.length; i++) {
+          const t = T[i];
+          if (t.t === 'id' && t.v === 'make_pair' && T[i + 1] && T[i + 1].v === '(') { stack.push('mp'); out2.push({ t: 'op', v: '{', ln: t.ln }); i++; continue; }
+          if (t.t === 'op' && t.v === '(') stack.push('p');
+          else if (t.t === 'op' && t.v === ')') { const s = stack.pop(); if (s === 'mp') { out2.push({ t: 'op', v: '}', ln: t.ln }); continue; } }
+          out2.push(t);
+        }
+        T = out2;
+        if (!defs.length) return T;
+        /* 把合成的 struct 放在它用到的使用者型別定義之後（沒有用到就放最前面） */
+        const defEnd = (nm) => {
+          for (let i = 0; i < T.length - 2; i++) {
+            if (T[i].t === 'id' && (T[i].v === 'struct' || T[i].v === 'class') && T[i + 1].t === 'id' && T[i + 1].v === nm && T[i + 2].t === 'op' && (T[i + 2].v === '{' || T[i + 2].v === ':')) {
+              let j = i + 2; while (j < T.length && !(T[j].t === 'op' && T[j].v === '{')) j++;
+              let d = 0; for (; j < T.length; j++) { if (T[j].t === 'op' && T[j].v === '{') d++; else if (T[j].t === 'op' && T[j].v === '}') { d--; if (d === 0) break; } }
+              j++; if (T[j] && T[j].t === 'op' && T[j].v === ';') j++; return j;
+            }
+          }
+          return -1;
+        };
+        const front = [], after = [];   /* after: { at, toks } */
+        defs.forEach((d) => { let at = 0; d.deps.forEach((x) => { if (PAIR.test(x)) return; const e = defEnd(x); if (e > at) at = e; }); if (at === 0) front.push(d.toks); else after.push({ at, toks: d.toks }); });
+        const res = []; front.forEach((tk) => tk.forEach((x) => res.push(x)));
+        for (let i = 0; i <= T.length; i++) { after.forEach((a) => { if (a.at === i) a.toks.forEach((x) => res.push(x)); }); if (i < T.length) res.push(T[i]); }
+        return res;
+      }
+      /* ---- 執行期 ---- */
+      const cmpK = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+      const mk0 = (ty) => ({ __lib: '__map', d: new Map(), ty, ks: null, pos: null });
+      const hide = (p, m) => { Object.defineProperty(p, '__m', { value: m, enumerable: false, writable: true, configurable: true }); return p; };
+      const newPair = (m, key) => { const p = hide(VEC_SH.nw(m.ty.pair), m); p.first = key; p.second = VEC.zero(m.ty.el); m.d.set(key, p); m.ks = null; return p; };
+      const keys = (m) => { if (!m.ks) { m.ks = Array.from(m.d.keys()); if (m.ty.ord) m.ks.sort(cmpK); m.pos = null; } return m.ks; };
+      const posOf = (m) => { keys(m); if (!m.pos) { m.pos = new Map(); m.ks.forEach((k, i) => m.pos.set(k, i)); } return m.pos; };
+      const first = (m) => { const ks = keys(m); return ks.length ? m.d.get(ks[0]) : 0; };
+      const last = (m) => { const ks = keys(m); return ks.length ? m.d.get(ks[ks.length - 1]) : 0; };
+      const step = (p, d, ln) => {
+        if (!p) { if (d < 0) return 0; throw RE('map 的迭代器已經在 end()，不能再 ++', ln); }
+        const m = p.__m; if (!m || m.d.get(p.first) !== p) throw RE('這個迭代器指向的資料已經被 erase 掉了', ln);
+        const ks = keys(m), i = posOf(m).get(p.first) + d;
+        return i >= 0 && i < ks.length ? m.d.get(ks[i]) : 0;
+      };
+      const get = (m, k) => { if (!m || !m.d) throw RE('這個 map 還沒建立', 0); if (m.d.size > 1e5 && !m.d.has(k)) throw RE('map 的資料太多（超過 10 萬筆）', 0); const p = m.d.get(k); return (p || newPair(m, k)).second; };
+      const put = (m, k, v) => { const p = m.d.get(k) || newPair(m, k); p.second = v; };
+      const erase = (m, k) => { if (!m.d.has(k)) return 0; m.d.delete(k); m.ks = null; return 1; };
+      const clear = (m) => { m.d.clear(); m.ks = null; };
+      return { is: isM, isPairPtr, lower, splitShr, mk: mk0, get, put, erase, clear, step, first, last, newPair, keys, install(libs) { libs.__map = { ctor: () => null, m: {}, r: {} }; } };
+    })();
+
     /* ================= FastLED 顏色運算（CRGB／CHSV）=================
        hsv2rgb_rainbow 照 FastLED 的演算法（Y1 黃色加亮、K171／K170／K85 的分段）；scale8 用 (i*(1+scale))>>8 */
     const FL = (() => {
@@ -6588,9 +6719,11 @@ class Component extends DCLogic {
       const libs = host.libs || {}, objs = Object.assign({}, host.objs || {});
       if (/ArduinoJson|\bJson(Document|Object|Array|Variant)|DeserializationError/.test(src)) PJ.install(libs, host);
       if (/\b(vector|array)\s*</.test(src)) VEC.install(libs);
+      if (/\b(unordered_)?map\s*</.test(src)) { VEC.install(libs); MAPX.install(libs); }
       const libCls = {}; Object.keys(libs).forEach(k => { libCls[k] = 1; });
       src = src.replace(/\bstatic_assert\s*\([^;]*\)\s*;/g, (m) => m.replace(/[^\n]/g, ' '));
       let toks = preprocess(src, host.macros || {}, notes);
+      if (/\b(map|unordered_map|pair|make_pair)\b/.test(src)) toks = MAPX.lower(toks);
       /* Adafruit_Sensor 的 sensors_event_t：程式沒自己定義時，補一個內建的結構（token 行號 0，不會讓錯誤行號位移） */
       if (/\bsensors_event_t\b/.test(src) && !/\b(struct|class|typedef)\s+sensors_event_t\b/.test(src)) {
         const pre = lex('struct sensors_vec_t { float x; float y; float z; int status; }; struct sensors_event_t { int version; int sensor_id; int type; int timestamp; sensors_vec_t acceleration; sensors_vec_t magnetic; sensors_vec_t orientation; sensors_vec_t gyro; float temperature; float relative_humidity; float pressure; float light; float distance; float current; float voltage; float altitude; };', 0).filter(t => t.t !== 'eof');
@@ -6752,7 +6885,7 @@ class Component extends DCLogic {
         if (typeof p === 'string') throw RE('字串常數不能修改（請改用 char 陣列）', ln);
         throw RE('這個指標還沒有指向任何東西（NULL），不能寫入', ln);
       };
-      const deref = (p, ln) => { if (Array.isArray(p)) return p[0]; if (p && p.a) return p.a[p.i]; if (typeof p === 'string') return p.length ? p.charCodeAt(0) : 0; throw RE('這個指標是 NULL（沒有指向任何東西），不能用 * 讀取', ln); };
+      const deref = (p, ln) => { if (Array.isArray(p)) return p[0]; if (p && p.__c) return p; if (p && p.a) return p.a[p.i]; if (typeof p === 'string') return p.length ? p.charCodeAt(0) : 0; throw RE('這個指標是 NULL（沒有指向任何東西），不能用 * 讀取', ln); };
       const derefStore = (p, v, ln) => { if (Array.isArray(p)) { p[0] = v; return; } if (p && p.a) { p.a[p.i] = v; return; } throw RE('這個指標是 NULL，不能寫入', ln); };
       const objOf = (p, ln) => { if (p && p.__c) return p; if (Array.isArray(p)) return p[0]; if (p && p.a) return p.a[p.i]; throw RE('指標是 NULL（沒有指向任何物件），不能用 -> 存取', ln); };
       const padd = (p, k, ln) => { if (typeof p === 'string') return p.slice(k); if (Array.isArray(p)) return { a: p, i: k }; if (p && p.a) return { a: p.a, i: p.i + k }; if (!p) return k ? { a: [], i: k } : p; return p; };
@@ -6817,7 +6950,7 @@ class Component extends DCLogic {
           case 'asg': return ceAsg(n, fx);
           case 'cond': { const c = ce({ t: 'cnd', e: n.c }, fx), a = ce(n.a, fx), b = ce(n.b, fx); let ty = a.ty; if (isN(a.ty) && isN(b.ty) && a.ty.k !== 'bool') ty = arith(a.ty, b.ty); const aa = isN(ty) && a.ty.k !== ty.k ? conv(a, ty, n.ln) : a, bb = isN(ty) && b.ty.k !== ty.k ? conv(b, ty, n.ln) : b; if (!c.g && !aa.g && !bb.g) { const cf = c.f, af = aa.f, bf = bb.f; return { f: (fr) => (cf(fr) ? af(fr) : bf(fr)), g: false, ty }; } return { g: true, ty, f: function* (fr) { const cv = c.g ? yield* c.f(fr) : c.f(fr); const x = cv ? aa : bb; return x.g ? yield* x.f(fr) : x.f(fr); } }; }
           case 'call': return ceCall(n, fx);
-          case 'idx': { if (hasOps) { const ov = opOvl(n.e, 'operator[]', [n.i], fx, n.ln); if (ov) return ov; } const e = ce(n.e, fx), i = ce(n.i, fx); const t = e.ty; if (VEC.is(t)) return mk([e, i], (b, k) => VEC.get(b, k), t.el); if (t.k === 'lib' && PJ.isJ(t.name)) return mk([e, i], (b, k) => PJ.child(b, k), { k: 'lib', name: 'JsonVariant' }); let ty = t.k === 'arr' ? t.of : t.k === 'ptr' ? t.to : (t.k === 'cstr' || t.k === 'str') ? mkI(8, false, true) : null; if (!ty) throw CE('這個東西不是陣列，不能用 [ ] 取值', n.ln); const ln = n.ln; return mk([e, i], (p, k) => load2(p, k, ln), ty); }
+          case 'idx': { if (hasOps) { const ov = opOvl(n.e, 'operator[]', [n.i], fx, n.ln); if (ov) return ov; } const e = ce(n.e, fx), i = ce(n.i, fx); const t = e.ty; if (VEC.is(t)) return mk([e, i], (b, k) => VEC.get(b, k), t.el); if (MAPX.is(t)) { const kc = mapKey(i, t, n.ln); return mk([e, kc], (b, k) => MAPX.get(b, k), t.el); } if (t.k === 'lib' && PJ.isJ(t.name)) return mk([e, i], (b, k) => PJ.child(b, k), { k: 'lib', name: 'JsonVariant' }); let ty = t.k === 'arr' ? t.of : t.k === 'ptr' ? t.to : (t.k === 'cstr' || t.k === 'str') ? mkI(8, false, true) : null; if (!ty) throw CE('這個東西不是陣列，不能用 [ ] 取值', n.ln); const ln = n.ln; return mk([e, i], (p, k) => load2(p, k, ln), ty); }
           case 'mem': return ceMem(n, fx);
           case 'cast': { let c = ce(n.e, fx); const ty = n.ty; if ((ty.k === 'cstr' || (ty.k === 'ptr' && ty.to && ty.to.k === 'int' && ty.to.bits === 8)) && c.ty && c.ty.k === 'ptr' && c.ty.to && c.ty.to.k === 'int' && c.ty.to.bits > 8) throw CE('模擬器還不支援用 (char*)／(uint8_t*) 把 ' + c.ty.to.bits + ' 位元整數當成一個個位元組來讀寫（結果會是錯的）。可以改用位移取出：(x >> 8) & 0xFF', n.ln); if (c.ty && c.ty.k === 'lib' && PJ.isJ(c.ty.name) && (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float')) c = conv(c, ty, n.ln); if (ty.k === 'int' || ty.k === 'bool' || ty.k === 'float') { if (c.ty.k === 'str') throw CE('String 不能直接轉型成數字，要用 .toInt()', n.ln); const f = co(ty); return f ? mk([c], f, ty) : { f: c.f, g: c.g, ty }; } return { f: c.f, g: c.g, ty }; }
           case 'sizeofT': return konst(sizeOfT(n.ty), mkI(IB, true));
@@ -6902,10 +7035,17 @@ class Component extends DCLogic {
           if (v.kind === 'g') { const s = v.slot; return { ty: v.ty, kind: 'v', get: () => G[s], put: (fr, x) => { G[s] = x; } }; }
           if (v.kind === 'f') { const nm = n.n; return { ty: v.ty, kind: 'v', get: (fr) => fr[0][nm], put: (fr, x) => { fr[0][nm] = x; } }; }
         }
-        if (n.t === 'idx') { const b = ce(n.e, fx), i = ce(n.i, fx), t = b.ty; if (VEC.is(t)) return { ty: t.el, kind: 'v', get: (fr) => VEC.get(b.f(fr), i.f(fr)), put: (fr, x) => { VEC.set(b.f(fr), i.f(fr), x); } }; const ty = t.k === 'arr' ? t.of : t.k === 'ptr' ? t.to : (t.k === 'cstr') ? mkI(8, false, true) : null; if (!ty) throw CE('這個東西不是陣列，不能用 [ ] 賦值', n.ln); return { ty, kind: 'i', base: b, key: i }; }
+        if (n.t === 'idx') { const b = ce(n.e, fx), i = ce(n.i, fx), t = b.ty; if (MAPX.is(t)) { const kc = mapKey(i, t, n.ln); return { ty: t.el, kind: 'v', get: (fr) => MAPX.get(b.f(fr), kc.f(fr)), put: (fr, x) => { MAPX.put(b.f(fr), kc.f(fr), x); } }; } if (VEC.is(t)) return { ty: t.el, kind: 'v', get: (fr) => VEC.get(b.f(fr), i.f(fr)), put: (fr, x) => { VEC.set(b.f(fr), i.f(fr), x); } }; const ty = t.k === 'arr' ? t.of : t.k === 'ptr' ? t.to : (t.k === 'cstr') ? mkI(8, false, true) : null; if (!ty) throw CE('這個東西不是陣列，不能用 [ ] 賦值', n.ln); return { ty, kind: 'i', base: b, key: i }; }
         if (n.t === 'un' && n.op === '*') { const b = ce(n.e, fx), t = b.ty; const ty = t.k === 'ptr' ? t.to : t.k === 'cstr' ? mkI(8, false, true) : t.k === 'arr' ? t.of : null; if (!ty) throw CE('* 只能用在指標上', n.ln); return { ty, kind: 'i', base: b, key: konst(0, mkI(IB)) }; }
         if (n.t === 'mem') { const b = ce(n.e, fx); const t0 = b.ty; const t = n.arrow ? (t0.k === 'ptr' ? t0.to : t0) : t0; const cl = t && classes[t.name]; const fd = cl && cl.fieldMap[n.name]; if (!fd) throw CE((t && t.name ? t.name : '這個東西') + ' 沒有叫 ' + n.name + ' 的成員', n.ln); const ty = fd.dims && fd.dims.length ? fd.ty : fd.ty; return { ty, kind: 'm', base: b, key: konst(n.name, CSTR), arrow: n.arrow }; }
         throw CE('這裡不能放在 = 的左邊（要放變數、陣列元素或結構成員）', n.ln);
+      }
+      /* map 的 key：轉成 map 宣告的 key 型別（String key 可以直接用字串常數） */
+      function mapKey(c, mt, ln) {
+        const kt = mt.key;
+        if (kt.k === 'str') { if (c.ty.k !== 'str' && c.ty.k !== 'cstr') throw CE('這個 map 的 key 是 String，要用字串當 key', ln); return mk([c], (v) => toS(v, c.ty), STR); }
+        if (c.ty.k === 'str' || c.ty.k === 'cstr') throw CE('這個 map 的 key 是數字，不能用字串當 key', ln);
+        return conv(c, kt, ln);
       }
       function ceMem(n, fx) {
         const lv = lvalue(n, fx); const nm = n.name, ln = n.ln, arrow = n.arrow;
@@ -6926,7 +7066,8 @@ class Component extends DCLogic {
         if (hasOps && n.op !== '=') { const ov = opOvl(n.l, 'operator' + n.op, [n.r], fx, n.ln); if (ov) return ov; }
         if (n.l.t === 'idx') { const jb = ce(n.l.e, fx); if (jb.ty && jb.ty.k === 'lib' && PJ.isJ(jb.ty.name)) { const jk = ce(n.l.i, fx); let jr = ce(n.r, fx); if (n.op !== '=') { const jl = ce({ t: 'idx', e: n.l.e, i: n.l.i, ln: n.ln }, fx); jr = ceBin({ t: 'bin', op: n.op.slice(0, -1), l: n.l, r: n.r, ln: n.ln }, fx); } const rty = jr.ty; return mk([jb, jk, jr], (b, k, v) => { PJ.child(b, k).set(PJ.norm(v, rty)); return v; }, rty); } }
         const lv = lvalue(n.l, fx); let rhs;
-        if (n.op === '=') { rhs = ce(n.r, fx); }
+        if (n.op === '=' && n.r.t === 'list' && lv.ty.k === 'struct') { rhs = structFromList(n.r, lv.ty, fx, n.ln); }
+        else if (n.op === '=') { rhs = ce(n.r, fx); }
         else { rhs = ceBin({ t: 'bin', op: n.op.slice(0, -1), l: n.l, r: n.r, ln: n.ln }, fx); }
         if (n.op === '=' && lv.ty.k === 'cstr' && rhs.ty.k === 'str') throw CE('不能把 String 直接給 char*；要用 .c_str()', n.ln);
         if (lv.ty.k === 'str' && n.op === '=' && rhs.ty.k !== 'str') rhs = mk([rhs], (v) => toS(v, n.r.t === 'chr' ? mkI(8, false, true) : rhs.ty), STR);
@@ -6936,7 +7077,7 @@ class Component extends DCLogic {
       function ceIncDec(n, fx) {
         const lv = lvalue(n.e, fx), d = n.op === '++' ? 1 : -1, post = n.t === 'post', ln = n.ln, f = co(lv.ty) || idn;
         if (!isN(lv.ty) && lv.ty.k !== 'ptr' && lv.ty.k !== 'cstr') throw CE('++／-- 只能用在數字或指標上', ln);
-        const step = lv.ty.k === 'ptr' || lv.ty.k === 'cstr' ? (o) => padd(o, d, ln) : (o) => f(o + d);
+        const step = MAPX.isPairPtr(lv.ty) ? (o) => MAPX.step(o, d, ln) : lv.ty.k === 'ptr' || lv.ty.k === 'cstr' ? (o) => padd(o, d, ln) : (o) => f(o + d);
         if (lv.kind === 'v') { const g = lv.get, p = lv.put; return { f: (fr) => { const o = g(fr), nv = step(o); p(fr, nv); return post ? o : nv; }, g: false, ty: lv.ty }; }
         if (lv.kind === 'i') return mk([lv.base, lv.key], (b, k) => { const o = load2(b, k, ln), nv = step(o); store2(b, k, nv, ln); return post ? o : nv; }, lv.ty);
         return mk([lv.base], (o) => { const ob = lv.arrow ? objOf(o, ln) : o; const ov = ob[lv.key.c], nv = step(ov); ob[lv.key.c] = nv; return post ? ov : nv; }, lv.ty);
@@ -7312,10 +7453,46 @@ class Component extends DCLogic {
           if (d[2]) { const lv = lvalue(f.e, fx); const upd = mk([recv].concat(ra), (s, ...r) => d[1](s, ...r), STR); const w = writeLv(lv, upd, ln); return { f: w.f, g: w.g, ty: nm === 'concat' ? BOOL : VOID }; }
           return mk([recv].concat(ra), (s, ...r) => d[1](s, ...r), tyOf(d[0]));
         }
+        if (MAPX.is(t)) return mapCall(n, fx, recv, t);
         if (t.k === 'lib') { const L = libs[t.name]; return hostCall(L, null, t.name, nm, n, fx, recv); }
         if (t.k === 'struct') return structCall(t.name, nm, n, fx, recv, f.arrow);
         if (t.k === 'hobj') return hostCall(objs[t.name], objs[t.name].self, t.name, nm, n, fx, null);
         throw CE('這個東西沒有 ' + nm + '() 這個函式（它的型別是 ' + tn(t) + '）', ln);
+      }
+      /* std::map／unordered_map 的成員函式 */
+      function mapCall(n, fx, recv, t) {
+        const nm = n.f.name, ln = n.ln, PT = { k: 'ptr', to: { k: 'struct', name: t.pair } }, SZ = mkI(IB, true);
+        const nargs = (k) => { if (n.args.length !== k) throw CE('map::' + nm + '() 要 ' + k + ' 個參數', ln); };
+        const cval = (c) => (VEC.is(t.el) ? mk([conv(c, t.el, ln)], (q) => VEC.clone(q), t.el) : conv(c, t.el, ln));
+        /* insert / emplace 的參數：{key, value}、make_pair(key, value)（已改成 { }）、或一個 pair 變數 */
+        const pairArg = (args) => {
+          if (args.length === 2) return [mapKey(ce(args[0], fx), t, ln), cval(ce(args[1], fx))];
+          if (args.length === 1 && args[0].t === 'list' && args[0].items.length === 2) return [mapKey(ce(args[0].items[0], fx), t, ln), cval(ce(args[0].items[1], fx))];
+          if (args.length === 1) { const c = ce(args[0], fx); if (c.ty.k === 'struct' && c.ty.name === t.pair) return [mk([c], (p) => p.first, t.key), mk([c], (p) => p.second, t.el)]; }
+          throw CE('map::' + nm + '() 的參數要是 { key, value }、make_pair(key, value) 或兩個參數 key, value', ln);
+        };
+        switch (nm) {
+          case 'size': nargs(0); return mk([recv], (m) => m.d.size, SZ);
+          case 'empty': nargs(0); return mk([recv], (m) => (m.d.size ? 0 : 1), BOOL);
+          case 'clear': nargs(0); return mk([recv], (m) => { MAPX.clear(m); return 0; }, VOID);
+          case 'count': case 'contains': { nargs(1); const k = mapKey(ce(n.args[0], fx), t, ln); return mk([recv, k], (m, kk) => (m.d.has(kk) ? 1 : 0), nm === 'count' ? SZ : BOOL); }
+          case 'find': { nargs(1); const k = mapKey(ce(n.args[0], fx), t, ln); return mk([recv, k], (m, kk) => m.d.get(kk) || 0, PT); }
+          case 'at': { nargs(1); const k = mapKey(ce(n.args[0], fx), t, ln); return mk([recv, k], (m, kk) => { const p = m.d.get(kk); if (!p) throw RE('map::at：找不到這個 key（' + kk + '）', ln); return p.second; }, t.el); }
+          case 'begin': case 'cbegin': nargs(0); return mk([recv], (m) => MAPX.first(m), PT);
+          case 'end': case 'cend': nargs(0); return mk([recv], () => 0, PT);
+          case 'rbegin': nargs(0); return mk([recv], (m) => MAPX.last(m), PT);
+          case 'erase': {
+            nargs(1); const c = ce(n.args[0], fx);
+            if (MAPX.isPairPtr(c.ty)) return mk([recv, c], (m, p) => { if (!p) throw RE('map::erase：迭代器是 end()，沒有東西可以刪', ln); const nx = MAPX.step(p, 1, ln); MAPX.erase(m, p.first); return nx; }, PT);
+            const k = mapKey(c, t, ln); return mk([recv, k], (m, kk) => MAPX.erase(m, kk), SZ);
+          }
+          case 'insert': case 'emplace': case 'try_emplace': {
+            const a = pairArg(n.args); return mk([recv, a[0], a[1]], (m, k, v) => { if (m.d.has(k)) return 0; MAPX.put(m, k, v); return 1; }, BOOL);
+          }
+          case 'insert_or_assign': { const a = pairArg(n.args); return mk([recv, a[0], a[1]], (m, k, v) => { const had = m.d.has(k); MAPX.put(m, k, v); return had ? 0 : 1; }, BOOL); }
+          case 'swap': { nargs(1); const o = ce(n.args[0], fx); return mk([recv, o], (m, q) => { const d = m.d; m.d = q.d; q.d = d; m.ks = null; q.ks = null; m.d.forEach((p) => { p.__m = m; }); q.d.forEach((p) => { p.__m = q; }); return 0; }, VOID); }
+        }
+        throw CE('map 沒有 ' + nm + '() 這個函式（模擬器支援：size、empty、clear、count、contains、find、at、begin、end、erase、insert、emplace、insert_or_assign、swap，以及 m[key]）', ln);
       }
       function structCall(cn, mname, n, fx, recv, arrow) {
         const cl = classes[cn]; const cands = cl && cl.methodMap[mname]; const ln = n.ln;
@@ -7566,6 +7743,8 @@ class Component extends DCLogic {
           ty = aty;
         } else if (VEC.is(ty)) {
           cexpr = vecInit(ty, v, init, fx, ln);
+        } else if (MAPX.is(ty)) {
+          cexpr = mapInit(ty, v, init, fx, ln);
         } else if (ty.k === 'lib') {
           const L = libs[ty.name]; const args = (v.ctor || []).map((a) => ce(a, fx)), tys = args.map((c) => c.ty);
           if (init) { cexpr = ce(init, fx); } else cexpr = mk(args, (...a) => L.ctor(a, rt, ln, tys), ty);
@@ -7605,6 +7784,18 @@ class Component extends DCLogic {
         if (isStatic) { const s = vi.slot; return cexpr.g ? { g: true, f: function* (fr) { if (!G[s + 1]) { G[s + 1] = 1; G[s] = yield* cexpr.f(fr); } } } : { g: false, f: (fr) => { if (!G[s + 1]) { G[s + 1] = 1; G[s] = cexpr.f(fr); } } }; }
         const s = vi.slot;
         return cexpr.g ? { g: true, f: function* (fr) { fr[s] = yield* cexpr.f(fr); } } : { g: false, f: (fr) => { fr[s] = cexpr.f(fr); } };
+      }
+      function mapInit(ty, v, init, fx, ln) {
+        const items = [];
+        const addPair = (x) => {
+          if (x.t !== 'list' || x.items.length !== 2) throw CE('map 的初始值要寫成 { {key, value}, {key, value}, … }', ln);
+          const kc = mapKey(ce(x.items[0], fx), ty, ln); let vc = ce(x.items[1], fx); vc = conv(vc, ty.el, ln); if (VEC.is(ty.el)) vc = mk([vc], (q) => VEC.clone(q), ty.el);
+          items.push(kc, vc);
+        };
+        if (init && init.t === 'list') init.items.forEach(addPair);
+        else if (init) { const c = ce(init, fx); if (!MAPX.is(c.ty)) throw CE('map 的初始值要是 { } 或另一個 map', ln); return mk([c], (q) => { const m = MAPX.mk(ty); q.d.forEach((p, k) => MAPX.put(m, k, VEC.is(ty.el) ? VEC.clone(p.second) : VEC_SH.cl ? VEC_SH.cl(p.second) : p.second)); return m; }, ty); }
+        else if (v.ctor && v.ctor.length) { const c = ce(v.ctor[0], fx); if (!MAPX.is(c.ty)) throw CE('map 的建構參數要是另一個 map', ln); return mk([c], (q) => { const m = MAPX.mk(ty); q.d.forEach((p, k) => MAPX.put(m, k, VEC.is(ty.el) ? VEC.clone(p.second) : VEC_SH.cl ? VEC_SH.cl(p.second) : p.second)); return m; }, ty); }
+        return mk(items, (...vals) => { const m = MAPX.mk(ty); for (let i = 0; i < vals.length; i += 2) MAPX.put(m, vals[i], vals[i + 1]); return m; }, ty);
       }
       function vecListExpr(il, ty, fx, ln) {
         const el = ty.el; const items = il.items.map((x) => { if (VEC.is(el)) return x.t === 'list' ? vecListExpr(x, el, fx, ln) : mk([ce(x, fx)], (q) => VEC.clone(q), el); if (el.k === 'struct' && x.t === 'list') return structFromList(x, el, fx, ln); return conv(ce(x, fx), el, ln); });
@@ -7680,6 +7871,16 @@ class Component extends DCLogic {
           }
           case 'forin': {
             const coll = ce(n.coll, fx); fx.scopes.push({}); if (coll.ty.k === 'lib' && PJ.isJ(coll.ty.name)) { const vty0 = n.ty.k === 'auto' ? { k: 'lib', name: 'JsonVariant' } : n.ty; const vj = addVar(fx, n.name, vty0, {}); const bodyj = cs(n.body, fx); fx.scopes.pop(); const sj = vj.slot, cvt = vty0.k === 'lib' ? null : PJ.convTo(vty0), cof = vty0.k === 'lib' ? null : co(vty0); return { g: true, f: function* (fr) { const r0 = coll.g ? yield* coll.f(fr) : coll.f(fr); const L0 = PJ.entries(r0); for (let i = 0; i < L0.length; i++) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } fr[sj] = cvt ? (cof ? cof(cvt(L0[i])) : cvt(L0[i])) : L0[i]; const r = bodyj.g ? yield* bodyj.f(fr) : bodyj.f(fr); if (r === BRK) break; if (r === RET) return r; } } }; }
+            if (MAPX.is(coll.ty)) {
+              const mt = coll.ty;
+              if (n.names) {
+                const vk = addVar(fx, n.names[0], mt.key, {}), vv = addVar(fx, n.names[1], mt.el, {}); const bodyb = cs(n.body, fx); fx.scopes.pop(); const sk = vk.slot, sv = vv.slot;
+                return { g: true, f: function* (fr) { const w = coll.g ? yield* coll.f(fr) : coll.f(fr); const ks = MAPX.keys(w).slice(); for (let i = 0; i < ks.length; i++) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } const p = w.d.get(ks[i]); if (!p) continue; fr[sk] = p.first; fr[sv] = VEC.is(mt.el) ? VEC.clone(p.second) : VEC_SH.cl ? VEC_SH.cl(p.second) : p.second; const r = bodyb.g ? yield* bodyb.f(fr) : bodyb.f(fr); if (r === BRK) break; if (r === RET) return r; } } };
+              }
+              const pty = { k: 'struct', name: mt.pair }; if (n.ty.k !== 'auto' && !(n.ty.k === 'struct' && n.ty.name === mt.pair)) throw CE('range-for 走訪 map 時，變數型別要寫 auto、const auto&，或對應的 pair<key, value>', n.ln);
+              const vm = addVar(fx, n.name, pty, {}); const bodym = cs(n.body, fx); fx.scopes.pop(); const sm = vm.slot;
+              return { g: true, f: function* (fr) { const w = coll.g ? yield* coll.f(fr) : coll.f(fr); const ks = MAPX.keys(w).slice(); for (let i = 0; i < ks.length; i++) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } const p = w.d.get(ks[i]); if (!p) continue; fr[sm] = n.ref ? p : cloneV(p); const r = bodym.g ? yield* bodym.f(fr) : bodym.f(fr); if (r === BRK) break; if (r === RET) return r; } } };
+            }
             if (VEC.is(coll.ty)) { const vel = coll.ty.el; const vty0 = n.ty.k === 'auto' ? vel : n.ty; const primRef = !!n.ref && (vty0.k === 'int' || vty0.k === 'float' || vty0.k === 'bool' || vty0.k === 'str'); const vv = addVar(fx, n.name, vty0, primRef ? { ref: true } : {}); if (primRef) vv.ref = true; const bodyv = cs(n.body, fx); fx.scopes.pop(); const sv = vv.slot; return { g: true, f: function* (fr) { const w = coll.g ? yield* coll.f(fr) : coll.f(fr); const a = w.a; for (let i = 0; i < a.length; i++) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } fr[sv] = primRef ? { a, i } : (n.ref && (VEC.is(vel) || vel.k === 'struct')) ? a[i] : VEC.is(vel) ? VEC.clone(a[i]) : VEC.cvt(vty0.k === 'auto' ? vel : vty0, a[i], vel); const r = bodyv.g ? yield* bodyv.f(fr) : bodyv.f(fr); if (r === BRK) break; if (r === RET) return r; } } }; }
             const isA = coll.ty.k === 'arr'; const el = isA ? coll.ty.of : coll.ty.k === 'ptr' ? coll.ty.to : mkI(8, false, true); const vty = n.ty.k === 'auto' ? el : n.ty; const vi = addVar(fx, n.name, vty, {}); const body = cs(n.body, fx); fx.scopes.pop(); const s = vi.slot;
             return { g: true, f: function* (fr) { const a = coll.g ? yield* coll.f(fr) : coll.f(fr); if (!Array.isArray(a)) throw RE('這個東西不是陣列，不能用 for (x : …) 走訪', n.ln); for (let i = 0; i < a.length; i++) { if (++rt.n >= LOOPQ) { rt.n = 0; rt.clk += QMS; yield BUSY; } fr[s] = a[i]; const r = body.g ? yield* body.f(fr) : body.f(fr); if (r === BRK) break; if (r === RET) return r; } } };
