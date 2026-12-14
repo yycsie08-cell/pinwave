@@ -2944,6 +2944,7 @@ class Component extends DCLogic {
       const eatKw = (v) => { if (isKw(v)) { p++; return true; } return false; };
       const need = (v) => { if (!eatOp(v)) throw PE('這裡應該要有「' + v + '」', T[p].ln, 'SyntaxError'); };
       const un = (what, ln) => PE('模擬器的 Python 子集還不支援「' + what + '」', ln, 'NotSupported');
+      const hasYield = (x) => { if (!x || typeof x !== 'object') return false; if (Array.isArray(x)) return x.some(hasYield); if (x.k === 'yield' || x.k === 'yieldfrom') return true; if (x.k === 'def' || x.k === 'lambda' || x.k === 'class') return false; return Object.keys(x).some((key) => key !== 'ln' && hasYield(x[key])); };
       function parseParams(endv) { const ps = []; while (!isOp(endv)) { let star = 0; if (eatOp('**')) star = 2; else if (eatOp('*')) star = 1; if (star === 1 && (isOp(',') || isOp(endv))) { ps.push({ n: '', d: null, star: 3 }); if (!eatOp(',')) break; continue; } const nmp = nx(); if (nmp.t !== 'NAME') throw PE('參數名稱不對', nmp.ln, 'SyntaxError'); let d = null; if (endv === ')' && eatOp(':')) expr(); if (eatOp('=')) d = expr(); ps.push({ n: nmp.v, d, star }); if (!eatOp(',')) break; } return ps; }
       function compClauses() { const cl = []; while (isKw('for') || isKw('if')) { if (eatKw('for')) { const tg = target(); if (!eatKw('in')) throw PE('for 後面要有 in', T[p].ln, 'SyntaxError'); const it = orE(); cl.push({ tg, it }); } else { p++; cl.push({ cd: orE() }); } } return cl; }
       const mkComp = (kind, e, ln, v) => ({ k: 'comp', kind, e, v, cl: compClauses(), ln });
@@ -2961,13 +2962,13 @@ class Component extends DCLogic {
               return n; }
             case 'while': { p++; const c = expr(); const b = block(); let e = []; if (isKw('else')) { p++; e = block(); } return { k: 'while', c, b, e, ln }; }
             case 'for': { p++; const tg = target(); if (!eatKw('in')) throw PE('for 後面要有 in', ln, 'SyntaxError'); const it = exprList(); const b = block(); return { k: 'for', tg, it, b, ln }; }
-            case 'def': { p++; const nm = nx().v; need('('); const ps = parseParams(')'); need(')'); if (eatOp('->')) expr(); const b = block(); return { k: 'def', n: nm, ps, b, ln }; }
+            case 'def': { p++; const nm = nx().v; need('('); const ps = parseParams(')'); need(')'); if (eatOp('->')) expr(); const b = block(); return { k: 'def', n: nm, ps, b, gen: hasYield(b), ln }; }
             case 'try': { p++; const b = block(); const ex = []; let fin = []; let el = [];
               while (isKw('except')) { p++; let ty = null, as = null; if (!isOp(':')) { ty = expr(); if (eatKw('as')) as = nx().v; } ex.push({ ty, as, b: block() }); }
               if (isKw('else')) { p++; el = block(); } if (isKw('finally')) { p++; fin = block(); } return { k: 'try', b, ex, el, fin, ln }; }
             case 'with': { p++; const items = []; do { const e = expr(); let as = null; if (eatKw('as')) as = nx().v; items.push({ e, as }); } while (eatOp(',')); const b = block(); return { k: 'with', items, b, ln }; }
             case 'class': { p++; const nm = nx().v; const bases = []; if (eatOp('(')) { while (!isOp(')')) { bases.push(expr()); if (!eatOp(',')) break; } need(')'); } const b = block(); return { k: 'class', n: nm, bases, b, ln }; }
-            case 'async': case 'await': case 'yield': throw un(t.v === 'yield' ? 'yield（產生器）' : t.v, ln);
+            case 'async': { p++; if (!isKw('def')) throw un('async with／async for', ln); const d = stmt(); d.async = true; return d; }
           }
         }
         if (isOp('@')) { const decos = []; while (isOp('@')) { p++; decos.push(postfix(atom())); if (T[p].t === 'NL') p++; } const d = stmt(); if (d.k !== 'def' && d.k !== 'class') throw PE('裝飾器後面要接 def 或 class', ln, 'SyntaxError'); d.deco = decos; return d; }
@@ -2981,6 +2982,7 @@ class Component extends DCLogic {
             case 'break': p++; return { k: 'brk', ln };
             case 'continue': p++; return { k: 'cont', ln };
             case 'return': { p++; let v = null; if (T[p].t !== 'NL' && !isOp(';') && T[p].t !== 'EOF') v = exprList(); return { k: 'ret', v, ln }; }
+            case 'yield': { p++; if (isKw('from')) { p++; const e = expr(); return { k: 'yieldfrom', e, ln }; } let v = null; if (T[p].t !== 'NL' && !isOp(';') && T[p].t !== 'EOF') v = exprList(); return { k: 'yield', v, ln }; }
             case 'global': { p++; const ns = [nx().v]; while (eatOp(',')) ns.push(nx().v); return { k: 'glob', ns, ln }; }
             case 'import': { p++; const L = []; do { let nm = nx().v; while (eatOp('.')) nm += '.' + nx().v; let as = null; if (eatKw('as')) as = nx().v; L.push({ nm, as }); } while (eatOp(',')); return { k: 'imp', L, ln }; }
             case 'from': { p++; let nm = nx().v; while (eatOp('.')) nm += '.' + nx().v; if (!eatKw('import')) throw PE('from … import …', ln, 'SyntaxError'); const L = []; if (eatOp('*')) L.push({ nm: '*', as: null }); else { const par = eatOp('('); do { const a = nx().v; let as = null; if (eatKw('as')) as = nx().v; L.push({ nm: a, as }); } while (eatOp(',') && !isOp(')')); if (par) need(')'); } return { k: 'from', m: nm, L, ln }; }
@@ -3028,7 +3030,7 @@ class Component extends DCLogic {
       function shf() { let l = arith(); while (isOp('<<') || isOp('>>')) { const o = nx(); l = { k: 'bin', op: o.v, a: l, b: arith(), ln: o.ln }; } return l; }
       function arith() { let l = term(); while (isOp('+') || isOp('-')) { const o = nx(); l = { k: 'bin', op: o.v, a: l, b: term(), ln: o.ln }; } return l; }
       function term() { let l = unary(); while (isOp('*') || isOp('/') || isOp('//') || isOp('%')) { const o = nx(); l = { k: 'bin', op: o.v, a: l, b: unary(), ln: o.ln }; } return l; }
-      function unary() { if (isOp('-') || isOp('+') || isOp('~')) { const o = nx(); return { k: 'un', op: o.v, a: unary(), ln: o.ln }; } return pow(); }
+      function unary() { if (isKw('await')) { const o = nx(); return { k: 'await', a: unary(), ln: o.ln }; } if (isOp('-') || isOp('+') || isOp('~')) { const o = nx(); return { k: 'un', op: o.v, a: unary(), ln: o.ln }; } return pow(); }
       function pow() { const b = postfix(atom()); if (isOp('**')) { const o = nx(); return { k: 'bin', op: '**', a: b, b: unary(), ln: o.ln }; } return b; }
       function postfix(a) {
         for (;;) {
@@ -3267,6 +3269,7 @@ class Component extends DCLogic {
         case 'idx': { const o = yield* ev(n.o, env, vm), i = yield* ev(n.i, env, vm); if (o && o.__inst) { const m = findAttr(o.cls, '__getitem__'); if (!m) throw PE("'" + o.cls.n + "' object is not subscriptable（這個物件沒有定義 __getitem__）", n.ln, 'TypeError'); return yield* callv(m, [o, i], {}, n.ln, vm); } return getIdx(o, i, n.ln); }
         case 'slice': { const o = yield* ev(n.o, env, vm); const lo = n.lo ? yield* ev(n.lo, env, vm) : null, hi = n.hi ? yield* ev(n.hi, env, vm) : null, st = n.st ? yield* ev(n.st, env, vm) : null; return sliceOf(o, lo, hi, st, n.ln); }
         case 'attr': { const o = yield* ev(n.o, env, vm); if (o && (o.__inst || o.__class || o.__super)) return yield* attrG(o, n.n, n.ln, vm); return getAttr(o, n.n, n.ln); }
+        case 'await': return yield* awaitVal(yield* ev(n.a, env, vm), n.ln, vm);
         case 'call': return yield* call(n, env, vm);
       }
       throw PE('內部錯誤：' + n.k, n.ln);
@@ -3286,6 +3289,7 @@ class Component extends DCLogic {
       if (Array.isArray(it)) return it.slice(); if (typeof it === 'string') return Array.from(it); if (it && it.__tup) return it.v.slice(); if (it && it.__bytes) return it.v.slice(); if (it && it.__set) return it.v.slice(); if (it && it.__dict) return dkeys(it);
       if (it && it.__range) { const a = []; for (let v = it.a; it.s > 0 ? v < it.b : v > it.b; v += it.s) a.push(v); return a; }
       if (it && it.__itr) { const r = it.a.slice(it.i); it.i = it.a.length; return r; }
+      if (it && it.__gen) return drainGen(it, ln);
       if (it && it.__inst) {
         const mi = findAttr(it.cls, '__iter__');
         if (mi) { const r = callSync(mi, [it]); if (r && r.__inst && r !== it) { const nx = findAttr(r.cls, '__next__'); if (nx) return drain(r, nx); } if (r && r.__inst) { const nx = findAttr(r.cls, '__next__'); if (!nx) throw PE('__iter__ 要回傳有 __next__ 的物件', ln, 'TypeError'); return drain(r, nx); } return iter(r, ln); }
@@ -3452,12 +3456,95 @@ class Component extends DCLogic {
       if (hasKw) { const d = { __dict: 1, d: {} }; extra.forEach(k => dset(d, k, kw[k])); sc.vars[hasKw.n] = d; }
       else if (extra.length) throw PE(f.n + "() got an unexpected keyword argument '" + extra[0] + "'（沒有叫「" + extra[0] + '」的參數）', ln, 'TypeError');
     }
+
+    /* ---- 產生器（yield）與 asyncio：函式本體是 JS generator，yield 出去的 { __pyy: 值 } 就是 Python 的 yield；
+       { sleep } 這類事件照樣往外傳給模擬器；asyncio 的 { __aio } 事件由排程器處理 ---- */
+    function* genStep(g, send, ln) {
+      if (g.done) return { done: true, v: null };
+      if (g.running) throw PE('generator already executing（產生器正在執行，不能在它自己裡面再取下一個值）', ln, 'ValueError');
+      g.running = true;
+      try {
+        let sv = send;
+        for (;;) {
+          let r;
+          try { r = g.it.next(sv); } catch (e) { g.done = true; throw e; }
+          if (r.done) { g.done = true; const v = r.value; return { done: true, v: v && v.ret !== undefined ? v.ret : null }; }
+          const x = r.value;
+          if (x && typeof x === 'object' && '__pyy' in x) return { done: false, v: x.__pyy };
+          sv = yield x;
+        }
+      } finally { g.running = false; }
+    }
+    function drainGen(g, ln) {
+      const out = [];
+      for (let i = 0; i < 1000000; i++) { const r = runSync(genStep(g, undefined, ln)); if (r.done) return out; out.push(r.v); }
+      throw PE('產生器產生的東西太多（可能是無窮產生器，不能整個轉成 list；請用 for 迴圈搭配 break，或用 next()）', ln, 'RuntimeError');
+    }
+    function aioState(vm) {
+      return vm.aio || (vm.aio = { tasks: [], now: 0, add(gen) { const t = { __task: 1, gen, done: false, res: null, err: null, wake: 0, cond: null, sv: undefined, cancelled: false }; this.tasks.push(t); return t; } });
+    }
+    function* awaitVal(a, ln, vm) {
+      if (a && a.__gen) { for (;;) { const r = yield* genStep(a, undefined, ln); if (r.done) return r.v; } }
+      const tk = a && a.__obj && a.o && a.o.__task;
+      if (tk) { tk.retr = true; yield { __aio: 'wait', cond: () => tk.done }; if (tk.err) throw tk.err; return tk.res; }
+      if (a && a.__aw) {
+        if (a.aw === 'sleep') { yield { __aio: 'sleep', s: a.s }; return null; }
+        if (a.aw === 'event') { yield { __aio: 'wait', cond: () => a.ev.set }; return true; }
+        if (a.aw === 'gather') {
+          const S = aioState(vm), ts = a.items.map((x) => { if (x && x.__gen) return S.add(x); const t2 = x && x.__obj && x.o && x.o.__task; if (t2) return t2; throw PE('asyncio.gather() 的參數要是 async 函式的呼叫（例如 gather(a(), b())）', ln, 'TypeError'); });
+          ts.forEach((t) => { t.retr = true; });
+          yield { __aio: 'wait', cond: () => ts.every((t) => t.done) };
+          const bad = ts.find((t) => t.err); if (bad) throw bad.err;
+          return ts.map((t) => t.res);
+        }
+      }
+      throw PE("object " + typeName(a) + " can't be used in 'await' expression（await 後面要接 async 函式的呼叫，或 asyncio.sleep(…)）", ln, 'TypeError');
+    }
+    function* aioLoop(vm, root, ln) {
+      const S = aioState(vm);
+      for (;;) {
+        if (root && root.done) break;
+        let ran = false;
+        for (const t of S.tasks.slice()) {
+          if (t.done) continue;
+          if (t.cond ? !t.cond() : t.wake > S.now + 1e-9) continue;
+          t.cond = null; ran = true;
+          for (;;) {
+            let r;
+            try { r = t.gen.it.next(t.sv); t.sv = undefined; }
+            catch (e) {
+              t.done = true; t.err = e;
+              if (t === root || !(e && e.py) || e.kind === 'Exit') throw e;
+              if (!t.retr) vm.host.print("Task exception wasn't retrieved（有一個背景工作發生錯誤，程式繼續跑）：" + (e.kind || '') + ': ' + (e.message || e), true);
+              break;
+            }
+            if (r.done) { t.done = true; const v = r.value; t.res = v && v.ret !== undefined ? v.ret : null; break; }
+            const x = r.value;
+            if (x && x.__aio) { if (x.__aio === 'sleep') t.wake = S.now + x.s; else if (x.__aio === 'wait') { t.cond = x.cond; t.wake = Infinity; } else t.wake = S.now; break; }
+            /* time.sleep() 這類「卡住整個程式」的事件：往外傳，做完後同一個工作接著跑（跟真的 asyncio 一樣，卡住時別的工作也動不了） */
+            t.sv = yield x; if (x && x.sleep !== undefined) S.now += x.sleep;
+          }
+          if (++vm.steps % 4000 === 0) yield { sleep: 0.002 };
+        }
+        S.tasks = S.tasks.filter((t) => !t.done);
+        if (!ran) {
+          if (root && root.done) break;
+          const timed = S.tasks.filter((t) => !t.cond);
+          if (!S.tasks.length) { if (root) break; yield { sleep: 0.05 }; S.now += 0.05; continue; }
+          if (!timed.length) throw PE('asyncio：所有工作都在等別人，沒有人能叫醒它們（死結，例如互相 await）', ln, 'RuntimeError');
+          const mw = Math.min.apply(null, timed.map((t) => t.wake)), d = Math.max(0, mw - S.now);
+          yield { sleep: d }; S.now = Math.max(S.now, mw);
+        }
+      }
+      return root ? root.res : null;
+    }
     function* callv(f, args, kw, ln, vm) {
       if (f && f.__bm) return yield* callv(f.f, [f.self].concat(args), kw, ln, vm);
       if (f && f.__fn) {
         const sc = { vars: {}, parent: f.env, g: f.env.g, fn: true, globs: new Set() };
         bindArgs(f, sc, args, kw, ln);
         if (f.cls) { sc.cls = f.cls; sc.selfv = args[0]; }
+        if (f.gen || f.co) return { __gen: 1, it: body(f.body, sc, vm), co: !!f.co && !f.gen, n: f.n, done: false, running: false };
         if (vm.depth > 60) throw PE('函式呼叫太深（遞迴）', ln, 'RecursionError');
         vm.depth++; let r; try { r = yield* body(f.body, sc, vm); } finally { vm.depth--; }
         return r && r.ret !== undefined ? r.ret : null;
@@ -3539,12 +3626,14 @@ class Component extends DCLogic {
         }
         case 'if': return truthy(yield* ev(s.c, env, vm)) ? yield* body(s.b, env, vm) : yield* body(s.e, env, vm);
         case 'while': { while (truthy(yield* ev(s.c, env, vm))) { if (++vm.steps % 4000 === 0) yield { sleep: 0.002 }; const r = yield* body(s.b, env, vm); if (r) { if (r.brk) return; if (r.cont) continue; return r; } } return yield* body(s.e, env, vm); }
-        case 'for': { const it = yield* ev(s.it, env, vm); for (const x of iter(it, s.ln)) { if (++vm.steps % 4000 === 0) yield { sleep: 0.002 }; assign(s.tg, x, env, s.ln); const r = yield* body(s.b, env, vm); if (r) { if (r.brk) return; if (r.cont) continue; return r; } } return; }
+        case 'for': { const it = yield* ev(s.it, env, vm); if (it && it.__gen) { for (;;) { const r0 = yield* genStep(it, undefined, s.ln); if (r0.done) return; if (++vm.steps % 4000 === 0) yield { sleep: 0.002 }; assign(s.tg, r0.v, env, s.ln); const r = yield* body(s.b, env, vm); if (r) { if (r.brk) return; if (r.cont) continue; return r; } } } for (const x of iter(it, s.ln)) { if (++vm.steps % 4000 === 0) yield { sleep: 0.002 }; assign(s.tg, x, env, s.ln); const r = yield* body(s.b, env, vm); if (r) { if (r.brk) return; if (r.cont) continue; return r; } } return; }
+        case 'yield': { const v = s.v ? yield* ev(s.v, env, vm) : null; yield { __pyy: v }; return; }
+        case 'yieldfrom': { const src = yield* ev(s.e, env, vm); if (src && src.__gen) { for (;;) { const r0 = yield* genStep(src, undefined, s.ln); if (r0.done) return; yield { __pyy: r0.v }; } } for (const x of iter(src, s.ln)) yield { __pyy: x }; return; }
         case 'brk': return { brk: 1 }; case 'cont': return { cont: 1 };
         case 'ret': return { ret: s.v ? yield* ev(s.v, env, vm) : null };
         case 'glob': if (!env.globs) env.globs = new Set(); s.ns.forEach(x => env.globs.add(x)); return;
         case 'nonl': if (!env.nonl) env.nonl = new Set(); s.ns.forEach(x => env.nonl.add(x)); return;
-        case 'def': { const dv = []; for (const p of s.ps) dv.push(p.d ? yield* ev(p.d, env, vm) : null); let fv = { __fn: 1, n: s.n, ps: s.ps, dv, body: s.b, env }; if (s.deco) fv = yield* applyDeco(s.deco, fv, env, vm, s.ln); setVar(env, s.n, fv); return; }
+        case 'def': { const dv = []; for (const p of s.ps) dv.push(p.d ? yield* ev(p.d, env, vm) : null); let fv = { __fn: 1, n: s.n, ps: s.ps, dv, body: s.b, env, gen: !!s.gen, co: !!s.async }; if (s.deco) fv = yield* applyDeco(s.deco, fv, env, vm, s.ln); setVar(env, s.n, fv); return; }
         case 'class': {
           const bases = [];
           for (const be of s.bases) { const bv = yield* ev(be, env, vm); if (!bv || !bv.__class) throw PE('模擬器的類別只能繼承「自己寫的類別」或內建的例外類別（' + (bv && (bv.n || bv.__cls) || '這個東西') + ' 不行）', s.ln, 'NotSupported'); bases.push(bv); }
@@ -3689,6 +3778,25 @@ class Component extends DCLogic {
       const un = N((a) => { const t = a[0] && a[0].__bytes ? String.fromCharCode.apply(null, a[0].v) : String(a[0]); if (t.length % 2 || /[^0-9a-fA-F]/.test(t)) throw pe('Odd-length string / Non-hexadecimal digit found（十六進位字串長度要是偶數，只能有 0-9 a-f）', 'ValueError'); const out = []; for (let i = 0; i < t.length; i += 2) out.push(parseInt(t.substr(i, 2), 16)); return { __bytes: 1, v: out, mut: false }; });
       M.binascii = { __mod: 'binascii', m: { hexlify: hx, b2a_hex: hx, unhexlify: un, a2b_hex: un, crc32: N((a) => { let c = a.length > 1 ? (a[1] ^ 0xFFFFFFFF) >>> 0 : 0xFFFFFFFF; a[0].v.forEach(x => { c ^= x; for (let i = 0; i < 8; i++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); }); return (c ^ 0xFFFFFFFF) >>> 0; }) } };
       M.ubinascii = M.binascii;
+      /* ---- asyncio / uasyncio（MicroPython 的 uasyncio 子集：sleep、sleep_ms、run、create_task、gather、get_event_loop、Event） ---- */
+      const mkTask = (t) => ({ __obj: 1, __cls: 'Task', o: { __task: t, cancel: N(() => { t.done = true; t.cancelled = true; return true; }), done: N(() => !!t.done), result: N(() => { if (!t.done) throw pe('Task 還沒做完', 'RuntimeError'); if (t.err) throw t.err; return t.res; }) } });
+      const toCo = (c) => (c && c.__aw ? { __gen: 1, it: (function* () { const v = yield* awaitVal(c, vm.ln, vm); return { ret: v }; })(), co: true, n: 'sleep', done: false, running: false } : c);
+      const needCo = (c0, what) => { const c = toCo(c0); if (!c || !c.__gen) throw pe(what + ' 要傳入 async 函式的呼叫，例如 ' + what.replace(/\(.*$/, '') + '(main())（記得函式前面要寫 async def，呼叫時有括號）', 'TypeError'); return c; };
+      const loopObj = () => ({ __obj: 1, __cls: 'Loop', o: {
+        create_task: N((a) => mkTask(aioState(vm).add(needCo(a[0], 'create_task()')))),
+        run_until_complete: N(function* (a) { const t = aioState(vm).add(needCo(a[0], 'run_until_complete()')); return yield* aioLoop(vm, t, vm.ln); }),
+        run_forever: N(function* () { return yield* aioLoop(vm, null, vm.ln); }),
+        close: N(() => null), stop: N(() => null), is_running: N(() => false) } });
+      const evCls = { __cls0: 1, mk: () => { const st = { set: false }; return { __obj: 1, __cls: 'Event', o: { set: N(() => { st.set = true; return null; }), clear: N(() => { st.set = false; return null; }), is_set: N(() => st.set), wait: N(() => ({ __aw: 1, aw: 'event', ev: st })) } }; } };
+      M.asyncio = { __mod: 'asyncio', m: {
+        sleep: N((a) => ({ __aw: 1, aw: 'sleep', s: Math.max(0, Number(a[0]) || 0) })),
+        sleep_ms: N((a) => ({ __aw: 1, aw: 'sleep', s: Math.max(0, Number(a[0]) || 0) / 1000 })),
+        run: N(function* (a) { const t = aioState(vm).add(needCo(a[0], 'asyncio.run()')); return yield* aioLoop(vm, t, vm.ln); }),
+        create_task: N((a) => mkTask(aioState(vm).add(needCo(a[0], 'create_task()')))),
+        gather: N((a) => ({ __aw: 1, aw: 'gather', items: a.map(toCo) })),
+        get_event_loop: N(() => loopObj()), new_event_loop: N(() => loopObj()),
+        Event: evCls } };
+      M.uasyncio = M.asyncio;
       return (vm.__pm = M);
     }
     function base(vm) {
@@ -3742,8 +3850,9 @@ class Component extends DCLogic {
       b.getattr = N((a) => { try { return getAttrAny(a[0], a[1], vm.ln); } catch (er) { if (a.length > 2 && er.py && er.kind === 'AttributeError') return a[2]; throw er; } });
       b.hasattr = N((a) => { try { getAttrAny(a[0], a[1], vm.ln); return true; } catch (er) { if (er.py && er.kind === 'AttributeError') return false; throw er; } });
       b.setattr = N((a) => { const tg = { k: 'attr', n: a[1], __o: a[0] }; assign(tg, a[2], null, vm.ln); return null; });
-      b.iter = N((a) => ({ __itr: 1, a: iter(a[0], vm.ln), i: 0 }));
-      b.next = N((a) => { const it = a[0]; if (it && it.__itr) { if (it.i < it.a.length) return it.a[it.i++]; if (a.length > 1) return a[1]; throw PE('StopIteration', vm.ln, 'StopIteration'); } if (it && it.__inst) { const m = findAttr(it.cls, '__next__'); if (m) { try { return callSync(m, [it]); } catch (er) { if (a.length > 1 && er.py && er.kind === 'StopIteration') return a[1]; throw er; } } } throw PE("'" + typeName(it) + "' object is not an iterator（要先用 iter() 轉成迭代器）", vm.ln, 'TypeError'); });
+      b.iter = N((a) => (a[0] && a[0].__gen ? a[0] : { __itr: 1, a: iter(a[0], vm.ln), i: 0 }));
+      const nextOld = N((a) => { const it = a[0]; if (it && it.__itr) { if (it.i < it.a.length) return it.a[it.i++]; if (a.length > 1) return a[1]; throw PE('StopIteration', vm.ln, 'StopIteration'); } if (it && it.__inst) { const m = findAttr(it.cls, '__next__'); if (m) { try { return callSync(m, [it]); } catch (er) { if (a.length > 1 && er.py && er.kind === 'StopIteration') return a[1]; throw er; } } } throw PE("'" + typeName(it) + "' object is not an iterator（要先用 iter() 轉成迭代器）", vm.ln, 'TypeError'); });
+      b.next = N(function* (a, kw, vm2) { const it = a[0]; if (it && it.__gen) { const r = yield* genStep(it, undefined, vm.ln); if (r.done) { if (a.length > 1) return a[1]; throw PE('StopIteration', vm.ln, 'StopIteration'); } return r.v; } return nextOld.__nat(a, kw, vm2); });
       b.input = N(function* (a) { const h = vm.host; if (a.length) h.print(str(a[0]), false); if (!h.line) return ''; for (;;) { const l = h.line(); if (l !== null && l !== undefined) return l; yield { sleep: 0.05 }; } }); b.exit = N(() => { throw PE('exit', vm.ln, 'Exit'); }); b.quit = b.exit;
       b.isinstance = N((a) => isInst(a[0], a[1])); b.issubclass = N((a) => (a[0] && a[0].__class ? (a[1] && a[1].__tup ? a[1].v.some(t => isSub(a[0], t)) : isSub(a[0], a[1])) : false));
       b.type = N((a) => { const v = a[0]; if (v && v.__inst) return v.cls; const t = typeName(v); if (b[t] && b[t].__type) return b[t]; return PSEUDO[t] || (PSEUDO[t] = mkCls(t, [])); });
