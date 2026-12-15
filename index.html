@@ -1930,6 +1930,14 @@ class Component extends DCLogic {
     { if (/^光感 TCS3472$/.test(z)) { const has = pn0 && pn0.length >= 4; const pl2 = has ? pn0.slice() : ['VCC', 'GND', 'SCL', 'SDA']; const ix = (re) => pl2.findIndex(n => re.test(n));
       return { t: 'tcs', nm: 'TCS34725', pins: pl2, vcc: ix(/^(VCC|VIN|VDD|3V3)$/), gnd: ix(/^GND$/), scl: ix(/^SCL$/), sda: ix(/^SDA$/), vmin: 2.7, vmax: 5.5, vburn: 6, guess: !has, pu: [], pd: [],
         lv: { lab: '被測物顏色 紅 (R)', min: 0, max: 255, def: 200, unit: '' }, lv2: { lab: '被測物顏色 綠 (G)', min: 0, max: 255, def: 100, unit: '' }, lv3: { lab: '被測物顏色 藍 (B)', min: 0, max: 255, def: 50, unit: '' } }; } }
+    /* HDC1080（TI 資料手冊 SNAS672A）：位址 0x40（沒有位址腳）、供電 2.7～5.5 V、溫度範圍 −40～125 °C、濕度 0～100 %RH */
+    { if (/^(溫濕度 HDC1080|HDC1080 溫濕度)$/.test(z) && pn0 && pn0.indexOf('SCL') >= 0 && pn0.indexOf('SDA') >= 0) { const pl2 = pn0.slice(); const ix = (re) => pl2.findIndex(n => re.test(n));
+      return { t: 'hdc', nm: 'HDC1080', pins: pl2, vcc: ix(/^(VCC|VIN|VDD)$/), gnd: ix(/^GND$/), scl: ix(/^SCL$/), sda: ix(/^SDA$/), vmin: 2.7, vmax: 5.5, vburn: 6, guess: false, pu: [], pd: [],
+        lv: { lab: '溫度', min: -40, max: 125, def: 25, unit: '°C' }, lv2: { lab: '濕度', min: 0, max: 100, def: 50, unit: '%RH' } }; } }
+    /* SCD40／SCD41／SCD43（Sensirion SCD4x 資料手冊）：位址 0x62、供電 2.4～5.5 V；只模擬週期量測（單次量測、低功耗模式、校正、序號等命令沒有模擬） */
+    { const sc = /^(?:CO2 (SCD4[013])|(SCD40) 二氧化碳|CO2 \+ 溫濕度 (?:M5Stack CO2L|Adafruit SCD-40))$/.exec(z); if (sc && pn0 && pn0.indexOf('SCL') >= 0 && pn0.indexOf('SDA') >= 0) { const pl2 = pn0.slice(); const ix = (re) => pl2.findIndex(n => re.test(n));
+      return { t: 'scd', nm: sc[1] || sc[2] || (/M5Stack/.test(z) ? 'SCD41' : 'SCD40'), pins: pl2, vcc: ix(/^(VCC|VIN|VDD)$/), gnd: ix(/^GND$/), scl: ix(/^SCL$/), sda: ix(/^SDA$/), vmin: 2.4, vmax: 5.5, vburn: 6, guess: false, pu: [], pd: [],
+        lv: { lab: 'CO2 濃度', min: 400, max: 5000, def: 800, unit: 'ppm' }, lv2: { lab: '溫度', min: -10, max: 60, def: 25, unit: '°C' }, lv3: { lab: '濕度', min: 0, max: 100, def: 50, unit: '%RH' } }; } }
     { const ma = /ADXL3(45|43)(?!\d)/i.exec(z); if (ma) { const nm = 'ADXL3' + ma[1], has = pn0 && pn0.length >= 4; const pl2 = has ? pn0.slice() : ['VCC', 'GND', 'SCL', 'SDA']; const ix = (re) => pl2.findIndex(n => re.test(n)); const ad = ix(/^(SDO|ALT|ADDR?|AD0)$/);
       return { t: 'adx', nm, pins: pl2, vcc: ix(/^(VCC|VIN|VDD|VS|3V3|\+3V3)$/), gnd: ix(/^GND$/), scl: ix(/^(SCL|SCLK)$/), sda: ix(/^(SDA|SDI|SDIO)$/), ad, vmin: 2, vmax: 3.6, vburn: 3.9, guess: !has, pu: [], pd: ad >= 0 ? [ad] : [], lv: { lab: 'X 軸加速度', min: -16, max: 16, def: 0, unit: 'g' }, lv2: { lab: 'Y 軸加速度', min: -16, max: 16, def: 0, unit: 'g' }, lv3: { lab: 'Z 軸加速度', min: -16, max: 16, def: 1, unit: 'g' } }; } }
     { const mt = /(LM75|TMP102|MCP9808|TMP117)(?!\d)/i.exec(z); if (mt) { const nm = mt[1].toUpperCase(), has = pn0 && pn0.length >= 4; const pl2 = has ? pn0.slice() : ['VCC', 'GND', 'SCL', 'SDA']; const ix = (re) => pl2.findIndex(n => re.test(n)); const V = { LM75: [2.7, 5.5, 6.5], TMP102: [1.4, 3.6, 4], MCP9808: [2.7, 5.5, 6.5], TMP117: [1.7, 5.5, 6.5] }[nm];
@@ -2069,6 +2077,8 @@ class Component extends DCLogic {
     else if (sp.t === 'ina') addr = 0x40;
     else if (sp.t === 'mpu') addr = sp.ad >= 0 && hi(sp.ad) ? 0x69 : 0x68;
     else if (sp.t === 'vem') { addr = 0x10; v.lux = this.partLv(o, ki); }
+    else if (sp.t === 'scd') { addr = 0x62; v.co2 = this.partLv(o, ki); v.t = this.partLv2(o, ki); v.h = this.partLv3(o, ki); }
+    else if (sp.t === 'hdc') { addr = 0x40; v.t = this.partLv(o, ki); v.h = this.partLv2(o, ki); }
     else if (sp.t === 'tcs') { addr = 0x29; v.r = this.partLv(o, ki); v.g = this.partLv2(o, ki); v.b = this.partLv3(o, ki); }
     else if (sp.t === 'adx') { addr = sp.ad >= 0 && hi(sp.ad) ? 0x1D : 0x53; v.x = this.partLv(o, ki); v.y = this.partLv2(o, ki); v.z = this.partLv3(o, ki); }
     else if (sp.t === 'sht') { addr = sp.ad >= 0 && hi(sp.ad) ? 0x45 : 0x44; if (sp.rst >= 0 && !hi(sp.rst)) { on = false; sn.warn = 'RST 接到低電位：晶片被重置，不會回應'; } }
@@ -2097,6 +2107,8 @@ class Component extends DCLogic {
     else if (sp.t === 'mlx') this.senMlxBus(sn, v);
     else if (sp.t === 'ht2') this.senHt2Bus(sn, v);
     else if (sp.t === 'vem') this.senVemBus(sn, v);
+    else if (sp.t === 'scd') this.senScdBus(sn, v);
+    else if (sp.t === 'hdc') this.senHdcBus(sn, v);
     else if (sp.t === 'tcs') this.senTcsBus(sn, v);
     else if (sp.t === 'adx') this.senAdxBus(sn, v);
     else if (sp.t === 'tmp') this.senTmpBus(sn, v);
@@ -2373,6 +2385,40 @@ class Component extends DCLogic {
     };
     sn.i2cr = (n) => { const out = []; for (let i = 0; i < n; i++) out.push(rd((st.ptr + i) & 0x1F)); st.ptr = (st.ptr + n) & 0x1F; return out; };
   }
+  /* —— HDC1080（TI 資料手冊）：指標暫存器 0x00 溫度、0x01 濕度（各 16 位元，高位元組先）、0x02 設定（預設 0x1000）、0xFE 廠商 ID = 0x5449、0xFF 裝置 ID = 0x1050；
+        T(°C) = 原始值/65536 × 165 − 40、RH = 原始值/65536 × 100（公式取自 TI 資料手冊的慣用寫法；濕度公式有在 mbed 的函式庫確認）；序號暫存器（0xFB～0xFD）沒有模擬，讀到 0 —— */
+  senHdcBus(sn, v) {
+    const st = sn.st; if (st.ptr === undefined) { st.ptr = 0; st.cfg = 0x1000; }
+    const cl = (x) => Math.max(0, Math.min(65535, Math.round(x)));
+    const word = (p) => p === 0 ? cl((v.t + 40) / 165 * 65536) : p === 1 ? cl(v.h / 100 * 65536) : p === 2 ? st.cfg : p === 0xFE ? 0x5449 : p === 0xFF ? 0x1050 : 0;
+    sn.hdcRaw = word;
+    sn.i2cw = (b) => { if (!b.length) return; st.ptr = b[0] & 255; if (b.length >= 3 && st.ptr === 2) st.cfg = ((b[1] & 255) << 8) | (b[2] & 255); };
+    sn.i2cr = (n) => { const w = word(st.ptr), out = [w >> 8, w & 255]; while (out.length < n) out.push(0); return out.slice(0, n); };
+  }
+  /* —— SCD4x（Sensirion 資料手冊）：命令 = 16 位元（高位元組先）。0x21B1 開始週期量測（每 5 秒更新一次，第一筆在 5 秒後）、0x3F86 停止（500 ms 內完成）、0xE4B8 讀資料就緒狀態（後 11 位元不全為 0 = 就緒）、
+        0xEC05 讀量測值：CO2、溫度、濕度三個 16 位元字，每個字後面接 1 位元組 CRC（多項式 0x31、初值 0xFF）；每次更新只能讀一次，讀完就緒旗標清除；沒有新資料時真實晶片回 NACK，這裡回傳全 0（CO2 = 0 會被範例當作無效）。
+        換算：CO2 = 字值 ppm；T = −45 + 175 × 字值 / 65535；RH = 100 × 字值 / 65535 —— */
+  senScdBus(sn, v) {
+    const R = this._mr.base, clk = () => (R.prog && R.prog.rt ? R.prog.rt.clk : (R.vt || 0)), st = sn.st;
+    if (st.run === undefined) { st.run = false; st.t0 = 0; st.rd = 0; st.ptr = 0; st.cmd = 0; }
+    const crc = (a) => { let c = 0xFF; for (const b of a) { c ^= b; for (let i = 0; i < 8; i++) c = (c & 0x80) ? ((c << 1) ^ 0x31) & 255 : (c << 1) & 255; } return c; };
+    const slot = () => (st.run ? Math.floor(Math.max(0, clk() - st.t0) / 5000) : 0);
+    const ready = () => st.run && slot() >= 1 && slot() > st.rd;
+    sn.scdReady = ready;
+    const word = (w) => [w >> 8, w & 255, crc([w >> 8, w & 255])];
+    const cl = (x) => Math.max(0, Math.min(65535, Math.round(x)));
+    sn.i2cw = (b) => {
+      if (b.length < 2) return; const c = ((b[0] & 255) << 8) | (b[1] & 255); st.cmd = c;
+      if (c === 0x21B1) { if (!st.run) { st.run = true; st.t0 = clk(); st.rd = 0; } }
+      else if (c === 0x3F86) { st.run = false; st.rd = 0; }
+    };
+    sn.i2cr = (n) => {
+      let out = [];
+      if (st.cmd === 0xE4B8) out = word(ready() ? 0x8006 : 0x8000);
+      else if (st.cmd === 0xEC05) { if (ready()) { st.rd = slot(); out = word(cl(v.co2)).concat(word(cl((v.t + 45) / 175 * 65535)), word(cl(v.h / 100 * 65535))); } else out = [].concat(word(0), word(0), word(0)); }
+      while (out.length < n) out.push(0); return out.slice(0, n);
+    };
+  }
   senVemBus(sn, v) {
     const st = sn.st; if (!st.r) { st.r = { 0: 0 }; st.ptr = 0; }
     const res = () => { const c = st.r[0] || 0, g = (c >> 11) & 3, it = (c >> 6) & 15; return 0.0576 * [1, 0.5, 8, 4][g] * ({ 12: 4, 8: 2, 0: 1, 1: 0.5, 2: 0.25, 3: 0.125 }[it] || 1); };
@@ -2470,6 +2516,8 @@ class Component extends DCLogic {
     if (sp.t === 'tc') return sp.nm + ' · 探頭 ' + sn.tt + ' °C' + (sp.m31 ? ' · 晶片 ' + sn.ti + ' °C' : '') + ' · 解析度 0.25 °C，SPI 唯讀（SCK / CS / SO），程式用 ' + (sp.m31 ? 'Adafruit_MAX31855' : 'max6675') + ' 函式庫讀；SO 腳在 CS 為低電位時才輸出（這個模擬直接由函式庫讀值，沒有逐位元的時序）' + warn + gs;
     if (sp.t === 'pcf8591') { const t = sn.st || {}, c = t.ctl || 0; return 'I2C 位址 0x48（位址腳 A0–A2 沒有模擬，固定 0x48）· 參考電壓 = VCC（' + sn.pw.toFixed(2) + ' V，每階 ' + (sn.pw / 256 * 1000).toFixed(1) + ' mV）· 輸入模式 ' + ['4 路單端', '3 路差動', '單端＋差動混合', '2 路差動'][(c >> 4) & 3] + ' · 通道 ' + (c & 3) + ((c & 4) ? '（自動遞增）' : '') + ' · AOUT ' + ((c & 0x40) ? ('輸出 ' + (sn.pw * (t.dac || 0) / 256).toFixed(3) + ' V（VCC × 碼 / 256，輸出電阻 100 Ω 為假設值）') : '關閉（高阻抗）') + warn + gs; }
     if (sp.t === 'dac') { const t = sn.st || {}; const pdn = ['', '（斷電模式：輸出經 1 kΩ 接地）', '（斷電模式：輸出經 100 kΩ 接地）', '（斷電模式：輸出經 500 kΩ 接地）']; const code = t.dac === undefined ? 0x800 : t.dac; return 'I2C 位址 ' + (sn.addrs ? sn.addrs.map(hx).join(' / ') : hx(sn.addr)) + '（0x62／0x63 = Adafruit 板，0x60／0x61 = A0 版晶片，A0 接高電位為後者）· DAC 碼 ' + code + ' → ' + (t.pd ? '0' : (sn.pw * code / 4096).toFixed(3)) + ' V（VCC × 碼 / 4096，輸出阻抗約 1 kΩ 之內）' + (t.pd ? pdn[t.pd] : '') + ' · EEPROM 只存在這次執行中（出廠值 0x800）' + warn + gs; }
+    if (sp.t === 'hdc') return sp.nm + ' · I2C 位址 0x40（固定）· ' + v.t + ' °C · ' + v.h + ' %RH · 廠商 ID 0x5449、裝置 ID 0x1050 · 序號、加熱器、中斷腳（DRDY）沒有模擬' + warn + gs;
+    if (sp.t === 'scd') return sp.nm + ' · I2C 位址 0x62（固定）· CO2 ' + v.co2 + ' ppm · ' + v.t + ' °C · ' + v.h + ' %RH · 只模擬週期量測（每 5 秒一筆，開始量測後 5 秒才有第一筆）· 單次量測／校正／低功耗模式沒有模擬' + warn + gs;
     if (sp.t === 'tcs') return sp.nm + ' · I2C 位址 0x29（固定）· 被測物顏色 R ' + v.r + ' G ' + v.g + ' B ' + v.b + ' · 計數是模擬的（顏色 ÷ 255 × 最大計數 × 0.5 × 增益 ÷ 16，清除通道 = 三色最大值）· 白色 LED／中斷腳沒有模擬' + warn + gs;
     if (sp.t === 'vem') return sp.nm + ' · I2C 位址 0x10 · ' + v.lux + ' lx · 預設增益 1、積分 100 ms；增益 1／2 在強光下會飽和（65535 格）· 中斷腳沒有模擬' + warn + gs;
     if (sp.t === 'adx') return sp.nm + ' · I2C 位址 ' + hx(sn.addr) + '（SDO 低 = 0x53，高 = 0x1D）· X ' + v.x + ' g · Y ' + v.y + ' g · Z ' + v.z + ' g · 要先把 POWER_CTL(0x2D) 設 0x08 才開始量測 · 供電 2.0～3.6 V（模組有穩壓才能接 5 V）· 中斷腳／FIFO／敲擊偵測沒有模擬' + warn + gs;
@@ -2776,6 +2824,34 @@ class Component extends DCLogic {
       }, g: { getRawData: 1, getRGB: 1 }, r: { begin: 'bool', calculateColorTemperature: 'u16', calculateColorTemperature_dn40: 'u16', calculateLux: 'u16' } };
       Object.assign(dconsts, { TCS34725_INTEGRATIONTIME_2_4MS: 0xFF, TCS34725_INTEGRATIONTIME_24MS: 0xF6, TCS34725_INTEGRATIONTIME_50MS: 0xEB, TCS34725_INTEGRATIONTIME_101MS: 0xD5, TCS34725_INTEGRATIONTIME_154MS: 0xC0, TCS34725_INTEGRATIONTIME_700MS: 0x00, TCS34725_INTEGRATIONTIME_614MS: 0x00,
         TCS34725_GAIN_1X: 0, TCS34725_GAIN_4X: 1, TCS34725_GAIN_16X: 2, TCS34725_GAIN_60X: 3, TCS34725_ADDRESS: 0x29, TCS34725_COMMAND_BIT: 0x80 }); }
+    /* ---- ClosedCube_HDC1080（ClosedCube 的 Arduino 函式庫：begin(位址)、readManufacturerId、readDeviceId、readTemperature、readHumidity、readT、readH）---- */
+    { const hd = (s) => devAt(s.addr || 0x40, 'hdc');
+      const rw = (d, p) => { d.i2cw([p]); const b = d.i2cr(2); return (b[0] << 8) | b[1]; };
+      libs.ClosedCube_HDC1080 = { ctor: (a, rt) => ({ __lib: 'ClosedCube_HDC1080', rt, addr: 0x40 }), m: {
+        begin: (s, a, t, ln) => { need(ln); s.addr = a.length ? a[0] & 127 : 0x40; },
+        readManufacturerId: (s) => { const d = hd(s); return d ? rw(d, 0xFE) : 0; }, readDeviceId: (s) => { const d = hd(s); return d ? rw(d, 0xFF) : 0; },
+        readTemperature: function* (s) { const d = hd(s); if (!d) return 0; s.rt.clk += 9; yield { sleep: 9 }; return rw(d, 0) / 65536 * 165 - 40; },
+        readHumidity: function* (s) { const d = hd(s); if (!d) return 0; s.rt.clk += 9; yield { sleep: 9 }; return rw(d, 1) / 65536 * 100; },
+        readT: function* (s) { const d = hd(s); if (!d) return 0; s.rt.clk += 9; yield { sleep: 9 }; return rw(d, 0) / 65536 * 165 - 40; },
+        readH: function* (s) { const d = hd(s); if (!d) return 0; s.rt.clk += 9; yield { sleep: 9 }; return rw(d, 1) / 65536 * 100; }
+      }, g: { readTemperature: 1, readHumidity: 1, readT: 1, readH: 1 }, r: { readManufacturerId: 'u16', readDeviceId: 'u16', readTemperature: 'double', readHumidity: 'double', readT: 'double', readH: 'double' } }; }
+    /* ---- Sensirion SCD4x 的 Arduino 函式庫（舊名 SensirionI2CScd4x、新名 SensirionI2cScd4x；方法與範例用法由 Sensirion 的 GitHub 與 M5Stack、Wolles Elektronikkiste 的範例查證）：
+       begin(Wire[, 位址])、startPeriodicMeasurement、stopPeriodicMeasurement、getDataReadyStatus(bool&)（新版）／getDataReadyFlag(bool&)（舊版，名稱沒有查到，憑印象）、readMeasurement(co2, temp, hum)、wakeUp；回傳 0 = 成功。
+       沒有新資料時 readMeasurement 回 1（真實的錯誤碼編號沒有查到）。 ---- */
+    { const sd = (s) => devAt(0x62, 'scd');
+      const sendCmd = (d, c) => d.i2cw([c >> 8, c & 255]);
+      const ptrSet = (p, x) => { if (p && p.a !== undefined) p.a[p.i] = x; };
+      const mk = (nm) => ({ ctor: (a, rt) => ({ __lib: nm, rt }), m: {
+        begin: (s, a, t, ln) => { need(ln); },
+        startPeriodicMeasurement: (s) => { const d = sd(s); if (!d) return 1; sendCmd(d, 0x21B1); return 0; },
+        stopPeriodicMeasurement: function* (s) { const d = sd(s); if (!d) return 1; sendCmd(d, 0x3F86); s.rt.clk += 500; yield { sleep: 500 }; return 0; },
+        getDataReadyStatus: (s, a) => { const d = sd(s); if (!d) return 1; sendCmd(d, 0xE4B8); const b = d.i2cr(3); ptrSet(a[0], ((b[0] << 8 | b[1]) & 0x07FF) !== 0 ? 1 : 0); return 0; },
+        getDataReadyFlag: (s, a) => { const d = sd(s); if (!d) return 1; sendCmd(d, 0xE4B8); const b = d.i2cr(3); ptrSet(a[0], ((b[0] << 8 | b[1]) & 0x07FF) !== 0 ? 1 : 0); return 0; },
+        readMeasurement: (s, a) => { const d = sd(s); if (!d) return 1; if (!d.scdReady()) return 1; sendCmd(d, 0xEC05); const b = d.i2cr(9); ptrSet(a[0], (b[0] << 8) | b[1]); ptrSet(a[1], -45 + 175 * ((b[3] << 8) | b[4]) / 65535); ptrSet(a[2], 100 * ((b[6] << 8) | b[7]) / 65535); return 0; },
+        wakeUp: () => 0
+      }, g: { stopPeriodicMeasurement: 1 }, ref: { getDataReadyStatus: [0], getDataReadyFlag: [0], readMeasurement: [0, 1, 2] }, r: { startPeriodicMeasurement: 'u16', stopPeriodicMeasurement: 'u16', getDataReadyStatus: 'u16', getDataReadyFlag: 'u16', readMeasurement: 'u16', wakeUp: 'u16' } });
+      libs.SensirionI2CScd4x = mk('SensirionI2CScd4x'); libs.SensirionI2cScd4x = mk('SensirionI2cScd4x');
+      Object.assign(dconsts, { SCD40_I2C_ADDR_62: 0x62, SCD41_I2C_ADDR_62: 0x62, SCD43_I2C_ADDR_62: 0x62 }); }
     /* ---- Adafruit_ADXL345_Unified／SparkFun ADXL345：getEvent 單位 m/s²（每格 4 mg × 9.80665）；SparkFun 版 readAccel(&x,&y,&z) 回傳原始整數 ---- */
     { const ad = (s) => devAt(s.addr, 'adx');
       const rg = (d, r) => { d.i2cw([r]); return d.i2cr(1)[0]; };
@@ -7767,6 +7843,7 @@ class Component extends DCLogic {
       def('itoa ltoa utoa ultoa', 'cstr', (a, t, ln) => { putStr(a[1], (a[2] === 10 || a[2] === undefined ? a[0] : a[0] >>> 0).toString(a[2] || 10), ln); return a[1]; });
       def('dtostrf', 'cstr', (a, t, ln) => { let s = fix(a[0], a[2]); if (s.length < Math.abs(a[1])) s = a[1] < 0 ? s.padEnd(-a[1]) : s.padStart(a[1]); putStr(a[3], s, ln); return a[3]; });
       def('sprintf', 'int', (a, t, ln) => { const s = fmtPrintf(a[1], a.slice(2), t.slice(2), ln); putStr(a[0], s, ln); return s.length; });
+      def('errorToString', 'void', (a, t, ln) => { putStr(a[1], a[0] ? 'Error code ' + a[0] : 'No error', ln, a[2]); }); /* Sensirion 函式庫的 errorToString(錯誤碼, 緩衝區, 長度)；真實的錯誤文字沒有查到，這裡只回「Error code N」 */
       def('snprintf', 'int', (a, t, ln) => { const s = fmtPrintf(a[2], a.slice(3), t.slice(3), ln); putStr(a[0], s.slice(0, Math.max(0, a[1] - 1)), ln, a[1]); return s.length; });
       /* 位元組數 → 元素個數：sizeof(int 陣列) 是 4 的倍數，要除以元素大小（int 4 位元組、float 4、long long 8 …） */
       const elTy = (ty) => !ty ? null : ty.k === 'arr' ? ty.of : ty.k === 'ptr' ? ty.to : null;
@@ -7972,7 +8049,8 @@ class Component extends DCLogic {
       }
       function hostCall(L, self, lname, mname, n, fx, recv) {
         const ln = n.ln; if (!L || !L.m || !L.m[mname]) throw CE(lname + ' 沒有 ' + mname + '() 這個函式（模擬器還沒支援，或名字拼錯了）', ln);
-        const raw = argsOf(n, fx), tys = raw.map((c) => c.ty), isG = !!(L.g && L.g[mname]); const fn = L.m[mname]; const rty = (L.r && L.r[mname] === '$el' && recv && recv.ty && recv.ty.el) ? recv.ty.el : tyOf((L.r && L.r[mname] && L.r[mname] !== '$el' ? L.r[mname] : null) || 'void');
+        const refI = L.ref && L.ref[mname]; /* L.ref：函式庫的方法裡以「參考 (&)」接收的參數位置——呼叫端不寫 &，這裡替它取位址 */
+        const raw = refI ? n.args.map((x, i) => (refI.indexOf(i) >= 0 ? addrOf(x, fx, ln) : ce(x, fx))) : argsOf(n, fx), tys = raw.map((c) => c.ty), isG = !!(L.g && L.g[mname]); const fn = L.m[mname]; const rty = (L.r && L.r[mname] === '$el' && recv && recv.ty && recv.ty.el) ? recv.ty.el : tyOf((L.r && L.r[mname] && L.r[mname] !== '$el' ? L.r[mname] : null) || 'void');
         if (lname === 'EEPROM' && mname === 'get' && n.args.length === 2) { const lv = lvalue(n.args[1], fx); const val = mk([raw[0]], (ad) => fn(self, [ad], [raw[0].ty, lv.ty], ln), lv.ty); const w = writeLv(lv, val, ln); return { f: w.f, g: w.g, ty: VOID }; }
         const cs = (recv ? [recv] : []).concat(raw);
         const off = recv ? 1 : 0;
