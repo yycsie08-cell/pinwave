@@ -734,6 +734,21 @@ class Component extends DCLogic {
       return { kind: 'PMS', pins: pn0.slice(), vmin: 4.5, vmax: 5.5, rr: 5 / 0.1, baud: 9600, nm: z.replace('PM2.5 ', ''),
         lv: { lab: 'PM1.0 濃度', min: 0, max: 1000, def: 5, unit: 'µg/m³' }, lv2: { lab: 'PM2.5 濃度', min: 0, max: 1000, def: 12, unit: 'µg/m³' }, lv3: { lab: 'PM10 濃度', min: 0, max: 1000, def: 20, unit: 'µg/m³' } };
     }
+    // ---- Benewake TFmini-S／TFmini Plus／TF-Luna LiDAR：UART 115200 8N1、預設 100 Hz、每筆 9 位元組 59 59 距離(cm,低高) 強度(低高) 溫度(低高) 檢查碼（前 8 位元組總和的低 8 位元）----
+    { const tf = /^紅外測距 (TFmini-S|TFmini Plus|TF-Luna)( LiDAR)?$/.exec(z);
+      if (tf && pn0.join() === '5V,GND,RX,TX') {
+        /* 規格：TFmini-S 供電手冊寫 5V±0.1V（模擬的板子 5V 腳帶負載會降到 4.6 V 左右，所以門檻放寬到 4.5 V）、平均 ≤140 mA、0.1～12 m；TFmini Plus 5V±0.5V、≤110 mA、0.1～12 m；TF-Luna 供電 3.7～5.2 V、功耗 ≤0.35 W、0.2～8 m。信號強度固定 1500、溫度固定 25 °C（原始值 = (°C + 256) × 8） */
+        const T = { 'TFmini-S': { lo: 4.5, hi: 5.4, a: 0.14, d0: 10, d1: 1200 }, 'TFmini Plus': { lo: 4.5, hi: 5.6, a: 0.11, d0: 10, d1: 1200 }, 'TF-Luna': { lo: 3.7, hi: 5.2, a: 0.07, d0: 20, d1: 800 } }[tf[1]];
+        return { kind: 'UDEV', t: 'tf', pins: pn0.slice(), r: { vcc: 0, gnd: 1, rx: 2, tx: 3 }, vmin: T.lo, vmax: T.hi, rr: 5 / T.a, baud: 115200, nm: tf[1], dmin: T.d0, dmax: T.d1,
+          lv: { lab: '前方物體距離', min: T.d0, max: T.d1, def: 100, unit: 'cm' } };
+      } }
+    // ---- DFRobot A02YYUW 防水超音波（UART 輸出）：3.3～5 V、平均 < 8 mA、3～450 cm、9600 8N1；每筆 4 位元組 FF 距離高 距離低 檢查碼（距離單位 mm，檢查碼 = 前三位元組總和的低 8 位元）；RX 懸空/高電位約 100～300 ms 一筆（資料手冊），這裡取 300 ms；手冊下限 3.3 V，模擬的 3V3 腳帶負載會降到 3.28 V，所以門檻放寬到 3.2 V ----
+    /* DFRobot A01NYUB（同一個 4 位元組格式；手冊：3.3～5 V、平均 ≤ 15 mA、28～750 cm、9600 8N1） */
+    if ((/A02YYUW/.test(z) && /UART|^水質/.test(z) || /^超音波 防水 A01NYUB$/.test(z)) && pn0.join() === 'VCC,GND,TX,RX') {
+      const A01 = /A01NYUB/.test(z), lo = A01 ? 28 : 3, hi = A01 ? 750 : 450;
+      return { kind: 'UDEV', t: 'a02', pins: pn0.slice(), r: { vcc: 0, gnd: 1, tx: 2, rx: 3 }, vmin: 3.2, vmax: 5.5, rr: 5 / (A01 ? 0.015 : 0.008), baud: 9600, nm: A01 ? 'A01NYUB' : 'A02YYUW', dmin: lo * 10, dmax: hi * 10, lo, hi,
+        lv: { lab: '前方物體距離', min: lo, max: hi, def: 100, unit: 'cm' } };
+    }
     // ---- Nova SDS011 粉塵：5 V、70±10 mA、UART 9600 8N1、3.3 V 邏輯、每秒一筆 10 位元組（資料手冊）；腳位 5V GND TX RX ----
     if (/^PM2\.5 SDS011$/.test(z) && pn0.join() === '5V,GND,TX,RX') {
       return { kind: 'UDEV', t: 'sds', pins: pn0.slice(), r: { vcc: 0, gnd: 1, tx: 2, rx: 3 }, vmin: 4.5, vmax: 5.5, rr: 5 / 0.07, baud: 9600, nm: 'SDS011',
@@ -745,10 +760,12 @@ class Component extends DCLogic {
         lv: { lab: 'CO2 濃度', min: 400, max: 5000, def: 600, unit: 'ppm' } };
     }
     // ---- 超音波測距（HC-SR04 等）：規格來自各家資料手冊 ----
-    if (cat === '距離、動作、位置' && /^超音波 (HC-SR04|RCWL-1601|US-015|防水 JSN|防水 AJ)/.test(z) && pn0.length === 4) {
+    if (cat === '距離、動作、位置' && /^超音波 (HC-SR04|RCWL-1601|US-015|HY-SRF05|防水 JSN|防水 AJ)/.test(z) && (pn0.length === 4 || (pn0.length === 5 && /HY-SRF05/.test(z)))) {
       /* RCWL-1601：3～5.5 V、2.2 mA、2～450 cm、與 HC-SR04 軟體相容（Adafruit 4007 規格）；US-015：5 V、2.2 mA、2～400 cm（原廠手冊 V2.0；Olimex 版標 2～200 cm，這裡採原廠） */
-      const V = has(/RCWL-1601/) ? { lo: 3, a: 2.2, d0: 2, d1: 450 } : has(/US-015/) ? { lo: 4.5, a: 2.2, d0: 2, d1: 400 } : has(/HC-SR04\+/) ? { lo: 3, a: 15, d0: 2, d1: 400 } : has(/JSN-SR04T-2\.0/) ? { lo: 3, a: 8, d0: 20, d1: 600 } : has(/AJ-SR04M/) ? { lo: 3, a: 35, d0: 20, d1: 800 } : has(/JSN-SR04T/) ? { lo: 4.5, a: 30, d0: 25, d1: 450 } : { lo: 4.5, a: 15, d0: 2, d1: 400 };
-      return { kind: 'ULTRA', pins: pn0.slice(), vmin: V.lo, dmin: V.d0, dmax: V.d1, rr: 5 / (V.a / 1000), lv: { lab: '前方物體距離', min: 1, max: V.d1 + 50, def: Math.min(50, V.d1), unit: 'cm' } };
+      const V = has(/HY-SRF05/) ? { lo: 4.5, a: 15, d0: 2, d1: 450 } : has(/RCWL-1601/) ? { lo: 3, a: 2.2, d0: 2, d1: 450 } : has(/US-015/) ? { lo: 4.5, a: 2.2, d0: 2, d1: 400 } : has(/HC-SR04\+/) ? { lo: 3, a: 15, d0: 2, d1: 400 } : has(/JSN-SR04T-2\.0/) ? { lo: 3, a: 8, d0: 20, d1: 600 } : has(/AJ-SR04M/) ? { lo: 3, a: 35, d0: 20, d1: 800 } : has(/JSN-SR04T/) ? { lo: 4.5, a: 30, d0: 25, d1: 450 } : { lo: 4.5, a: 15, d0: 2, d1: 400 };
+      /* HY-SRF05（資料手冊）：4.5～5.5 V、工作電流 10～40 mA（廠商標 15 mA）、2～450 cm、Trig 10 µs 脈衝、Echo 輸出脈衝；第 5 腳 OUT 在手冊裡不用於測距（這裡不模擬）。 */
+      const nx = (re, d) => { const i = pn0.findIndex((q) => re.test(String(q).trim())); return i >= 0 ? i : d; };
+      return { kind: 'ULTRA', ix: { v: nx(/^VCC$/i, 0), t: nx(/^TRIG/i, 1), e: nx(/^ECHO/i, 2), g: nx(/^GND$/i, pn0.length - 1) }, pins: pn0.slice(), vmin: V.lo, dmin: V.d0, dmax: V.d1, rr: 5 / (V.a / 1000), lv: { lab: '前方物體距離', min: 1, max: V.d1 + 50, def: Math.min(50, V.d1), unit: 'cm' } };
     }
     // ---- HX711 稱重放大模組（資料手冊：2.6～5.5 V；荷重元件內建為 1 kg、2 mV/V 的常見規格，用滑桿設重量）----
     if (/^稱重 HX711/.test(z) && pn0.length >= 4) {
@@ -757,10 +774,10 @@ class Component extends DCLogic {
       return { kind: 'HX711', pins: pn0.slice(), r: { vcc: vi, dt: di, sck: ci, gnd: gi }, vmin: 2.6, vmax: 5.5, lv: { lab: '荷重元件上的重量（1 kg 規格）', min: 0, max: 1000, def: 0, unit: 'g' } };
     }
     // ---- DHT 溫濕度（資料手冊：3～5.5 V，溫度 0～50 °C，濕度 20～90 %RH）----
-    if (/^溫濕度 DHT(11|22)/.test(z) && pn0.length >= 3) {
-      const d22 = /DHT22/.test(z), vi = pn0.findIndex(x => /^VCC$/i.test(x)), di = pn0.findIndex(x => /^DATA$/i.test(x)), gi = pn0.findIndex(x => /^GND$/i.test(x));
+    if (/^溫濕度 (DHT(11|22)|AM2301)/.test(z) && pn0.length >= 3) {
+      const d22 = /DHT22|AM2301/.test(z), am = /AM2301/.test(z), vi = pn0.findIndex(x => /^VCC$/i.test(x)), di = pn0.findIndex(x => /^DATA$/i.test(x)), gi = pn0.findIndex(x => /^GND$/i.test(x));
       if (vi < 0 || di < 0 || gi < 0) return null;
-      return { kind: 'DHT', pins: pn0.slice(), r: { vcc: vi, data: di, gnd: gi }, d22, vmin: 3, vmax: 5.5, lv: { lab: '溫度', min: d22 ? -40 : 0, max: d22 ? 80 : 50, def: 25, unit: '°C' }, lv2: { lab: '濕度', min: d22 ? 0 : 20, max: d22 ? 100 : 90, def: 50, unit: '%' } };
+      return { kind: 'DHT', pins: pn0.slice(), r: { vcc: vi, data: di, gnd: gi }, d22, nm: am ? 'AM2301（DHT21）' : '', vmin: am ? 3.3 : 3, vmax: am ? 5.2 : 5.5, lv: { lab: '溫度', min: d22 ? -40 : 0, max: d22 ? 80 : 50, def: 25, unit: '°C' }, lv2: { lab: '濕度', min: d22 ? 0 : 20, max: d22 ? 100 : 90, def: 50, unit: '%' } };
     }
     // ---- 類比三軸加速度計：ADXL335／ADXL337（輸出 = Vs/2 + 靈敏度 × g，靈敏度 300 mV/g @3 V、與供電成比例）、MMA7361（1.5g 檔 800 mV/g @3.3 V）----
     if (cat === '距離、動作、位置' && /^加速度 (ADXL335|ADXL337|MMA7361)/.test(z) && pn0.length >= 5) {
@@ -771,10 +788,13 @@ class Component extends DCLogic {
     // ---- ACS712 霍爾電流感測模組（資料手冊 ACS712ELC：供電 4.5～5.5 V；靈敏度 5A 版 185、20A 版 100、30A 版 66 mV/A；0 A 時輸出 = 供電 ÷ 2，靈敏度與供電成比例）----
     { const ac = /^ACS712 (5|20|30)A 電流$/.exec(z); if (ac && pn0.join() === 'VCC,OUT,GND') { const A_ = +ac[1]; return { kind: 'ACS', pins: pn0.slice(), r: { vcc: 0, out: 1, gnd: 2 }, sens: { 5: .185, 20: .1, 30: .066 }[A_], rng: A_, lv: { lab: '流過的電流（正 = 由 IP+ 流向 IP−；模組的 IP 螺絲端子不在接腳上，用滑桿代表）', min: -A_, max: A_, def: 0, step: .1, unit: ' A' } }; } }
     // ---- Sharp GP2Y0A21YK0F（10～80 cm）／GP2Y0A41SK0F（4～30 cm）類比紅外測距：輸出電壓隨距離變小（表格來自 BYU 實測，插值用 1/距離）----
-    if (cat === '距離、動作、位置' && /GP2Y0A(21|41)/.test(z) && pn0.length === 3) {
+    if (cat === '距離、動作、位置' && /GP2Y0A(02|21|41)/.test(z) && pn0.length === 3) {
       const ix = (re) => pn0.findIndex(n => re.test(String(n).trim()));
       const vi = ix(/^(VCC|VIN|5V)$/i), gi = ix(/^GND$/i), oi = ix(/^(VO|OUT|SIG|AOUT)$/i);
-      if (vi >= 0 && gi >= 0 && oi >= 0) { const a21 = /A21/.test(z); return { kind: 'SHARP', pins: pn0.slice(), r: { vcc: vi, gnd: gi, out: oi }, vmin: 3, vnom: 4.5, vmax: 5.5, icc: a21 ? 0.03 : 0.017, nm: a21 ? 'GP2Y0A21YK0F' : 'GP2Y0A41SK0F', dmin: a21 ? 10 : 4, dmax: a21 ? 80 : 30, tab: a21 ? [[80, 0.372], [60, 0.48], [40, 0.67], [25, 1], [15, 1.585], [10, 2.19]] : [[30, 0.336], [20, 0.55], [15, 0.788], [10, 1.2], [4, 2.61]], lv: { lab: '物體距離', min: 1, max: a21 ? 100 : 40, def: a21 ? 30 : 15, unit: 'cm' } }; }
+      if (vi >= 0 && gi >= 0 && oi >= 0) { if (/A02/.test(z)) return { kind: 'SHARP', pins: pn0.slice(), r: { vcc: vi, gnd: gi, out: oi }, vmin: 4.5, vnom: 4.5, vmax: 5.5, icc: 0.033, nm: 'GP2Y0A02YK0F', dmin: 20, dmax: 150,
+        /* 資料手冊（Sharp E4-A00101EN，Vcc = 5 V）：150 cm 處輸出 0.4 V（典型），20→150 cm 輸出差 2.05 V（典型）→ 20 cm = 2.45 V；資料手冊圖是「輸出電壓 vs 距離倒數」的直線，所以兩點之間用 1/距離 內插；耗電 33 mA 典型、供電 4.5～5.5 V、量測範圍 20～150 cm */
+        tab: [[150, 0.4], [20, 2.45]], lv: { lab: '物體距離', min: 20, max: 150, def: 80, unit: 'cm' } };
+      const a21 = /A21/.test(z); return { kind: 'SHARP', pins: pn0.slice(), r: { vcc: vi, gnd: gi, out: oi }, vmin: 3, vnom: 4.5, vmax: 5.5, icc: a21 ? 0.03 : 0.017, nm: a21 ? 'GP2Y0A21YK0F' : 'GP2Y0A41SK0F', dmin: a21 ? 10 : 4, dmax: a21 ? 80 : 30, tab: a21 ? [[80, 0.372], [60, 0.48], [40, 0.67], [25, 1], [15, 1.585], [10, 2.19]] : [[30, 0.336], [20, 0.55], [15, 0.788], [10, 1.2], [4, 2.61]], lv: { lab: '物體距離', min: 1, max: a21 ? 100 : 40, def: a21 ? 30 : 15, unit: 'cm' } }; }
     }
     // ---- 類比搖桿模組：兩個 10 kΩ 電位器（X、Y）接在 VCC—GND 之間，按鍵 SW 按下時接地 ----
     if (/搖桿/.test(z) && pn0.length >= 3 && pn0.length <= 6) {
@@ -926,7 +946,7 @@ class Component extends DCLogic {
     else if (K === 'PMS') { if (!run) return; E.push({ t: 'R', a: P(0), b: P(1), r: ki.rr, id: id + 'p', nm, o, vmax: ki.vmax + 1 }); E.push({ t: 'R', a: P(2), b: P(0), r: 1e5, id: id + 's', nm, o }); E.push({ t: 'R', a: P(5), b: P(0), r: 1e5, id: id + 'x', nm, o }); E.push({ t: 'R', a: P(3), b: P(1), r: 1e6, id: id + 'r', nm, o }); E.push({ t: 'R', a: P(4), b: P(1), r: 1e6, id: id + 't', nm, o }); }
     else if (K === 'UDEV') { if (!run) return; const r = ki.r; E.push({ t: 'R', a: P(r.vcc), b: P(r.gnd), r: ki.rr, id: id + 'p', nm, o, vmax: ki.vmax + 1 }); E.push({ t: 'R', a: P(r.rx), b: P(r.gnd), r: 1e6, id: id + 'r', nm, o }); E.push({ t: 'R', a: P(r.tx), b: P(r.gnd), r: 1e6, id: id + 't', nm, o }); }
     else if (K === 'GPS') { if (!run) return; E.push({ t: 'R', a: P(0), b: P(3), r: ki.rr, id: id + 'p', nm, o, vmax: ki.vmax }); E.push({ t: 'R', a: P(1), b: P(3), r: 1e6, id: id + 'r', nm, o }); E.push({ t: 'R', a: P(2), b: P(3), r: 1e6, id: id + 't', nm, o }); }
-    else if (K === 'ULTRA') { if (!run) return; E.push({ t: 'R', a: P(0), b: P(3), r: ki.rr, id: id + 'p', nm, o }); E.push({ t: 'R', a: P(1), b: P(3), r: 100000, id: id + 't', nm, o }); E.push({ t: 'R', a: P(2), b: P(3), r: 10000, id: id + 'e', nm, o }); }
+    else if (K === 'ULTRA') { if (!run) return; const ux = ki.ix; E.push({ t: 'R', a: P(ux.v), b: P(ux.g), r: ki.rr, id: id + 'p', nm, o }); E.push({ t: 'R', a: P(ux.t), b: P(ux.g), r: 100000, id: id + 't', nm, o }); E.push({ t: 'R', a: P(ux.e), b: P(ux.g), r: 10000, id: id + 'e', nm, o }); }
     else if (K === 'HX711') { if (!run) return; const r = ki.r; E.push({ t: 'R', a: P(r.vcc), b: P(r.gnd), r: 3300, id: id + 'p', nm, o }); E.push({ t: 'R', a: P(r.dt), b: P(r.gnd), r: 1e6, id: id + 'd', nm, o }); E.push({ t: 'R', a: P(r.sck), b: P(r.gnd), r: 1e6, id: id + 'c', nm, o }); }
     else if (K === 'DHT') { if (!run) return; const r = ki.r; E.push({ t: 'R', a: P(r.vcc), b: P(r.gnd), r: 5000, id: id + 'p', nm, o }); E.push({ t: 'R', a: P(r.data), b: P(r.gnd), r: 1e6, id: id + 'd', nm, o }); }
     else if (K === 'MOT' || K === 'SOL') { if (!run) return; E.push({ t: 'R', a: P(0), b: P(1), r: ki.rr, id, nm, o, rate: ki.rate }); }
@@ -1060,8 +1080,8 @@ class Component extends DCLogic {
       Object.assign(sn, { k: 'gps', on, ki, o, lat: this.partLv(o, ki), lng: this.partLv2(o, ki), kmh: this.partLv3(o, ki), txnet: f(A(2)), rxnet: f(A(1)), pw });
       if (!sn.pump) sn.pump = (vt, baud) => this.gpsPump(sn, vt, baud);
     } else if (ki.kind === 'ULTRA') {
-      const pw = vOf(A(0)) - vOf(A(3)), d = this.partLv(o, ki);
-      Object.assign(sn, { k: 'us', on: pw >= ki.vmin && !burnt['o' + o.id], dist: d >= ki.dmin && d <= ki.dmax ? d : 9999, tnet: f(A(1)), enet: f(A(2)) });
+      const ux = ki.ix, pw = vOf(A(ux.v)) - vOf(A(ux.g)), d = this.partLv(o, ki);
+      Object.assign(sn, { k: 'us', on: pw >= ki.vmin && !burnt['o' + o.id], dist: d >= ki.dmin && d <= ki.dmax ? d : 9999, tnet: f(A(ux.t)), enet: f(A(ux.e)) });
     } else if (ki.kind === 'ULNB') {
       const pw = vOf(A(5)) - vOf(A(4)), on = pw >= 4 && !burnt['o' + o.id]; sn.bits = sn.bits || [0, 0, 0, 0];
       for (let i = 0; i < 4; i++) { const pin = this.partMcuPin(s, f, A(i)); sn.bits[i] = pin && pin.m === 'o' ? (pin.pwm != null ? (pin.pwm > .02 ? 1 : 0) : (pin.v ? 1 : 0)) : (vOf(A(i)) - vOf(A(4)) > 2 ? 1 : 0); }
@@ -1151,12 +1171,35 @@ class Component extends DCLogic {
   /* SDS011（Nova Fitness 手冊）：10 位元組 = AA C0 PM2.5低 PM2.5高 PM10低 PM10高 ID1 ID2 檢查碼 AB；濃度 = (高×256+低)/10 µg/m³；檢查碼 = 資料 1～6 總和的低 8 位元；每秒一筆。
      MH-Z19B（Winsen 手冊）：命令 FF 01 86 00 00 00 00 00 79；回應 FF 86 高 低 00 00 00 00 檢查碼，濃度 = 高×256+低；檢查碼 = (0xFF − 位元組 1～7 總和的低 8 位元) + 1（手冊範例 FF 86 01 F4 … 85 驗算相符）。 */
   udevPump(sn, vt, baud) {
-    if (!sn.on || sn.t !== 'sds') return '';
+    if (!sn.on) return '';
+    if (sn.t === 'tf') return this.tfPump(sn, vt, baud);
+    if (sn.t === 'a02') return this.a02Pump(sn, vt, baud);
+    if (sn.t !== 'sds') return '';
     if (sn.next == null || vt < sn.next - 1000) { sn.next = vt + 1000; return ''; }
     if (vt < sn.next) return '';
     sn.next = Math.max(sn.next + 1000, vt + 1);
     const a = Math.max(0, Math.min(9999, Math.round(sn.v1 * 10))), b = Math.max(0, Math.min(9999, Math.round(sn.v2 * 10))), d = [a & 255, a >> 8, b & 255, b >> 8, 0xA1, 0x60];
     const out = String.fromCharCode.apply(null, [0xAA, 0xC0].concat(d, [d.reduce((x, y) => x + y, 0) & 255, 0xAB]));
+    return baud && baud !== sn.ki.baud ? this.garble(out) : out;
+  }
+  a02Pump(sn, vt, baud) {
+    if (sn.next == null || vt < sn.next - 2000) { sn.next = vt + 300; return ''; }
+    if (vt < sn.next) return '';
+    const mm = Math.max(sn.ki.dmin, Math.min(sn.ki.dmax, Math.round(sn.v1 * 10))), b = [0xFF, mm >> 8, mm & 255]; b.push((b[0] + b[1] + b[2]) & 255);
+    let out = '', n = 0; const fr = String.fromCharCode.apply(null, b);
+    while (sn.next <= vt && n < 4) { out += fr; sn.next += 300; n++; }
+    if (sn.next <= vt) sn.next = vt + 300;
+    return baud && baud !== sn.ki.baud ? this.garble(out) : out;
+  }
+  tfPump(sn, vt, baud) {
+    if (sn.next == null || vt < sn.next - 1000) { sn.next = vt + 10; return ''; }
+    if (vt < sn.next) return '';
+    let out = '', n = 0;
+    const dist = Math.max(sn.ki.dmin, Math.min(sn.ki.dmax, Math.round(sn.v1))), st = 1500, tp = Math.round((25 + 256) * 8);
+    const b = [0x59, 0x59, dist & 255, dist >> 8, st & 255, st >> 8, tp & 255, tp >> 8]; let c = 0; b.forEach((x) => { c += x; }); b.push(c & 255);
+    const fr = String.fromCharCode.apply(null, b);
+    while (sn.next <= vt && n < 8) { out += fr; sn.next += 10; n++; }
+    if (sn.next <= vt) sn.next = vt + 10;
     return baud && baud !== sn.ki.baud ? this.garble(out) : out;
   }
   udevRecv(sn, str, vt, baud) {
@@ -1300,12 +1343,12 @@ class Component extends DCLogic {
       case 'STEPD': { const sp = k.sp, sn = this._us && this._us[o.id]; if (!sn || !sn.on) return sp.opto ? '光耦輸入：STEP 腳送脈衝，一個脈衝走一步' : '沒有動作：' + (sp.tbl === 'a4988' ? 'VMOT 要 8～35 V、VDD 要 3～5.5 V，RST 要接 SLP 或 VDD，EN 要接地或不接' : 'VM、VIO 要有電，EN 要接地或不接'); return '步數細分 1/' + sn.div + ' · STEP 每一個上升緣走一個微步，DIR 決定方向';}
       case 'NEOP': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin) return '沒電：' + k.pins[r.vcc] + ' 要接 ' + (k.vmin > 5 ? '12 V' : '5 V') + '（目前 ' + pw.toFixed(1) + ' V）'; if (pw > k.vmax) return '電壓太高（' + pw.toFixed(1) + ' V），會燒掉'; const sn = this._us && this._us[o.id]; return 'DIN 資料線 → 程式用 Adafruit_NeoPixel 控制' + (sn && sn.cur ? ' · 電流約 ' + Math.round(sn.cur * 1000) + ' mA' : ''); }
       case 'SEG7': { const L = []; for (let d = 0; d < k.dig; d++) { const x = []; ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp'].forEach((n, g) => { if ((SIM.cur[id + 's' + d + '_' + g] || 0) > .0003) x.push(n); }); if (x.length) L.push((k.dig > 1 ? '第' + (d + 1) + '位：' : '') + x.join(' ')); } return L.length ? '亮：' + L.join('；') + '（共陰極：COM 要接 GND）' : '全部熄滅（共陰極：COM 接 GND，段腳接高電位並串電阻才會亮）'; }
-      case 'UDEV': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin) return '沒電：' + k.nm + ' 要 5 V（目前 ' + pw.toFixed(1) + ' V）'; if (k.t === 'sds') return 'SDS011 · UART ' + k.baud + ' baud 8N1（3.3 V 邏輯）· 每秒輸出 10 位元組（AA C0 … AB）· PM2.5 ' + this.partLv(o, k) + '／PM10 ' + this.partLv2(o, k) + ' µg/m³ · 設定命令（查詢模式、睡眠、改 ID）沒有模擬，裝置 ID 固定 · 模組 TX 接板子 RX 腳'; return 'MH-Z19B · UART ' + k.baud + ' baud 8N1 · 送 FF 01 86 00 00 00 00 00 79 回 9 位元組（FF 86 高 低 …）· CO2 ' + this.partLv(o, k) + ' ppm · 預熱 3 分鐘、校準命令、PWM 輸出沒有模擬 · 模組 TX 接板子 RX 腳'; }
+      case 'UDEV': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin && k.t === 'a02') return '沒電：' + k.nm + ' 要 3.3～5 V（目前 ' + pw.toFixed(1) + ' V）'; if (pw < k.vmin) return '沒電：' + k.nm + ' 要 5 V（目前 ' + pw.toFixed(1) + ' V）'; if (k.t === 'a02') return k.nm + ' · UART 9600 baud 8N1 · 每 300 毫秒 1 筆 4 位元組（FF 距離高 距離低 檢查碼，單位 mm）· 距離 ' + this.partLv(o, k) + ' cm（量程 ' + k.lo + '～' + k.hi + ' cm）· 模組 TX 接板子 RX 腳' + (pw > k.vmax ? ' · ⚠ 供電超過 ' + k.vmax + ' V' : ''); if (k.t === 'tf') return k.nm + ' · UART ' + k.baud + ' baud 8N1 · 每秒 100 筆 9 位元組（59 59 距離低 高 強度低 高 溫度低 高 檢查碼）· 距離 ' + this.partLv(o, k) + ' cm（量程 ' + k.dmin + '～' + k.dmax + ' cm）· 強度與溫度是固定值、設定命令沒有模擬 · 模組 TX 接板子 RX 腳' + (pw > k.vmax ? ' · ⚠ 供電超過 ' + k.vmax + ' V' : ''); if (k.t === 'sds') return 'SDS011 · UART ' + k.baud + ' baud 8N1（3.3 V 邏輯）· 每秒輸出 10 位元組（AA C0 … AB）· PM2.5 ' + this.partLv(o, k) + '／PM10 ' + this.partLv2(o, k) + ' µg/m³ · 設定命令（查詢模式、睡眠、改 ID）沒有模擬，裝置 ID 固定 · 模組 TX 接板子 RX 腳'; return 'MH-Z19B · UART ' + k.baud + ' baud 8N1 · 送 FF 01 86 00 00 00 00 00 79 回 9 位元組（FF 86 高 低 …）· CO2 ' + this.partLv(o, k) + ' ppm · 預熱 3 分鐘、校準命令、PWM 輸出沒有模擬 · 模組 TX 接板子 RX 腳'; }
       case 'PMS': { const pw = A(0) - A(1); if (pw < k.vmin) return '沒電：VCC 要 5 V（風扇要 5 V 才轉；目前 ' + pw.toFixed(1) + ' V）'; if (pw > k.vmax + .5) return '⚠ 供電超過 ' + k.vmax + ' V（手冊 4.5～5.5 V）'; const sn = this._us && this._us[o.id]; return k.nm + ' · UART ' + k.baud + ' baud 8N1（3.3 V 邏輯）· ' + (sn && (sn.slp || !sn.setHi) ? '睡眠中（SET 低電位或收到睡眠命令），不輸出' : sn && sn.act === false ? '被動模式：送 42 4D E2 00 00 01 71 才回一筆' : '主動模式：每秒輸出一筆 32 位元組') + ' · PM1.0 ' + this.partLv(o, k) + '／PM2.5 ' + this.partLv2(o, k) + '／PM10 ' + this.partLv3(o, k) + ' µg/m³ · 粒子數量欄位固定 0 · 模組 TX 接板子 RX 腳（手冊：喚醒後要 30 秒才穩定，這裡沒有模擬）'; }
       case 'GPS': { const pw = A(0) - A(3); if (pw < k.vmin) return '沒電：VCC 要 ' + k.vmin + ' V 以上（模組板上有穩壓，3.3 V 或 5 V 都行；目前 ' + pw.toFixed(1) + ' V）'; const sn = this._us && this._us[o.id], fix = sn && sn.fix; return k.nm + ' · UART ' + k.baud + ' baud · 每秒輸出 NMEA（RMC、VTG、GGA、GSA、GLL）· ' + (fix ? '已定位：' + this.partLv(o, k) + '°, ' + this.partLv2(o, k) + '°，速度 ' + this.partLv3(o, k) + ' km/h，8 顆衛星（固定值）' : '搜星中（冷啟動約 27 秒才定位，資料手冊典型值；定位前 RMC 狀態 V、GGA 品質 0）') + ' · 模組 TX 接板子 RX 腳，波特率要設 ' + k.baud; }
-      case 'ULTRA': { const pw = A(0) - A(3); if (pw < k.vmin) return '沒電：VCC 要 ' + (k.vmin >= 4.5 ? '5 V' : k.vmin + '～5.5 V') + '（目前 ' + pw.toFixed(1) + ' V）'; const d = this.partLv(o, k); return '距離 ' + d + ' cm' + (d < k.dmin ? '（太近，量不到：最近 ' + k.dmin + ' cm）' : d > k.dmax ? '（太遠，量不到：最遠 ' + k.dmax + ' cm）' : '') + ' · ECHO 輸出 5 V 等級（接 3.3V 的 ESP32 要分壓）'; }
+      case 'ULTRA': { const pw = A(k.ix.v) - A(k.ix.g); if (pw < k.vmin) return '沒電：VCC 要 ' + (k.vmin >= 4.5 ? '5 V' : k.vmin + '～5.5 V') + '（目前 ' + pw.toFixed(1) + ' V）'; const d = this.partLv(o, k); return '距離 ' + d + ' cm' + (d < k.dmin ? '（太近，量不到：最近 ' + k.dmin + ' cm）' : d > k.dmax ? '（太遠，量不到：最遠 ' + k.dmax + ' cm）' : '') + ' · ECHO 輸出 5 V 等級（接 3.3V 的 ESP32 要分壓）'; }
       case 'HX711': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin) return '沒電：VCC 要 2.6～5.5 V（目前 ' + pw.toFixed(1) + ' V）'; return this.partLv(o, k) + ' g（DT、SCK 要接 GPIO，程式用 HX711 函式庫讀）'; }
-      case 'DHT': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin) return '沒電：VCC 要 3～5.5 V（目前 ' + pw.toFixed(1) + ' V）'; return this.partLv(o, k) + ' °C · ' + this.partLv2(o, k) + ' %RH（DATA 腳要接 GPIO，程式用 DHT 函式庫讀）'; }
+      case 'DHT': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin) return '沒電：VCC 要 ' + k.vmin + '～' + k.vmax + ' V（目前 ' + pw.toFixed(1) + ' V）'; return this.partLv(o, k) + ' °C · ' + this.partLv2(o, k) + ' %RH（DATA 腳要接 GPIO，程式用 DHT 函式庫讀）'; }
       case 'SHARP': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin) return '沒電：' + k.nm + ' 供電要 4.5～5.5 V（目前 ' + pw.toFixed(1) + ' V）'; return k.nm + ' · 量測 ' + k.dmin + '～' + k.dmax + ' cm · 輸出 ' + (A(r.out) - A(r.gnd)).toFixed(2) + ' V（越近越高）· 距離小於 ' + k.dmin + ' cm 時真實輸出會反而下降，這裡固定在最近點的電壓' + (pw < k.vnom ? ' · ⚠ 供電低於資料手冊的 4.5 V，這裡仍當作可動作（BYU 實測 3.3 V 時輸出略低）' : '') + (pw > k.vmax ? ' · ⚠ 供電超過 ' + k.vmax + ' V' : ''); }
       case 'ACS': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < 4.5) return '沒電：ACS712 供電要 4.5～5.5 V（目前 ' + pw.toFixed(1) + ' V）'; return '電流 ' + this.partLv(o, k).toFixed(2) + ' A · 輸出 ' + (A(r.out) - A(r.gnd)).toFixed(3) + ' V（0 A = 供電 ÷ 2 = ' + (pw / 2).toFixed(2) + ' V，' + (k.sens * 1000 * pw / 5).toFixed(0) + ' mV/A）' + (pw > 5.5 ? ' · ⚠ 供電超過 5.5 V' : ''); }
       case 'AACC': { const r = k.r, pw = A(r.vcc) - A(r.gnd); if (pw < k.vmin) return '沒電：' + k.nm + ' 供電要 ' + k.vmin + '～' + k.vmax + ' V（目前 ' + pw.toFixed(1) + ' V）'; return k.nm + ' · 靜止點 = 供電 ÷ 2 = ' + (pw / 2).toFixed(2) + ' V · 靈敏度 ' + (k.sens * pw * 1000).toFixed(0) + ' mV/g（與供電成比例）· X ' + (A(r.x) - A(r.gnd)).toFixed(2) + ' V · Y ' + (A(r.y) - A(r.gnd)).toFixed(2) + ' V · Z ' + (A(r.z) - A(r.gnd)).toFixed(2) + ' V' + (pw > k.vmax ? ' · ⚠ 供電超過 ' + k.vmax + ' V（資料手冊上限），裸晶片會壞；模組版有穩壓才能接 5 V' : '') + ' · 輸出阻抗約 32 kΩ，ADC 輸入太小的取樣電容會讓讀數偏低'; }
@@ -1329,7 +1372,7 @@ class Component extends DCLogic {
       else if (ki.kind === 'SERVO') { if (A(1) - A(0) > 3.5) { const st = SIM.partSt && SIM.partSt[o.id]; out.push({ type: 'servo', x: cx, y: cy, r: r * 1.1, ang: st && st.ang != null ? st.ang : 90, on: 1 }); } }
       else if (ki.kind === 'BUZ' || ki.kind === 'BUZP' || ki.kind === 'BUZM') { const st = SIM.partSt && SIM.partSt[o.id]; if (st && st.snd) out.push({ type: 'wave', x: cx, y: cy, r: r * 1.6, color: '#F59E0B', on: 1, f: st.f || 0 }); }
       else if (ki.kind === 'STEPM' || ki.kind === 'STEPB') { const a = this.stepAngle(o, ki); if (a !== null) out.push({ type: 'stepper', x: cx, y: cy, r: r * 1.1, ang: a, on: 1 }); }
-      else if (ki.kind === 'ULTRA') { if (A(0) - A(3) >= ki.vmin) out.push({ type: 'wave', x: cx, y: cy, r: r * 1.5, color: '#38BDF8', on: 1, f: 40000 }); }
+      else if (ki.kind === 'ULTRA') { if (A(ki.ix.v) - A(ki.ix.g) >= ki.vmin) out.push({ type: 'wave', x: cx, y: cy, r: r * 1.5, color: '#38BDF8', on: 1, f: 40000 }); }
       else if (ki.kind === 'RLY') { for (let i = 0; i < ki.n; i++) if (A(2 + i) - A(1) > 2 && A(0) - A(1) > 3) out.push({ type: 'badge', x: cx + (i - (ki.n - 1) / 2) * 18 * z, y: cy, r: 10 * z, color: '#22C55E', on: 1 }); }
     });
     return out;
@@ -1872,7 +1915,7 @@ class Component extends DCLogic {
     let guess = false;
     if (!pn0 || pn0.length < 4) {
       /* 零件庫沒有腳位名稱：用同系列有標名稱的零件所用的排列（VCC GND SCL SDA…） */
-      const DEF = [[/BMP280|BME280/, ['VCC', 'GND', 'SCL', 'SDA']], [/BH1750/, ['VCC', 'GND', 'SCL', 'SDA', 'ADDR']], [/INA219/, ['VCC', 'GND', 'SCL', 'SDA', 'VIN+', 'VIN−']],
+      const DEF = [[/BMP280|BME280/, ['VCC', 'GND', 'SCL', 'SDA']], [/BH1750|^光感 GY-302/, ['VCC', 'GND', 'SCL', 'SDA', 'ADDR']], [/INA219/, ['VCC', 'GND', 'SCL', 'SDA', 'VIN+', 'VIN−']],
         [/MPU6050/, ['VCC', 'GND', 'SCL', 'SDA', 'XDA', 'XCL', 'AD0', 'INT']], [/SHT3[015]|SHT4[015]/, ['VCC', 'GND', 'SCL', 'SDA']], [/VL53L0X/, ['VIN', 'GND', 'SCL', 'SDA', 'GPIO1', 'XSHUT']]];
       const d = DEF.find(x => x[0].test(z)); if (!d) return null; pn0 = d[1]; guess = true;
     }
@@ -1886,7 +1929,7 @@ class Component extends DCLogic {
         lv: { lab: '溫度', min: -40, max: 85, def: 25, unit: '°C' }, lv2: { lab: '氣壓', min: 300, max: 1100, def: 1013, unit: 'hPa' },
         lv3: hum ? { lab: '濕度', min: 0, max: 100, def: 50, unit: '%' } : undefined });
     }
-    if (/BH1750/.test(z)) {
+    if (/BH1750|^光感 GY-302/.test(z)) {
       const ad = ixr(pl, /^ADD/); if (ad >= 0) B.pd.push(ad);
       return Object.assign(B, { t: 'bh', nm: 'BH1750', ad, vmin: 2.4, vmax: 5.5, vburn: 6, lv: { lab: '光照', min: 0, max: 54000, def: 300, unit: 'lx' } });
     }
